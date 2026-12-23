@@ -131,6 +131,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboard documentation now includes a dedicated architecture/security maintenance guide plus explicit documentation-asset policy, with additional top-level comments for shared navigation and raw inspector entry points
 - Fixed mobile RAW Inspector horizontal overflow caused by intrinsic `<select>` width from long data-type option labels
 - Fixed direct-push CI security scan permissions so `rustsec/audit-check` can publish its check-run result on `main`
+- C now implements the reference-compatible `today`/`yesterday`/`summary` multi-metric fan-out sequentially, including rollup, daily aggregate, sample, sleep, exercise, and activity-level extraction plus per-metric `_errors` isolation
+- Zig now implements the same reference-compatible daily-summary fan-out sequentially, with explicit arena-bound JSON construction and server-local date handling
+- PHP now implements the same reference-compatible daily-summary fan-out sequentially, preserving per-metric `_errors` isolation and strict date validation
 - Removed unused `zod` dependency from the TypeScript implementation
 - Root `Dockerfile` builder pinned to `rust:1.97-slim-bookworm`; runtime image gains `curl` so the compose healthcheck works, and now runs as a non-root `gh` user
 - Dashboard middleware: hashed `/_astro/*` build assets get `Cache-Control: public, max-age=31536000, immutable` instead of `no-store`

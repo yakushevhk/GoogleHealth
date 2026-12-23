@@ -11,6 +11,23 @@ const Allocator = std.mem.Allocator;
 // Raw write(2) — posix.write removed in Zig 0.16
 extern "c" fn write(fd: c_int, buf: [*]const u8, count: usize) isize;
 extern "c" fn time(t: ?*i64) i64;
+
+// glibc/POSIX tm layout used only to honor the server local timezone for
+// today/yesterday. The binary is Linux-oriented and already links libc.
+const CTm = extern struct {
+    tm_sec: c_int,
+    tm_min: c_int,
+    tm_hour: c_int,
+    tm_mday: c_int,
+    tm_mon: c_int,
+    tm_year: c_int,
+    tm_wday: c_int,
+    tm_yday: c_int,
+    tm_isdst: c_int,
+    tm_gmtoff: c_long,
+    tm_zone: ?[*:0]const u8,
+};
+extern "c" fn localtime_r(timep: *const i64, result: *CTm) ?*CTm;
 extern "c" fn usleep(usec: c_uint) c_int;
 extern "c" fn socket(domain: c_int, type_: c_int, protocol: c_int) c_int;
 extern "c" fn setsockopt(fd: c_int, level: c_int, optname: c_int, optval: ?*const anyopaque, optlen: c_uint) c_int;
@@ -623,6 +640,341 @@ fn handleAddWeight(auth: ?*Auth, alloc: Allocator, args: ?json.Value) ![]u8 {
     return apiPost(a, alloc, url, body) orelse try alloc.dupe(u8, "{\"error\":\"API request failed\"}");
 }
 
+// ─── Daily summary fan-out ──────────────────────────────────────────────────
+// The partial Zig implementation is sequential rather than concurrent. That is
+// slower than the reference servers but preserves the response contract while
+// keeping lifetime and error handling explicit in a small native binary.
+
+const SummaryMetricSpec = struct { type: []const u8, field: []const u8, key: []const u8 };
+const SummaryListSpec = struct { type: []const u8, filter_field: []const u8, data_field: []const u8, key: []const u8 };
+
+const SUMMARY_ROLLUP_SPECS = [_]SummaryMetricSpec{
+    .{ .type = "steps", .field = "steps", .key = "steps" },
+    .{ .type = "heart-rate", .field = "heartRate", .key = "heart_rate" },
+    .{ .type = "active-energy-burned", .field = "activeEnergyBurned", .key = "active_calories" },
+    .{ .type = "total-calories", .field = "totalCalories", .key = "total_calories" },
+    .{ .type = "distance", .field = "distance", .key = "distance" },
+    .{ .type = "active-minutes", .field = "activeMinutes", .key = "active_minutes" },
+    .{ .type = "active-zone-minutes", .field = "activeZoneMinutes", .key = "active_zone_minutes" },
+    .{ .type = "floors", .field = "floors", .key = "floors" },
+    .{ .type = "time-in-heart-rate-zone", .field = "timeInHeartRateZone", .key = "time_in_heart_rate_zone" },
+    .{ .type = "calories-in-heart-rate-zone", .field = "caloriesInHeartRateZone", .key = "calories_in_heart_rate_zone" },
+    .{ .type = "altitude", .field = "altitude", .key = "altitude" },
+    .{ .type = "swim-lengths-data", .field = "swimLengthsData", .key = "swim_lengths" },
+    .{ .type = "weight", .field = "weight", .key = "weight_rollup" },
+    .{ .type = "body-fat", .field = "bodyFat", .key = "body_fat" },
+    .{ .type = "blood-glucose", .field = "bloodGlucose", .key = "blood_glucose" },
+    .{ .type = "core-body-temperature", .field = "coreBodyTemperature", .key = "core_body_temperature" },
+    .{ .type = "run-vo2-max", .field = "runVo2Max", .key = "run_vo2_max" },
+    .{ .type = "sedentary-period", .field = "sedentaryPeriod", .key = "sedentary_period" },
+    .{ .type = "nutrition-log", .field = "nutritionLog", .key = "nutrition_log" },
+    .{ .type = "hydration-log", .field = "hydrationLog", .key = "hydration_log" },
+};
+
+const SUMMARY_DAILY_SPECS = [_]SummaryListSpec{
+    .{ .type = "daily-resting-heart-rate", .filter_field = "daily_resting_heart_rate", .data_field = "dailyRestingHeartRate", .key = "resting_heart_rate" },
+    .{ .type = "daily-heart-rate-variability", .filter_field = "daily_heart_rate_variability", .data_field = "dailyHeartRateVariability", .key = "heart_rate_variability" },
+    .{ .type = "daily-oxygen-saturation", .filter_field = "daily_oxygen_saturation", .data_field = "dailyOxygenSaturation", .key = "oxygen_saturation" },
+    .{ .type = "daily-respiratory-rate", .filter_field = "daily_respiratory_rate", .data_field = "dailyRespiratoryRate", .key = "respiratory_rate" },
+    .{ .type = "daily-sleep-temperature-derivations", .filter_field = "daily_sleep_temperature_derivations", .data_field = "dailySleepTemperatureDerivations", .key = "sleep_temperature" },
+    .{ .type = "daily-vo2-max", .filter_field = "daily_vo2_max", .data_field = "dailyVo2Max", .key = "daily_vo2_max" },
+    .{ .type = "daily-heart-rate-zones", .filter_field = "daily_heart_rate_zones", .data_field = "dailyHeartRateZones", .key = "daily_heart_rate_zones" },
+};
+
+const SUMMARY_SAMPLE_SPECS = [_]SummaryListSpec{
+    .{ .type = "vo2-max", .filter_field = "vo2_max", .data_field = "vo2Max", .key = "vo2_max" },
+    .{ .type = "heart-rate-variability", .filter_field = "heart_rate_variability", .data_field = "heartRateVariability", .key = "hrv_sample" },
+    .{ .type = "oxygen-saturation", .filter_field = "oxygen_saturation", .data_field = "oxygenSaturation", .key = "spo2_sample" },
+    .{ .type = "respiratory-rate-sleep-summary", .filter_field = "respiratory_rate_sleep_summary", .data_field = "respiratoryRateSleepSummary", .key = "respiratory_rate_sleep" },
+};
+
+// Validate strict YYYY-MM-DD as a real calendar date.
+fn validDateOnly(s: []const u8) bool {
+    if (s.len != 10 or s[4] != '-' or s[7] != '-') return false;
+    for (s, 0..) |c, i| {
+        if (i == 4 or i == 7) continue;
+        if (!std.ascii.isDigit(c)) return false;
+    }
+    const y: i32 = @as(i32, dec2(s, 0)) * 100 + dec2(s, 2);
+    const m = dec2(s, 5);
+    const d = dec2(s, 8);
+    const leap = (@rem(y, 4) == 0 and @rem(y, 100) != 0) or @rem(y, 400) == 0;
+    const mdays = [_]u8{ 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    return m >= 1 and m <= 12 and d >= 1 and d <= mdays[m - 1] + @as(u8, if (m == 2 and leap) 1 else 0);
+}
+
+fn parseDateParts(s: []const u8) struct { y: i32, m: i32, d: i32 } {
+    return .{
+        .y = @as(i32, dec2(s, 0)) * 100 + dec2(s, 2),
+        .m = dec2(s, 5),
+        .d = dec2(s, 8),
+    };
+}
+
+// Howard Hinnant's days-from-civil algorithm; independent of libc timezone tables.
+fn daysFromCivil(year_in: i32, month: i32, day: i32) i64 {
+    var y: i64 = year_in;
+    const m: i64 = month;
+    const d: i64 = day;
+    if (m <= 2) y -= 1;
+    const era = @divFloor(y, 400);
+    const yoe = y - era * 400;
+    const mp = if (m > 2) m - 3 else m + 9;
+    const doy = @divFloor(153 * mp + 2, 5) + d - 1;
+    const doe = yoe * 365 + @divFloor(yoe, 4) - @divFloor(yoe, 100) + doy;
+    return era * 146097 + doe - 719468;
+}
+
+const CivilDate = struct { y: i32, m: i32, d: i32 };
+
+fn civilFromDays(z_in: i64) CivilDate {
+    const z = z_in + 719468;
+    const era = @divFloor(z, 146097);
+    const doe = z - era * 146097;
+    const yoe = @divFloor(doe - @divFloor(doe, 1460) + @divFloor(doe, 36524) - @divFloor(doe, 146096), 365);
+    var y = yoe + era * 400;
+    const doy = doe - (365 * yoe + @divFloor(yoe, 4) - @divFloor(yoe, 100));
+    const mp = @divFloor(5 * doy + 2, 153);
+    const d = doy - @divFloor(153 * mp + 2, 5) + 1;
+    const m = if (mp < 10) mp + 3 else mp - 9;
+    if (m <= 2) y += 1;
+    return .{ .y = @intCast(y), .m = @intCast(m), .d = @intCast(d) };
+}
+
+fn shiftDate(alloc: Allocator, date: []const u8, days: i64) ![]u8 {
+    const p = parseDateParts(date);
+    const shifted = civilFromDays(daysFromCivil(p.y, p.m, p.d) + days);
+    return std.fmt.allocPrint(alloc, "{d:0>4}-{d:0>2}-{d:0>2}", .{ shifted.y, shifted.m, shifted.d });
+}
+
+fn dateOnlyFromUnix(alloc: Allocator, ts: i64) ![]u8 {
+    // Summary semantics follow the reference implementation's server-local date.
+    var tmv: CTm = undefined;
+    if (localtime_r(&ts, &tmv) != null) {
+        return std.fmt.allocPrint(alloc, "{d:0>4}-{d:0>2}-{d:0>2}", .{ tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday });
+    }
+    // Defensive fallback: a broken libc localtime should not crash protocol handling.
+    const days = @divFloor(ts, 86400);
+    const d = civilFromDays(days);
+    return std.fmt.allocPrint(alloc, "{d:0>4}-{d:0>2}-{d:0>2}", .{ d.y, d.m, d.d });
+}
+
+// Deep-copy a JSON value into the request arena before attaching it to the summary.
+fn cloneJson(alloc: Allocator, value: json.Value) error{OutOfMemory}!json.Value {
+    return switch (value) {
+        .null => .null,
+        .bool => |v| .{ .bool = v },
+        .integer => |v| .{ .integer = v },
+        .float => |v| .{ .float = v },
+        .number_string => |v| .{ .number_string = try alloc.dupe(u8, v) },
+        .string => |v| .{ .string = try alloc.dupe(u8, v) },
+        .array => |arr| blk: {
+            var out = json.Array.init(alloc);
+            for (arr.items) |item| try out.append(try cloneJson(alloc, item));
+            break :blk .{ .array = out };
+        },
+        .object => |obj| blk: {
+            var out: json.ObjectMap = .empty;
+            var it = obj.iterator();
+            while (it.next()) |entry| {
+                try out.put(alloc, try alloc.dupe(u8, entry.key_ptr.*), try cloneJson(alloc, entry.value_ptr.*));
+            }
+            break :blk .{ .object = out };
+        },
+    };
+}
+
+fn jsonField(value: json.Value, key: []const u8) ?json.Value {
+    if (value != .object) return null;
+    return value.object.get(key);
+}
+
+fn nestedJsonField(value: json.Value, outer: []const u8, inner: []const u8) ?json.Value {
+    const parent = jsonField(value, outer) orelse return null;
+    return jsonField(parent, inner);
+}
+
+fn addCloneOrNull(alloc: Allocator, obj: *json.ObjectMap, key: []const u8, value: ?json.Value) !void {
+    if (value) |v| {
+        try obj.put(alloc, key, try cloneJson(alloc, v));
+    } else {
+        try obj.put(alloc, key, .null);
+    }
+}
+
+fn addSummaryError(alloc: Allocator, errors: *json.Array, type_name: []const u8) !void {
+    const msg = try std.fmt.allocPrint(alloc, "{s}: API request failed", .{type_name});
+    try errors.append(.{ .string = msg });
+}
+
+// Parse one upstream response. Parsed memory intentionally lives in the request arena.
+fn summaryDecode(alloc: Allocator, response: ?[]u8, type_name: []const u8, errors: *json.Array) !?json.Value {
+    const text = response orelse {
+        try addSummaryError(alloc, errors, type_name);
+        return null;
+    };
+    const parsed = json.parseFromSlice(json.Value, alloc, text, .{}) catch {
+        try addSummaryError(alloc, errors, type_name);
+        return null;
+    };
+    return parsed.value;
+}
+
+fn firstPointField(value: json.Value, field: []const u8) ?json.Value {
+    const points = jsonField(value, "dataPoints") orelse return null;
+    if (points != .array or points.array.items.len == 0) return null;
+    return jsonField(points.array.items[0], field);
+}
+
+fn apiPostIdempotent(auth: *Auth, req_alloc: Allocator, url: []const u8, body: []const u8) ?[]u8 {
+    return doRequest(auth, req_alloc, .POST, url, body, true);
+}
+
+fn appendSummaryMetric(alloc: Allocator, summary: *json.ObjectMap, key: []const u8, value: ?json.Value) !void {
+    if (value) |v| try summary.put(alloc, key, try cloneJson(alloc, v));
+}
+
+// Build the canonical daily summary object with per-metric error isolation.
+fn buildDailySummary(auth: *Auth, alloc: Allocator, date: []const u8) ![]u8 {
+    const next = try shiftDate(alloc, date, 1);
+    var summary_obj: json.ObjectMap = .empty;
+    try summary_obj.put(alloc, "date", .{ .string = try alloc.dupe(u8, date) });
+    var errors = json.Array.init(alloc);
+
+    const p = parseDateParts(date);
+    const pn = parseDateParts(next);
+    const rollup_body = try std.fmt.allocPrint(alloc,
+        "{{\"range\":{{\"start\":{{\"date\":{{\"year\":{d},\"month\":{d},\"day\":{d}}}}},\"end\":{{\"date\":{{\"year\":{d},\"month\":{d},\"day\":{d}}}}}}},\"windowSizeDays\":1}}",
+        .{ p.y, p.m, p.d, pn.y, pn.m, pn.d });
+
+    for (SUMMARY_ROLLUP_SPECS) |spec| {
+        const url = try std.fmt.allocPrint(alloc, "{s}/dataTypes/{s}/dataPoints:dailyRollUp", .{ BASE, spec.type });
+        if (try summaryDecode(alloc, apiPostIdempotent(auth, alloc, url, rollup_body), spec.type, &errors)) |decoded| {
+            var value: ?json.Value = null;
+            if (jsonField(decoded, "rollupDataPoints")) |points| {
+                if (points == .array and points.array.items.len > 0) {
+                    value = jsonField(points.array.items[0], spec.field);
+                }
+            }
+            try appendSummaryMetric(alloc, &summary_obj, spec.key, value);
+        }
+    }
+
+    inline for (.{ SUMMARY_DAILY_SPECS, SUMMARY_SAMPLE_SPECS }, 0..) |specs, pass| {
+        const clock = if (pass == 0) "date" else "sample_time.civil_time";
+        for (specs) |spec| {
+            const filter = try std.fmt.allocPrint(alloc, "{s}.{s} >= \"{s}\" AND {s}.{s} < \"{s}\"", .{ spec.filter_field, clock, date, spec.filter_field, clock, next });
+            var url: std.ArrayList(u8) = .empty;
+            try url.appendSlice(alloc, BASE);
+            try url.appendSlice(alloc, "/dataTypes/");
+            try url.appendSlice(alloc, spec.type);
+            try url.appendSlice(alloc, "/dataPoints");
+            try appendQueryParam(&url, alloc, "filter", filter);
+            try appendQueryParam(&url, alloc, "pageSize", "1");
+            if (try summaryDecode(alloc, apiGet(auth, alloc, url.items), spec.type, &errors)) |decoded| {
+                try appendSummaryMetric(alloc, &summary_obj, spec.key, firstPointField(decoded, spec.data_field));
+            }
+        }
+    }
+
+    const sleep_filter = try std.fmt.allocPrint(alloc, "sleep.interval.civil_end_time >= \"{s}\" AND sleep.interval.civil_end_time < \"{s}\"", .{ date, next });
+    var sleep_url: std.ArrayList(u8) = .empty;
+    try sleep_url.appendSlice(alloc, BASE);
+    try sleep_url.appendSlice(alloc, "/dataTypes/sleep/dataPoints");
+    try appendQueryParam(&sleep_url, alloc, "filter", sleep_filter);
+    try appendQueryParam(&sleep_url, alloc, "pageSize", "5");
+    if (try summaryDecode(alloc, apiGet(auth, alloc, sleep_url.items), "sleep", &errors)) |decoded| {
+        var sleeps = json.Array.init(alloc);
+        if (jsonField(decoded, "dataPoints")) |points| {
+            if (points == .array) {
+                for (points.array.items) |point| {
+                    const sleep = jsonField(point, "sleep") orelse continue;
+                    if (sleep != .object) continue;
+                    var item: json.ObjectMap = .empty;
+                    try addCloneOrNull(alloc, &item, "start", nestedJsonField(sleep, "interval", "startTime"));
+                    try addCloneOrNull(alloc, &item, "end", nestedJsonField(sleep, "interval", "endTime"));
+                    try addCloneOrNull(alloc, &item, "startUtcOffset", nestedJsonField(sleep, "interval", "startUtcOffset"));
+                    try addCloneOrNull(alloc, &item, "endUtcOffset", nestedJsonField(sleep, "interval", "endUtcOffset"));
+                    try addCloneOrNull(alloc, &item, "type", jsonField(sleep, "type"));
+                    try addCloneOrNull(alloc, &item, "stages", jsonField(sleep, "stages"));
+                    try addCloneOrNull(alloc, &item, "summary", jsonField(sleep, "summary"));
+                    try addCloneOrNull(alloc, &item, "metadata", jsonField(sleep, "metadata"));
+                    try sleeps.append(.{ .object = item });
+                }
+            }
+        }
+        if (sleeps.items.len > 0) try summary_obj.put(alloc, "sleep", .{ .array = sleeps });
+    }
+
+    const exercise_filter = try std.fmt.allocPrint(alloc, "exercise.interval.civil_start_time >= \"{s}\" AND exercise.interval.civil_start_time < \"{s}\"", .{ date, next });
+    var exercise_url: std.ArrayList(u8) = .empty;
+    try exercise_url.appendSlice(alloc, BASE);
+    try exercise_url.appendSlice(alloc, "/dataTypes/exercise/dataPoints");
+    try appendQueryParam(&exercise_url, alloc, "filter", exercise_filter);
+    try appendQueryParam(&exercise_url, alloc, "pageSize", "25");
+    if (try summaryDecode(alloc, apiGet(auth, alloc, exercise_url.items), "exercise", &errors)) |decoded| {
+        var exercises = json.Array.init(alloc);
+        if (jsonField(decoded, "dataPoints")) |points| {
+            if (points == .array) {
+                for (points.array.items) |point| {
+                    const exercise = jsonField(point, "exercise") orelse continue;
+                    if (exercise != .object) continue;
+                    var item: json.ObjectMap = .empty;
+                    try addCloneOrNull(alloc, &item, "type", jsonField(exercise, "exerciseType"));
+                    try addCloneOrNull(alloc, &item, "name", jsonField(exercise, "displayName"));
+                    try addCloneOrNull(alloc, &item, "start", nestedJsonField(exercise, "interval", "startTime"));
+                    try addCloneOrNull(alloc, &item, "end", nestedJsonField(exercise, "interval", "endTime"));
+                    try addCloneOrNull(alloc, &item, "startUtcOffset", nestedJsonField(exercise, "interval", "startUtcOffset"));
+                    try addCloneOrNull(alloc, &item, "endUtcOffset", nestedJsonField(exercise, "interval", "endUtcOffset"));
+                    try addCloneOrNull(alloc, &item, "duration", jsonField(exercise, "activeDuration"));
+                    try addCloneOrNull(alloc, &item, "metrics", jsonField(exercise, "metricsSummary"));
+                    try addCloneOrNull(alloc, &item, "metadata", jsonField(exercise, "exerciseMetadata"));
+                    try exercises.append(.{ .object = item });
+                }
+            }
+        }
+        if (exercises.items.len > 0) try summary_obj.put(alloc, "exercise", .{ .array = exercises });
+    }
+
+    const activity_filter = try std.fmt.allocPrint(alloc, "activity_level.interval.start_time >= \"{s}T00:00:00Z\" AND activity_level.interval.start_time < \"{s}T00:00:00Z\"", .{ date, next });
+    var activity_url: std.ArrayList(u8) = .empty;
+    try activity_url.appendSlice(alloc, BASE);
+    try activity_url.appendSlice(alloc, "/dataTypes/activity-level/dataPoints");
+    try appendQueryParam(&activity_url, alloc, "filter", activity_filter);
+    try appendQueryParam(&activity_url, alloc, "pageSize", "50");
+    if (try summaryDecode(alloc, apiGet(auth, alloc, activity_url.items), "activity-level", &errors)) |decoded| {
+        var levels = json.Array.init(alloc);
+        if (jsonField(decoded, "dataPoints")) |points| {
+            if (points == .array) {
+                for (points.array.items) |point| {
+                    if (jsonField(point, "activityLevel")) |level| {
+                        try levels.append(try cloneJson(alloc, level));
+                    }
+                }
+            }
+        }
+        if (levels.items.len > 0) try summary_obj.put(alloc, "activity_levels", .{ .array = levels });
+    }
+
+    if (errors.items.len > 0) try summary_obj.put(alloc, "_errors", .{ .array = errors });
+    return json.Stringify.valueAlloc(alloc, json.Value{ .object = summary_obj }, .{});
+}
+
+// Implement today/yesterday/summary with strict date validation before network work.
+fn handleDailySummary(auth: ?*Auth, alloc: Allocator, kind: []const u8, args: ?json.Value) ![]u8 {
+    var base_ts = nowSecs();
+    if (std.mem.eql(u8, kind, "yesterday")) base_ts -= 86400;
+    var date: []const u8 = try dateOnlyFromUnix(alloc, base_ts);
+    if (std.mem.eql(u8, kind, "summary")) {
+        if (getStr(args, "date")) |provided| {
+            if (provided.len > 0) date = provided;
+        }
+    }
+    if (!validDateOnly(date)) return alloc.dupe(u8, "{\"error\":\"Invalid date format (YYYY-MM-DD)\"}");
+    const a = auth orelse return alloc.dupe(u8, "{\"error\":\"GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN not configured\"}");
+    return buildDailySummary(a, alloc, date);
+}
+
 fn getBool(args: ?json.Value, key: []const u8) bool {
     const a = args orelse return false;
     if (a != .object) return false;
@@ -669,9 +1021,9 @@ fn dispatchTool(auth: ?*Auth, alloc: Allocator, name: []const u8, args: ?json.Va
     if (eql(u8, name, "clear_cache")) return alloc.dupe(u8, "{\"success\":true,\"message\":\"Cache cleared\"}");
     if (eql(u8, name, "add_weight_sample")) return handleAddWeight(auth, alloc, args);
     if (eql(u8, name, "export_exercise_tcx")) return handleExportTcx(auth, alloc, args);
-    if (eql(u8, name, "today") or eql(u8, name, "yesterday") or eql(u8, name, "summary")) {
-        return alloc.dupe(u8, "{\"info\":\"Daily summary requires multiple parallel API calls. Use Rust/Go/Python for full implementation.\"}");
-    }
+    if (eql(u8, name, "today")) return handleDailySummary(auth, alloc, "today", args);
+    if (eql(u8, name, "yesterday")) return handleDailySummary(auth, alloc, "yesterday", args);
+    if (eql(u8, name, "summary")) return handleDailySummary(auth, alloc, "summary", args);
     return std.fmt.allocPrint(alloc, "{{\"error\":\"Unknown tool: {s}\"}}", .{name});
 }
 
