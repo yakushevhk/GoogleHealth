@@ -16,7 +16,7 @@ Thank you for your interest in contributing! This project provides MCP (Model Co
 
 ### Prerequisites
 
-- **Rust 1.80+** — for the reference implementation
+- **Rust 1.89+** — for the reference implementation
 - **Go 1.26.12+** — for the Go implementation
 - **Bun** — for the TypeScript implementation
 - **Python 3.11+** — for the Python implementation
@@ -84,7 +84,8 @@ When adding a new tool or data type:
 3. Port to TypeScript (`ts/src/tools.ts`, `ts/src/types.ts`)
 4. Port to Python (`py/google_health_mcp/tools.py`, `py/google_health_mcp/types.py`)
 5. Regenerate the spec and verify conformance: `python3 scripts/check-parity.py --update-spec` then `python3 scripts/check-parity.py`
-6. Update README.md with the new tool/type documentation
+6. Regenerate reference documentation: `python3 scripts/generate-docs.py`
+7. Update README.md with the new tool/type documentation
 
 ## Code Style
 

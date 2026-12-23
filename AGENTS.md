@@ -74,6 +74,7 @@ python3 scripts/check-parity.py --update-spec  # Regenerate spec after intention
 1. Run tests for the language you changed
 2. If adding/modifying a tool: update ALL implementations
 3. If a tool/resource/prompt/type changed in Rust: run `python3 scripts/check-parity.py --update-spec` to regenerate `spec/`, then `python3 scripts/check-parity.py` must pass
-4. Update README.md if tool list changed
-5. Update CHANGELOG.md for user-facing changes
-6. Ensure no secrets in diff (`git diff`)
+4. Regenerate generated reference docs with `python3 scripts/generate-docs.py` when `spec/` changes
+5. Update README.md if tool list changed
+6. Update CHANGELOG.md for user-facing changes
+7. Ensure no secrets in diff (`git diff`)

@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Branding and documentation assets
 - Nothing-style dot-matrix heart/pulse logo (`docs/assets/logo.svg`) plus dashboard favicon and apple-touch icon variants
 - README dashboard gallery with desktop/mobile overview, trends, and heart-rate-zone screenshots captured from the built Astro UI (synthetic health data)
+- Documentation system: generated MCP tool/data-type/resource references from `spec/`, plus documentation index, language-parity guide, production operations runbook, and development/commenting standards
 
 #### New implementations
 - **PHP** (`php/`, partial) — single-file stdio MCP server mirroring `c/`: OAuth2 refresh via ext-curl, 39-type registry, 15 core tools, path-segment validation; CI lint (`php -l`) + stdio smoke job, probed by the parity check
@@ -126,7 +127,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI/release Go toolchain pin updated 1.23 → 1.26.12 to match `go.mod` and pick up net/http / crypto/x509 security fixes
 - CI: added clippy (`-D warnings`) + `cargo fmt --check`, `gofmt`/`go vet`, `ruff`, a cross-language `parity` job, C/Zig builds, Docker build jobs for the MCP server and dashboard, a Go HTTP-mode smoke test, and blocking security scans (cargo audit, govulncheck, pip-audit, npm audit, Bun audit)
 - Release: multi-arch Rust binaries (linux amd64/arm64, macOS amd64/arm64, windows amd64) + Go binaries for 5 targets, SHA256SUMS, and a multi-arch GHCR image with SBOM/provenance attestations
-- Docs: corrected stale claims — dashboard is read+write (write/patch/delete API + Quick Entry UI) with 4 pages, Zig PoC lists 10 tools but only 3 are implemented, Node ≥ 22.12 for Astro 7, Rust 1.80+, Go 1.26.12+
+- Docs: corrected stale claims — dashboard is read+write (write/patch/delete API + Quick Entry UI) with 4 pages, Zig PoC lists 10 tools but only 3 are implemented, Node ≥ 22.12 for Astro 7, Rust 1.89+, Go 1.26.12+
 
 ## [0.2.0] - 2026-08-09
 

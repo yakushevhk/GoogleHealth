@@ -1,0 +1,40 @@
+# Documentation Index
+
+This directory contains the detailed reference material for the repository. Start with the root [README](../README.md) for orientation and [START](../START.md) for credentials/setup, then use these pages as the maintenance and operations reference.
+
+## Generated canonical reference
+
+These files are generated from `spec/` by `scripts/generate-docs.py`; do not edit them directly:
+
+| Document | Contents |
+|----------|----------|
+| [tools.md](tools.md) | All 35 MCP tools, annotations, parameters, and behavior notes |
+| [data-types.md](data-types.md) | All 39 Google Health data types, capabilities, key fields, and gotchas |
+| [mcp-resources-prompts.md](mcp-resources-prompts.md) | MCP resources, resource templates, and prompts |
+
+Regenerate after a canonical Rust/spec change:
+
+```bash
+python3 scripts/check-parity.py --update-spec
+python3 scripts/check-parity.py
+python3 scripts/generate-docs.py
+```
+
+## Manually curated reference
+
+| Document | Contents |
+|----------|----------|
+| [language-parity.md](language-parity.md) | Implementation matrix, parity contract, transport differences, and reference-first workflow |
+| [operations.md](operations.md) | Production deployment, reverse proxy, security checklist, reliability behavior, troubleshooting |
+| [development.md](development.md) | Commenting, documentation, commit-history, and implementation quality standards |
+
+## Language-specific guides
+
+- [Rust reference implementation](../README.md#quick-start) and [ARCHITECTURE](../ARCHITECTURE.md)
+- [Go](../go/README.md)
+- [TypeScript/Bun](../ts/README.md)
+- [Python](../py/README.md)
+- [C](../c/README.md)
+- [Zig](../zig/README.md)
+- [PHP](../php/README.md)
+- [Astro dashboard](../astrojs/README.md)

@@ -6,9 +6,12 @@
 2. **Add to Go** (`go/tools_*.go` by category): match name, params, return format exactly
 3. **Add to TypeScript** (`ts/src/tools.ts`): match name, params, return format
 4. **Add to Python** (`py/google_health_mcp/tools.py` + spec in `py/google_health_mcp/server.py`): match name, params, return format
-5. **Update README.md**: add tool to the tools table
-6. **Update ARCHITECTURE.md** if needed
-7. **Run tests** in all implementations
+5. **Regenerate canonical spec**: `cargo build && python3 scripts/check-parity.py --update-spec`
+6. **Regenerate reference docs**: `python3 scripts/generate-docs.py`
+7. **Verify conformance**: `python3 scripts/check-parity.py`
+8. **Update README.md**: add tool to the tools table
+9. **Update ARCHITECTURE.md** if needed
+10. **Run tests** in all implementations
 
 ## Adding a New Data Type
 
@@ -17,6 +20,7 @@
 3. Add to `ts/src/types.ts`
 4. Add to `py/google_health_mcp/types.py`
 5. Update the data types resource in each implementation
+6. Regenerate spec/docs and verify: `python3 scripts/check-parity.py --update-spec`, `python3 scripts/generate-docs.py`, then `python3 scripts/check-parity.py`
 
 ## Modifying Auth Flow
 

@@ -2,6 +2,7 @@
 name = "google-health-mcp"
 version = "0.2.0"
 edition = "2021"
+rust-version = "1.89"
 description = "MCP server for Google Health API v4 — 35 tools, 39 data types"
 repository = "https://github.com/yakushevhk/GoogleHealth"
 license = "MIT"

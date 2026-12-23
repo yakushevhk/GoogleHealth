@@ -21,7 +21,7 @@ An MCP (Model Context Protocol) server that provides read and write access to th
 
 ## Prerequisites
 
-- **Rust 1.80+** (edition 2021) — install via [rustup.rs](https://rustup.rs)
+- **Rust 1.89+** (edition 2021) — install via [rustup.rs](https://rustup.rs)
 - **Google account** with health data (Fitbit, Pixel Watch, etc.)
 - **Google Cloud project** with billing enabled (free tier is sufficient)
 

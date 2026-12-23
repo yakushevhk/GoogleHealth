@@ -52,7 +52,7 @@ Rust, Go, TypeScript, and Python implementations have full parity: 35 tools, 39 
 
 ### 1. Prerequisites
 
-- Rust 1.80+ (install via [rustup.rs](https://rustup.rs))
+- Rust 1.89+ (install via [rustup.rs](https://rustup.rs))
 - Google Cloud project with Google Health API enabled
 - OAuth2 client credentials (Desktop app type)
 - A refresh token (obtained via `oauth_health.py`)
@@ -437,6 +437,13 @@ The `docker-compose.yml` starts two services: the Rust server in HTTP mode on po
 |----------|-------------|
 | [START.md](START.md) | Complete setup guide (Google Cloud, OAuth, build, run) |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | System architecture, data flow, OAuth internals |
+| [docs/README.md](docs/README.md) | Documentation index and maintenance rules |
+| [docs/tools.md](docs/tools.md) | Generated reference for all 35 MCP tools and parameters |
+| [docs/data-types.md](docs/data-types.md) | Generated reference for all 39 data types, capabilities, and gotchas |
+| [docs/mcp-resources-prompts.md](docs/mcp-resources-prompts.md) | Generated MCP resource and prompt reference |
+| [docs/language-parity.md](docs/language-parity.md) | Implementation matrix, transport differences, and parity workflow |
+| [docs/operations.md](docs/operations.md) | Production operations, reverse proxy, security, troubleshooting |
+| [docs/development.md](docs/development.md) | Commenting, documentation, commit-history, and quality standards |
 | [SECURITY.md](SECURITY.md) | Security policy and best practices |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute |
 | [CHANGELOG.md](CHANGELOG.md) | Version history |
