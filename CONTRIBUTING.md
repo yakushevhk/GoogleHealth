@@ -38,16 +38,24 @@ cd go && go test ./... -v
 cd astrojs && npm test
 
 # TypeScript
-cd ts && bun test
+cd ts && bun install --frozen-lockfile && bun test && bunx tsc --noEmit
 
 # Python
-cd py && python3 -m unittest discover -s tests
+cd py && pip install -e . && python3 -m unittest discover -s tests
+ruff check py/ oauth_health.py scripts/
+
+# Dashboard typecheck + build
+cd astrojs && npm ci && npm run check && npm test && npm run build
+
+# C and Zig
+cd c && make
+cd zig && zig build -Doptimize=ReleaseSmall
 
 # PHP lint
 php -l php/main.php
 
 # Cross-implementation conformance (all impls vs spec/)
-python3 scripts/check-parity.py
+cargo build && python3 scripts/check-parity.py
 ```
 
 ## Project Structure

@@ -3,62 +3,72 @@
 ## Test Commands
 
 ```bash
-# Rust (12 unit tests)
+# Rust: unit tests, formatting, lint
 cargo test
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
 
-# Go (36 tests)
-cd go && go test ./... -v
+# Go: format, vet, tests, build
+cd go && test -z "$(gofmt -l .)" && go vet ./... && go test ./... -v && go build ./...
 
-# Dashboard (329 vitest tests)
-cd astrojs && npm test
+# TypeScript: dependencies, unit tests, typecheck
+cd ts && bun install --frozen-lockfile && bun test && bunx tsc --noEmit
 
-# TypeScript — no tests yet (import check only)
-cd ts && bun install && GOOGLE_CLIENT_ID=test GOOGLE_CLIENT_SECRET=test GOOGLE_REFRESH_TOKEN=test bun -e "import('./src/index.ts').then(() => console.log('OK')).catch(() => process.exit(1))"
+# Python: editable install, unit tests, lint
+cd py && pip install -e . && python3 -m unittest discover -s tests
+ruff check py/ oauth_health.py scripts/
 
-# Python — no tests yet (import check only)
-cd py && pip install -e . && GOOGLE_CLIENT_ID=test GOOGLE_CLIENT_SECRET=test GOOGLE_REFRESH_TOKEN=test python3 -c "from google_health_mcp.server import *; print('OK')"
-```
-
-## Build Commands
-
-```bash
-# Rust
-cargo build --release
-
-# Go
-cd go && go build -o googlehealth-mcp-go .
-
-# TypeScript
-cd ts && bun install
-
-# Python
-cd py && pip install -e .
-
-# Dashboard
+# Dashboard: typecheck, unit tests, production build
 cd astrojs && npm ci && npm run check && npm test && npm run build
 
-# Docker (Rust MCP server)
+# Partial implementations
+cd c && make
+cd zig && zig build -Doptimize=ReleaseSmall
+php -l php/main.php
+
+# Cross-implementation conformance (all impls vs spec/)
+cargo build && python3 scripts/check-parity.py
+```
+
+## Security Audit Commands
+
+```bash
+cargo audit
+(cd go && govulncheck ./...)
+(cd ts && bun audit)
+(cd py && pip-audit --skip-editable)
+(cd astrojs && npm audit)
+```
+
+## Docker Builds
+
+```bash
+# Rust MCP server
 docker build -t googlehealth-mcp .
 
-# Docker (Dashboard)
+# Dashboard
 cd astrojs && docker build -t googlehealth-dashboard .
 ```
 
 ## CI/CD
 
 GitHub Actions runs on push/PR to main:
-- **Rust**: cargo test + cargo build --release
-- **Go**: go test ./... -v
-- **TypeScript**: import check (bun)
-- **Python**: import check
-- **Dashboard**: npm run check + npm test + npm run build
+- **Rust**: fmt, clippy, tests, release build
+- **Go**: gofmt, vet, tests, build
+- **TypeScript**: frozen install, tests, typecheck
+- **Python**: unit tests, import check, ruff
+- **Dashboard**: npm check, tests, build
+- **Parity**: cross-language `scripts/check-parity.py`
+- **C/Zig/PHP**: builds/lint plus stdio/HTTP smoke tests
+- **Docker**: root MCP image build
+- **Security scans**: cargo audit, govulncheck, pip-audit, npm audit, Bun audit
 
-Release workflow: tags matching `v*` trigger a Linux binary build for Rust and Go, plus a Python sdist/wheel upload (TS, C, Zig, and the dashboard are not released).
+Release workflow: tags matching `v*` build multi-arch Rust binaries, Go binaries for five targets, static Zig musl binaries, a PHP phar, a Python sdist/wheel, checksums, and a multi-arch GHCR image with SBOM/provenance attestations.
 
 ## Adding Tests
 
 - Rust: add `#[cfg(test)]` modules in the same file
 - Go: add `*_test.go` files in the same package
+- TypeScript: add `*.test.ts` under `ts/src/`
+- Python: add `test_*.py` under `py/tests/`
 - Dashboard: add `*.test.ts` in `astrojs/tests/`
-- TypeScript: tests not yet implemented
-- Python: tests not yet implemented

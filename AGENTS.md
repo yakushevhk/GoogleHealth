@@ -44,13 +44,14 @@ Multi-language MCP server for Google Health Connect API v4. One protocol, six la
 ## Build & Test Quick Reference
 
 ```bash
-cargo test                              # Rust tests
-cd go && go test ./... -v               # Go tests
-cd astrojs && npm test                  # Dashboard tests
-cd ts && bun install && bun test        # TS deps + tests
+cargo test && cargo fmt --check && cargo clippy --all-targets -- -D warnings  # Rust
+cd go && test -z "$(gofmt -l .)" && go vet ./... && go test ./... -v && go build ./...  # Go
+cd astrojs && npm ci && npm run check && npm test && npm run build  # Dashboard
+cd ts && bun install --frozen-lockfile && bun test && bunx tsc --noEmit  # TypeScript
 cd py && pip install -e . && python3 -m unittest discover -s tests  # Python
+ruff check py/ oauth_health.py scripts/          # Python/scripts lint
 cd c && make                            # C (needs libcurl-dev)
-cd zig && zig build                     # Zig
+cd zig && zig build -Doptimize=ReleaseSmall  # Zig
 php -l php/main.php                     # PHP lint
 python3 scripts/check-parity.py         # Cross-impl conformance vs spec/
 python3 scripts/check-parity.py --update-spec  # Regenerate spec after intentional Rust changes

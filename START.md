@@ -8,7 +8,7 @@ For an overview of all implementations (Rust, Go, TypeScript, Python, C, Zig, PH
 
 ## What This Is
 
-An MCP (Model Context Protocol) server that provides full read access to the **Google Health API v4**. It exposes 35 tools, 4 resources, 3 prompts, and supports 39 health data types.
+An MCP (Model Context Protocol) server that provides read and write access to the **Google Health API v4**. It exposes 35 tools, 4 resources, 3 prompts, and supports 39 health data types.
 
 **Key capabilities:**
 - Daily health summaries (~34 metrics fetched in parallel)

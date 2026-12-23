@@ -114,7 +114,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Astro dashboard dependencies updated (Astro 7.5.3, Node adapter 11.2.2, Vitest 4, type tooling); transitive `svgo` CSS-parser advisories are eliminated with npm overrides (`npm audit` reports zero vulnerabilities)
-- Python implementation requires MCP SDK 2.x (`mcp>=2.0.0`); declared `mcp-types`, `starlette`, `uvicorn` dependencies explicitly
+- Python implementation requires MCP SDK 2.x (`mcp>=2.0.0`); declared `starlette` and `uvicorn` dependencies explicitly
 - **Python package renamed `src` → `google_health_mcp`** — entry point is now `google_health_mcp.server:main`; `pip install -e py/` no longer installs a top-level `src` module; `mcp-types` dependency dropped in favor of `mcp.types`
 - Go MCP SDK updated 0.57.0 → 1.10.0 with `x/text` 0.41.0; `govulncheck` reports zero vulnerabilities at both module and symbol scan levels
 - Rust dependency tree refreshed to current semver-compatible versions (MCP SDK 1.1.1, tokio 1.55, serde_json 1.0.157, rustls 0.23.49); `cargo audit` reports zero vulnerabilities

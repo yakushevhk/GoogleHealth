@@ -50,8 +50,7 @@ The handler constructs the Google Health API request and sends it via the HTTP c
 If the request fails:
 - **401 Unauthorized**: Refresh token once, retry immediately
 - **429 Too Many Requests**: Retry with backoff (500ms → 1500ms → 4000ms)
-- **5xx Server Error**: Retry with backoff
-- **Network error**: Retry with backoff
+- **5xx Server Error / network error**: Retry with backoff only for idempotent operations (`GET`, rollup/reconcile/batch-delete POSTs, PATCH); record-creating POSTs are not blindly replayed after an uncertain outcome because that could duplicate health records
 - **400/403/404**: Return immediately with structured error and `next_steps`
 
 ### 6. Response Processing
@@ -244,7 +243,7 @@ src/
 2. **Async runtime**: Tokio with multi-threaded executor
 3. **HTTP client**: Reqwest with rustls-tls (no OpenSSL)
 4. **Serialization**: Serde with derive macros
-5. **MCP SDK**: rust-mcp-sdk 1.0 with rust-mcp-axum for HTTP transport
+5. **MCP SDK**: rust-mcp-sdk 1.1 with rust-mcp-axum for HTTP transport
 
 ## Other Implementations
 
