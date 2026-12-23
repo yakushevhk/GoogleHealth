@@ -196,6 +196,7 @@ jobs:
 
       - name: pip-audit
         run: |
+          pip install -U pip setuptools
           pip install -e py/ pip-audit
           pip-audit --skip-editable
 
