@@ -25,9 +25,12 @@ Implemented argument behavior includes:
 - Resource template: `health://summary/{date}`
 - Prompts: `health_weekly_review`, `sleep_quality_analysis`, `workout_summary`
 
+### Daily summary behavior
+
+`today`, `yesterday`, and `summary` implement the reference-compatible multi-metric fan-out sequentially rather than concurrently. The response shape is the same: available metrics are included, absent metrics are omitted, and per-metric upstream failures are reported in `_errors`.
+
 ### Remaining intentional gaps
 
-- `today`, `yesterday`, and `summary` return an explicit informational payload rather than the full multi-metric fan-out analytics response.
 - Rollups, reconcile/sync, generic create/patch/delete, batch delete, profile/settings updates, and the remaining 20 full-reference tools are not implemented.
 - HTTP mode is a minimal POST-per-connection transport, not full MCP Streamable HTTP with sessions/SSE.
 

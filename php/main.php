@@ -568,6 +568,261 @@ function handleAddWeight(?Auth $auth, array $args): string
         ?? '{"error":"API request failed"}';
 }
 
+// ─── Daily summary fan-out ──────────────────────────────────────────────────
+// Sequential rather than concurrent in this partial implementation: the response
+// contract is identical, while the control flow stays small and auditable.
+
+/** Rollup metric descriptors: [data type, response value field, summary key]. */
+const SUMMARY_ROLLUP_SPECS = [
+    ['steps', 'steps', 'steps'],
+    ['heart-rate', 'heartRate', 'heart_rate'],
+    ['active-energy-burned', 'activeEnergyBurned', 'active_calories'],
+    ['total-calories', 'totalCalories', 'total_calories'],
+    ['distance', 'distance', 'distance'],
+    ['active-minutes', 'activeMinutes', 'active_minutes'],
+    ['active-zone-minutes', 'activeZoneMinutes', 'active_zone_minutes'],
+    ['floors', 'floors', 'floors'],
+    ['time-in-heart-rate-zone', 'timeInHeartRateZone', 'time_in_heart_rate_zone'],
+    ['calories-in-heart-rate-zone', 'caloriesInHeartRateZone', 'calories_in_heart_rate_zone'],
+    ['altitude', 'altitude', 'altitude'],
+    ['swim-lengths-data', 'swimLengthsData', 'swim_lengths'],
+    ['weight', 'weight', 'weight_rollup'],
+    ['body-fat', 'bodyFat', 'body_fat'],
+    ['blood-glucose', 'bloodGlucose', 'blood_glucose'],
+    ['core-body-temperature', 'coreBodyTemperature', 'core_body_temperature'],
+    ['run-vo2-max', 'runVo2Max', 'run_vo2_max'],
+    ['sedentary-period', 'sedentaryPeriod', 'sedentary_period'],
+    ['nutrition-log', 'nutritionLog', 'nutrition_log'],
+    ['hydration-log', 'hydrationLog', 'hydration_log'],
+];
+
+/** Daily aggregate descriptors: [data type, filter field, data field, summary key]. */
+const SUMMARY_DAILY_SPECS = [
+    ['daily-resting-heart-rate', 'daily_resting_heart_rate', 'dailyRestingHeartRate', 'resting_heart_rate'],
+    ['daily-heart-rate-variability', 'daily_heart_rate_variability', 'dailyHeartRateVariability', 'heart_rate_variability'],
+    ['daily-oxygen-saturation', 'daily_oxygen_saturation', 'dailyOxygenSaturation', 'oxygen_saturation'],
+    ['daily-respiratory-rate', 'daily_respiratory_rate', 'dailyRespiratoryRate', 'respiratory_rate'],
+    ['daily-sleep-temperature-derivations', 'daily_sleep_temperature_derivations', 'dailySleepTemperatureDerivations', 'sleep_temperature'],
+    ['daily-vo2-max', 'daily_vo2_max', 'dailyVo2Max', 'daily_vo2_max'],
+    ['daily-heart-rate-zones', 'daily_heart_rate_zones', 'dailyHeartRateZones', 'daily_heart_rate_zones'],
+];
+
+/** Raw sample descriptors: [data type, filter field, data field, summary key]. */
+const SUMMARY_SAMPLE_SPECS = [
+    ['vo2-max', 'vo2_max', 'vo2Max', 'vo2_max'],
+    ['heart-rate-variability', 'heart_rate_variability', 'heartRateVariability', 'hrv_sample'],
+    ['oxygen-saturation', 'oxygen_saturation', 'oxygenSaturation', 'spo2_sample'],
+    ['respiratory-rate-sleep-summary', 'respiratory_rate_sleep_summary', 'respiratoryRateSleepSummary', 'respiratory_rate_sleep'],
+];
+
+/** Validate strict YYYY-MM-DD as a real calendar date. */
+function validDateOnly(string $date): bool
+{
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m)) {
+        return false;
+    }
+    return checkdate((int)$m[2], (int)$m[3], (int)$m[1]);
+}
+
+/** Shift a validated date-only string by whole days without timezone-dependent time parts. */
+function shiftDate(string $date, int $days): string
+{
+    $d = new DateTimeImmutable($date . 'T00:00:00Z');
+    return $d->modify(($days >= 0 ? '+' : '') . $days . ' days')->format('Y-m-d');
+}
+
+/** Google Health date object used in rollup range boundaries. */
+function summaryDateObj(string $date): array
+{
+    [$y, $m, $d] = array_map('intval', explode('-', $date));
+    return ['year' => $y, 'month' => $m, 'day' => $d];
+}
+
+/** Return a nested value from a decoded associative payload, or null when absent. */
+function summaryPath(array $root, string $path): mixed
+{
+    $cur = $root;
+    foreach (explode('/', $path) as $part) {
+        if (!is_array($cur) || !array_key_exists($part, $cur)) {
+            return null;
+        }
+        $cur = $cur[$part];
+    }
+    return $cur;
+}
+
+/** Extract a metric field from the first data point in a list response. */
+function firstPointField(array $response, string $field): mixed
+{
+    $points = $response['dataPoints'] ?? null;
+    if (!is_array($points) || !isset($points[0]) || !is_array($points[0])) {
+        return null;
+    }
+    return $points[0][$field] ?? null;
+}
+
+/** Decode one upstream response into an array, recording a per-metric error on malformed JSON. */
+function decodeSummaryResponse(?string $response, string $type, array &$errors): ?array
+{
+    if ($response === null) {
+        $errors[] = $type . ': API request failed';
+        return null;
+    }
+    $decoded = json_decode($response, true);
+    if (!is_array($decoded)) {
+        $errors[] = $type . ': invalid JSON response';
+        return null;
+    }
+    return $decoded;
+}
+
+/**
+ * Build the reference-compatible daily summary payload.
+ *
+ * Missing metrics are omitted; per-metric upstream failures are accumulated in
+ * `_errors` so one unavailable data type cannot erase an otherwise useful day.
+ */
+function buildDailySummary(Auth $auth, string $date): array
+{
+    $next = shiftDate($date, 1);
+    $summary = ['date' => $date];
+    $errors = [];
+
+    $rollupBody = json_encode([
+        'range' => [
+            'start' => ['date' => summaryDateObj($date)],
+            'end' => ['date' => summaryDateObj($next)],
+        ],
+        'windowSizeDays' => 1,
+    ]);
+    foreach (SUMMARY_ROLLUP_SPECS as [$type, $field, $key]) {
+        $url = BASE_URL . '/dataTypes/' . $type . '/dataPoints:dailyRollUp';
+        $decoded = decodeSummaryResponse($auth->apiCall('POST', $url, $rollupBody, true), $type, $errors);
+        if ($decoded !== null) {
+            $value = summaryPath($decoded, 'rollupDataPoints/0/' . $field);
+            if ($value !== null) {
+                $summary[$key] = $value;
+            }
+        }
+    }
+
+    foreach (SUMMARY_DAILY_SPECS as [$type, $filterField, $dataField, $key]) {
+        $filter = $filterField . '.date >= "' . $date . '" AND ' . $filterField . '.date < "' . $next . '"';
+        $url = BASE_URL . '/dataTypes/' . $type . '/dataPoints?filter=' . urlencode($filter) . '&pageSize=1';
+        $decoded = decodeSummaryResponse($auth->apiCall('GET', $url), $type, $errors);
+        if ($decoded !== null) {
+            $value = firstPointField($decoded, $dataField);
+            if ($value !== null) {
+                $summary[$key] = $value;
+            }
+        }
+    }
+
+    foreach (SUMMARY_SAMPLE_SPECS as [$type, $filterField, $dataField, $key]) {
+        $filter = $filterField . '.sample_time.civil_time >= "' . $date . '" AND ' . $filterField . '.sample_time.civil_time < "' . $next . '"';
+        $url = BASE_URL . '/dataTypes/' . $type . '/dataPoints?filter=' . urlencode($filter) . '&pageSize=1';
+        $decoded = decodeSummaryResponse($auth->apiCall('GET', $url), $type, $errors);
+        if ($decoded !== null) {
+            $value = firstPointField($decoded, $dataField);
+            if ($value !== null) {
+                $summary[$key] = $value;
+            }
+        }
+    }
+
+    $filter = 'sleep.interval.civil_end_time >= "' . $date . '" AND sleep.interval.civil_end_time < "' . $next . '"';
+    $url = BASE_URL . '/dataTypes/sleep/dataPoints?filter=' . urlencode($filter) . '&pageSize=5';
+    $decoded = decodeSummaryResponse($auth->apiCall('GET', $url), 'sleep', $errors);
+    if ($decoded !== null) {
+        $sleeps = [];
+        foreach (($decoded['dataPoints'] ?? []) as $point) {
+            $sleep = is_array($point) ? ($point['sleep'] ?? null) : null;
+            if (!is_array($sleep)) {
+                continue;
+            }
+            $sleeps[] = [
+                'start' => summaryPath($sleep, 'interval/startTime'),
+                'end' => summaryPath($sleep, 'interval/endTime'),
+                'startUtcOffset' => summaryPath($sleep, 'interval/startUtcOffset'),
+                'endUtcOffset' => summaryPath($sleep, 'interval/endUtcOffset'),
+                'type' => $sleep['type'] ?? null,
+                'stages' => $sleep['stages'] ?? null,
+                'summary' => $sleep['summary'] ?? null,
+                'metadata' => $sleep['metadata'] ?? null,
+            ];
+        }
+        if ($sleeps !== []) {
+            $summary['sleep'] = $sleeps;
+        }
+    }
+
+    $filter = 'exercise.interval.civil_start_time >= "' . $date . '" AND exercise.interval.civil_start_time < "' . $next . '"';
+    $url = BASE_URL . '/dataTypes/exercise/dataPoints?filter=' . urlencode($filter) . '&pageSize=25';
+    $decoded = decodeSummaryResponse($auth->apiCall('GET', $url), 'exercise', $errors);
+    if ($decoded !== null) {
+        $exercises = [];
+        foreach (($decoded['dataPoints'] ?? []) as $point) {
+            $exercise = is_array($point) ? ($point['exercise'] ?? null) : null;
+            if (!is_array($exercise)) {
+                continue;
+            }
+            $exercises[] = [
+                'type' => $exercise['exerciseType'] ?? null,
+                'name' => $exercise['displayName'] ?? null,
+                'start' => summaryPath($exercise, 'interval/startTime'),
+                'end' => summaryPath($exercise, 'interval/endTime'),
+                'startUtcOffset' => summaryPath($exercise, 'interval/startUtcOffset'),
+                'endUtcOffset' => summaryPath($exercise, 'interval/endUtcOffset'),
+                'duration' => $exercise['activeDuration'] ?? null,
+                'metrics' => $exercise['metricsSummary'] ?? null,
+                'metadata' => $exercise['exerciseMetadata'] ?? null,
+            ];
+        }
+        if ($exercises !== []) {
+            $summary['exercise'] = $exercises;
+        }
+    }
+
+    $filter = 'activity_level.interval.start_time >= "' . $date . 'T00:00:00Z" AND activity_level.interval.start_time < "' . $next . 'T00:00:00Z"';
+    $url = BASE_URL . '/dataTypes/activity-level/dataPoints?filter=' . urlencode($filter) . '&pageSize=50';
+    $decoded = decodeSummaryResponse($auth->apiCall('GET', $url), 'activity-level', $errors);
+    if ($decoded !== null) {
+        $levels = [];
+        foreach (($decoded['dataPoints'] ?? []) as $point) {
+            if (is_array($point) && array_key_exists('activityLevel', $point)) {
+                $levels[] = $point['activityLevel'];
+            }
+        }
+        if ($levels !== []) {
+            $summary['activity_levels'] = $levels;
+        }
+    }
+
+    if ($errors !== []) {
+        $summary['_errors'] = $errors;
+    }
+    return $summary;
+}
+
+/** Implement today/yesterday/summary with date validation and explicit credential errors. */
+function handleDailySummary(?Auth $auth, string $kind, array $args): string
+{
+    if ($kind === 'today') {
+        $date = date('Y-m-d');
+    } elseif ($kind === 'yesterday') {
+        $date = date('Y-m-d', time() - 86400);
+    } else {
+        $date = getStr($args, 'date') ?: date('Y-m-d');
+    }
+    if (!validDateOnly($date)) {
+        return '{"error":"Invalid date format (YYYY-MM-DD)"}';
+    }
+    if ($auth === null) {
+        return '{"error":"GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN not configured"}';
+    }
+    return json_encode(buildDailySummary($auth, $date));
+}
+
 /** Dispatch the implemented 15-tool subset and make unsupported surfaces explicit. */
 function dispatchTool(?Auth $auth, string $name, array $args): string
 {
@@ -586,7 +841,9 @@ function dispatchTool(?Auth $auth, string $name, array $args): string
         'clear_cache' => '{"success":true,"message":"Cache cleared"}',
         'add_weight_sample' => handleAddWeight($auth, $args),
         'export_exercise_tcx' => handleExportTcx($auth, $args),
-        'today', 'yesterday', 'summary' => '{"info":"Daily summary requires multiple parallel API calls. Use Rust/Go/Python for full implementation."}',
+        'today' => handleDailySummary($auth, 'today', $args),
+        'yesterday' => handleDailySummary($auth, 'yesterday', $args),
+        'summary' => handleDailySummary($auth, 'summary', $args),
         default => json_encode(['error' => "Unknown tool: $name"]),
     };
 }
