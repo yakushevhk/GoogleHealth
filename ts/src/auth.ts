@@ -1,21 +1,32 @@
+/** OAuth, retry, and cache plumbing shared by every TypeScript tool handler.
+ *
+ * The implementation intentionally mirrors the Rust reference: single-flight token refresh,
+ * one forced retry after 401, bounded backoff for idempotent operations, and no blind replay
+ * of record-creating POSTs after uncertain network/5xx outcomes.
+ */
+
 const RETRY_DELAYS = [500, 1500, 4000];
 const EXPIRY_MARGIN_MS = 60_000;
 const BASE = "https://health.googleapis.com/v4/users/me";
 
 // ─── Response Cache ──────────────────────────────────────────────────────────
 
+/** Process-local TTL cache used primarily for expensive daily summaries. */
 export class ResponseCache {
   private entries = new Map<string, { at: number; value: any }>();
   constructor(private ttlMs: number) {}
 
+  /** Return a cached value only while it is inside the TTL window. */
   get(key: string): any | undefined {
     const e = this.entries.get(key);
     if (!e || Date.now() - e.at >= this.ttlMs) return undefined;
     return e.value;
   }
+  /** Store a response clone boundary and restart its TTL clock. */
   set(key: string, value: any) {
     this.entries.set(key, { at: Date.now(), value });
   }
+  /** Drop all entries after writes or when the caller explicitly requests fresh data. */
   clear() {
     this.entries.clear();
   }
@@ -23,6 +34,7 @@ export class ResponseCache {
 
 // ─── Auth State ──────────────────────────────────────────────────────────────
 
+/** Shared OAuth credential state plus the small runtime token/cache state. */
 export class AuthState {
   private accessToken = "";
   private expiresAt = 0;
@@ -35,15 +47,18 @@ export class AuthState {
     private refreshToken: string,
   ) {}
 
+  /** Check the cached access token with a safety margin instead of exact expiry. */
   private isValid(): boolean {
     return this.accessToken !== "" && Date.now() + EXPIRY_MARGIN_MS < this.expiresAt;
   }
 
+  /** Return a valid access token, refreshing through the single-flight path when needed. */
   async getToken(): Promise<string> {
     if (this.isValid()) return this.accessToken;
     return this.forceRefresh();
   }
 
+  /** Force a refresh while sharing one in-flight OAuth request across concurrent callers. */
   private forceRefresh(): Promise<string> {
     // Single-flight: reuse in-progress refresh. Unlike getToken(), this path
     // never returns the currently cached token — a 401 means that token may be
@@ -56,11 +71,13 @@ export class AuthState {
     return this.refreshPromise;
   }
 
+  /** Reuse a newer token if another request already recovered from the same 401. */
   private async refreshIfStale(stale: string): Promise<string> {
     if (this.accessToken && this.accessToken !== stale) return this.accessToken;
     return this.forceRefresh();
   }
 
+  /** Perform the actual OAuth refresh-token form POST and update local expiry state. */
   private async refreshInner(): Promise<string> {
     const resp = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
@@ -84,6 +101,7 @@ export class AuthState {
 
   // ─── HTTP ──────────────────────────────────────────────────────────────────
 
+  /** Execute exactly one HTTP attempt; retry policy is deliberately kept outside this method. */
   private async doRequest(method: string, url: string, token: string, payload?: any): Promise<{ status: number; body: any }> {
     const opts: RequestInit = {
       method,
@@ -100,6 +118,7 @@ export class AuthState {
     return { status: resp.status, body };
   }
 
+  /** Execute an API call with bounded backoff, one 401 recovery retry, and idempotency-aware replay. */
   private async request(method: string, url: string, payload: any = undefined, idempotent = true): Promise<any> {
     let lastErr = "";
     for (let attempt = 0; attempt <= RETRY_DELAYS.length; attempt++) {
@@ -137,19 +156,23 @@ export class AuthState {
     throw new Error(lastErr);
   }
 
+  /** Perform an idempotent authenticated GET. */
   apiGet(url: string) { return this.request("GET", url); }
   // Record creation must not be retried after 429/5xx/network failures: the
   // first request may already have succeeded before its response was lost.
   apiPost(url: string, payload: any) { return this.request("POST", url, payload, false); }
   // Rollups and fixed-name batch deletion do not create additional state when repeated.
   apiPostIdempotent(url: string, payload: any) { return this.request("POST", url, payload, true); }
+  /** Perform an idempotent authenticated PATCH for a fixed resource. */
   apiPatch(url: string, payload: any) { return this.request("PATCH", url, payload, true); }
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+/** Promise-based delay used by bounded exponential backoff. */
 function sleep(ms: number) { return new Promise((r) => setTimeout(r, ms)); }
 
+/** Convert Google error payloads to concise tool-safe text without dumping large HTML pages. */
 function apiErrorMessage(body: any, status: number): string {
   const msg = body?.error?.message;
   if (msg) return `Google Health API error (HTTP ${status}): ${msg}`;

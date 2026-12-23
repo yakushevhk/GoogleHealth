@@ -1,3 +1,10 @@
+/** TypeScript/Bun MCP server entry point.
+ *
+ * The server exposes the complete Rust-compatible MCP surface. stdio is the default;
+ * `--http` starts a stateless Streamable HTTP transport guarded by bearer authentication
+ * and DNS-rebinding/Host validation.
+ */
+
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -18,6 +25,7 @@ import { tools, toolMeta } from "./tools.ts";
 
 // ─── Env ─────────────────────────────────────────────────────────────────────
 
+/** Read a mandatory environment variable or terminate before serving untrusted traffic. */
 const env = (key: string, fallback?: string): string => {
   const v = process.env[key] || fallback;
   if (!v) { console.error(`${key} env var required`); process.exit(1); }
@@ -32,8 +40,11 @@ const auth = new AuthState(
 
 const BASE = "https://health.googleapis.com/v4/users/me";
 
-// Stateless HTTP mode needs a fresh transport per request, so the server is
-// built by a factory rather than kept as a single instance.
+/** Construct a fresh MCP server instance with every tool/resource/prompt handler registered.
+ *
+ * HTTP mode intentionally creates one instance per request because the stateless transport
+ * owns no cross-request MCP session. stdio uses exactly one instance for process lifetime.
+ */
 function createMcpServer(): Server {
   const server = new Server(
     { name: "google-health-mcp", version: pkg.version },
@@ -132,6 +143,7 @@ if (process.argv.includes("--http")) {
   const apiBuf = Buffer.from(apiKey);
 
   // DNS-rebinding protection: only loopback/configured hosts plus explicit PUBLIC_HOST.
+  /** Normalize a Host header to a lowercase hostname without its port. */
   const hostOnly = (value: string): string => {
     const v = value.trim().toLowerCase();
     if (v.startsWith("[")) {
@@ -144,6 +156,7 @@ if (process.argv.includes("--http")) {
   const allowedHosts = new Set(["localhost", "127.0.0.1", "::1", hostOnly(host)]);
   if (process.env.PUBLIC_HOST) allowedHosts.add(hostOnly(process.env.PUBLIC_HOST));
 
+  /** Write one small JSON response with the correct content type. */
   const json = (res: import("node:http").ServerResponse, status: number, body: any) => {
     res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
   };
@@ -163,7 +176,7 @@ if (process.argv.includes("--http")) {
 
     if (url.pathname === "/mcp") {
       // Stateless mode: fresh transport + server per request, matching the Go
-      // implementation (mcp-go's StreamableHTTPServer is stateless).
+      // implementation, which explicitly enables mcp-go stateless mode.
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
       const server = createMcpServer();
       res.on("close", () => { transport.close(); server.close(); });

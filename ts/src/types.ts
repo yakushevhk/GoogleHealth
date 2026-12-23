@@ -1,3 +1,4 @@
+/** Canonical metadata for one Google Health API v4 data type. */
 export interface DataTypeInfo {
   id: string;
   filter_name: string;
@@ -15,6 +16,11 @@ export interface DataTypeInfo {
   gotchas: string[];
 }
 
+/** Compact constructor that derives snake_case filter names and applies registry defaults.
+ *
+ * Defaults match the most common type shape; individual entries override only the
+ * capabilities in which they differ, keeping the 39-entry registry readable.
+ */
 const t = (
   id: string, category: string, time_field: string,
   opts: Partial<Pick<DataTypeInfo, "listable"|"rollup"|"daily_rollup"|"writable"|"reconcilable"|"page_cap"|"rollup_range_days">> = {},
@@ -84,10 +90,12 @@ export const DATA_TYPES: DataTypeInfo[] = [
   t("calories-in-heart-rate-zone", "cardiac", "interval_start", { listable: false, rollup: true, daily_rollup: true, reconcilable: false, rollup_range_days: 14 }, "Calories burned per heart-rate zone aggregates.", ["caloriesInHeartRateZone"], ["rollup-only, no list support", "14-day rollup range limit"]),
 ];
 
+/** Look up one type by its canonical kebab-case API ID. */
 export function findType(id: string): DataTypeInfo | undefined {
   return DATA_TYPES.find((t) => t.id === id);
 }
 
+/** Return registry categories in stable first-seen order. */
 export function categories(): string[] {
   const seen: string[] = [];
   for (const t of DATA_TYPES) if (!seen.includes(t.category)) seen.push(t.category);

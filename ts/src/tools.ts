@@ -1,10 +1,20 @@
+/** Complete table-driven TypeScript tool registry for Google Health API v4.
+ *
+ * Each `reg(...)` entry is part of the wire-visible MCP contract. The surrounding comments
+ * document the upstream invariants that cannot be inferred from the compact registration
+ * literals: path safety, civil/physical time semantics, idempotency, pagination, destructive
+ * two-phase deletion, and daily-summary fan-out.
+ */
+
 import { AuthState, BASE } from "./auth.ts";
 import { DATA_TYPES, findType, categories, type DataTypeInfo } from "./types.ts";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+/** Percent-encode one query component used in AIP-160 filters and page tokens. */
 export const enc = (s: string) => encodeURIComponent(s);
 
+/** Remove repetitive provenance and empty nested objects from one API data point. */
 export function simplifyPoint(obj: any) {
   delete obj.dataSource; delete obj.createTime; delete obj.updateTime;
   for (const [k, v] of Object.entries(obj)) {
@@ -12,6 +22,7 @@ export function simplifyPoint(obj: any) {
   }
 }
 
+/** Apply response simplification to list, rollup, or single-point payload shapes. */
 export function simplify(v: any) {
   for (const key of ["dataPoints", "rollupDataPoints"]) {
     if (Array.isArray(v[key])) { v[key].forEach((p: any) => simplifyPoint(p)); return; }
@@ -19,10 +30,16 @@ export function simplify(v: any) {
   simplifyPoint(v);
 }
 
+/** Add a machine-visible continuation hint whenever Google returns `nextPageToken`. */
 export function paginationHint(v: any) {
   if (v.nextPageToken) v._hint = "More data available. Pass nextPageToken to fetch the next page.";
 }
 
+/** Build the canonical type-specific AIP-160 incremental-sync filter.
+ *
+ * This mapping is parity-critical: interval, physical sample, civil-time, daily, sleep-end,
+ * and ECG records deliberately use different clocks. Do not “simplify” it into one field.
+ */
 export function buildFilter(dataType: string, since: string, until?: string): string {
   const snake = dataType.replace(/-/g, "_");
   const civil = (s: string) => s.slice(0, 10);
@@ -50,6 +67,7 @@ export function buildFilter(dataType: string, since: string, until?: string): st
   return f;
 }
 
+/** Convert a UTC-midnight civil date to Google's `{year, month, day}` object. */
 export function dateObj(d: Date) { return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() }; }
 
 // Civil dates are represented as UTC-midnight Date objects. Using local midnight
@@ -65,19 +83,23 @@ export function parseDate(s: string): Date {
   return d;
 }
 
+/** Return the current local civil day represented safely as UTC midnight. */
 export function todayCivil(): Date {
   const now = new Date();
   return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
 }
 
+/** Add whole civil days without local timezone or DST mutation side effects. */
 export function addDays(d: Date, n: number) {
   const r = new Date(d);
   r.setUTCDate(r.getUTCDate() + n);
   return r;
 }
+/** Format a civil date as `YYYY-MM-DD`. */
 export function fmt(d: Date) { return d.toISOString().slice(0, 10); }
 
 const RFC3339_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+/** Validate both RFC3339 shape and real calendar/time ranges before writes. */
 export function validRfc3339(value: string): boolean {
   const m = RFC3339_RE.exec(value);
   if (!m) return false;
@@ -91,22 +113,26 @@ export function validRfc3339(value: string): boolean {
   return !Number.isNaN(Date.parse(value));
 }
 
+/** Validate Google's duration-style UTC offset, for example `0s` or `-10800s`. */
 export function validUtcOffset(s: unknown): s is string {
   return typeof s === "string" && /^[+-]?\d+(?:\.\d{1,9})?s$/.test(s);
 }
 
 function round1(n: number) { return Math.round(n * 10) / 10; }
 function round2(n: number) { return Math.round(n * 100) / 100; }
+/** Normalize JSON numbers and Google's string-encoded integer fields to numbers. */
 export const num = (v: any): number => typeof v === "number" ? v : typeof v === "string" ? parseFloat(v) || 0 : 0;
 
 // ─── Tool result type ────────────────────────────────────────────────────────
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean; structuredContent?: Record<string, any> };
 // structuredContent must be an object; arrays/scalars are text-only.
+/** Return a successful tool payload as text and, for objects, MCP structured content. */
 export const ok = (v: any): ToolResult => ({
   content: [{ type: "text", text: JSON.stringify(v, null, 2) }],
   ...(v && typeof v === "object" && !Array.isArray(v) ? { structuredContent: v } : {}),
 });
+/** Return a tool-level error without failing the outer JSON-RPC request. */
 export const err = (msg: string): ToolResult => ({ content: [{ type: "text", text: `ERROR: ${msg}` }], isError: true });
 
 // ─── Path safety ────────────────────────────────────────────────────────────
@@ -125,6 +151,7 @@ export const pointIdErr = (id: string): ToolResult | null => {
   return valid ? null : err(`data_point_id must be a path segment or users/{user}/dataTypes/{type}/dataPoints/{id}: ${JSON.stringify(id)}`);
 };
 
+/** Classify common upstream failures and attach actionable recovery steps. */
 function apiErr(e: string): ToolResult {
   const lower = e.toLowerCase();
   const steps = (msg: string, s: string[]) => ({ content: [{ type: "text" as const, text: JSON.stringify({ error: msg, next_steps: s }, null, 2) }], isError: true });
@@ -141,6 +168,11 @@ type Handler = (auth: AuthState, args: any) => Promise<ToolResult>;
 
 export const tools: Record<string, { description: string; inputSchema: any; handler: Handler }> = {};
 
+/** Register one wire-visible tool definition.
+ *
+ * The registration object is the single source used for both `tools/list` and dispatch,
+ * which prevents schema drift between discovery and execution.
+ */
 function reg(name: string, description: string, inputSchema: any, handler: Handler) {
   tools[name] = { description, inputSchema, handler };
 }
@@ -580,6 +612,7 @@ async function periodSummary(auth: AuthState, start: Date, end: Date): Promise<a
   };
 }
 
+/** Walk a small dot-separated object path used by analytics extraction. */
 function getPath(obj: any, path: string): any {
   return path.split(".").reduce((o, k) => o?.[k], obj);
 }
@@ -642,6 +675,8 @@ reg("get_hrv_recovery_trend", "Analyze HRV (Heart Rate Variability) and resting 
 });
 
 // Summary
+// Summary rollup specifications: `[dataType, responseValueField, outputKey]`.
+// Keeping this table explicit avoids scattering upstream field-name knowledge through the fan-out loop.
 const ROLLUP_SPECS: [string, string, string][] = [
   ["steps","steps","steps"],["heart-rate","heartRate","heart_rate"],["active-energy-burned","activeEnergyBurned","active_calories"],
   ["total-calories","totalCalories","total_calories"],["distance","distance","distance"],["active-minutes","activeMinutes","active_minutes"],
@@ -651,6 +686,7 @@ const ROLLUP_SPECS: [string, string, string][] = [
   ["body-fat","bodyFat","body_fat"],["blood-glucose","bloodGlucose","blood_glucose"],["core-body-temperature","coreBodyTemperature","core_body_temperature"],
   ["run-vo2-max","runVo2Max","run_vo2_max"],["sedentary-period","sedentaryPeriod","sedentary_period"],["nutrition-log","nutritionLog","nutrition_log"],["hydration-log","hydrationLog","hydration_log"],
 ];
+// Daily specifications: `[dataType, filterName, responseValueField, outputKey]`.
 const DAILY_SPECS: [string, string, string, string][] = [
   ["daily-resting-heart-rate","daily_resting_heart_rate","dailyRestingHeartRate","resting_heart_rate"],
   ["daily-heart-rate-variability","daily_heart_rate_variability","dailyHeartRateVariability","heart_rate_variability"],
@@ -660,11 +696,13 @@ const DAILY_SPECS: [string, string, string, string][] = [
   ["daily-vo2-max","daily_vo2_max","dailyVo2Max","daily_vo2_max"],
   ["daily-heart-rate-zones","daily_heart_rate_zones","dailyHeartRateZones","daily_heart_rate_zones"],
 ];
+// Civil-time sample specifications: `[dataType, filterName, responseValueField, outputKey]`.
 const SAMPLE_SPECS: [string, string, string, string][] = [
   ["vo2-max","vo2_max","vo2Max","vo2_max"],["heart-rate-variability","heart_rate_variability","heartRateVariability","hrv_sample"],
   ["oxygen-saturation","oxygen_saturation","oxygenSaturation","spo2_sample"],["respiratory-rate-sleep-summary","respiratory_rate_sleep_summary","respiratoryRateSleepSummary","respiratory_rate_sleep"],
 ];
 
+/** Build the canonical daily summary with bounded fan-out and per-metric error collection. */
 async function buildDailySummary(auth: AuthState, date: Date): Promise<any> {
   const ds = fmt(date), ns = fmt(addDays(date, 1));
   const summary: any = { date: ds };
@@ -730,6 +768,7 @@ async function buildDailySummary(auth: AuthState, date: Date): Promise<any> {
   return summary;
 }
 
+/** Apply the 120-second summary cache around the expensive live fan-out. */
 async function dailySummary(auth: AuthState, date: Date): Promise<ToolResult> {
   const key = `summary:${fmt(date)}`;
   const cached = auth.cache.get(key);

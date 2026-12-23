@@ -123,6 +123,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rust dependency tree refreshed to current semver-compatible versions (MCP SDK 1.1.1, tokio 1.55, serde_json 1.0.157, rustls 0.23.49); `cargo audit` reports zero vulnerabilities
 - Rust reference implementation now carries module/struct/helper Rustdoc for the security, retry, validation, transport, summary, and schema-generation invariants; `Cargo.toml` declares the accurate Rust 1.89 MSRV
 - TypeScript MCP SDK updated to 1.32.3 with a fully refreshed Bun lockfile; `bun audit` reports zero vulnerabilities (including transitive Express/Hono/zod/cross-spawn fixes)
+- TypeScript implementation now carries module/class/helper documentation for OAuth retry, stateless HTTP, validation, registry, analytics, and summary invariants; its README was expanded into a complete setup/security/development guide
 - Removed unused `zod` dependency from the TypeScript implementation
 - Root `Dockerfile` builder pinned to `rust:1.97-slim-bookworm`; runtime image gains `curl` so the compose healthcheck works, and now runs as a non-root `gh` user
 - Dashboard middleware: hashed `/_astro/*` build assets get `Cache-Control: public, max-age=31536000, immutable` instead of `no-store`
