@@ -124,7 +124,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Root `Dockerfile` builder pinned to `rust:1.97-slim-bookworm`; runtime image gains `curl` so the compose healthcheck works, and now runs as a non-root `gh` user
 - Dashboard middleware: hashed `/_astro/*` build assets get `Cache-Control: public, max-age=31536000, immutable` instead of `no-store`
 - CI/release Go toolchain pin updated 1.23 → 1.26.12 to match `go.mod` and pick up net/http / crypto/x509 security fixes
-- CI: added clippy (`-D warnings`) + `cargo fmt --check`, `gofmt`/`go vet`, `ruff`, a cross-language `parity` job, C/Zig builds, Docker build jobs for the MCP server and dashboard, and blocking security scans (cargo audit, govulncheck, pip-audit, npm audit, Bun audit)
+- CI: added clippy (`-D warnings`) + `cargo fmt --check`, `gofmt`/`go vet`, `ruff`, a cross-language `parity` job, C/Zig builds, Docker build jobs for the MCP server and dashboard, a Go HTTP-mode smoke test, and blocking security scans (cargo audit, govulncheck, pip-audit, npm audit, Bun audit)
 - Release: multi-arch Rust binaries (linux amd64/arm64, macOS amd64/arm64, windows amd64) + Go binaries for 5 targets, SHA256SUMS, and a multi-arch GHCR image with SBOM/provenance attestations
 - Docs: corrected stale claims — dashboard is read+write (write/patch/delete API + Quick Entry UI) with 4 pages, Zig PoC lists 10 tools but only 3 are implemented, Node ≥ 22.12 for Astro 7, Rust 1.80+, Go 1.26.12+
 

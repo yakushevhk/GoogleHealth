@@ -31,6 +31,24 @@ jobs:
           go-version: '1.26.12'
       - run: cd go && test -z "$(gofmt -l .)" && go vet ./... && go build ./...
       - run: cd go && go test ./... -v
+      - name: HTTP mode smoke test
+        run: |
+          cd go
+          go build -o /tmp/googlehealth-mcp-go-smoke .
+          export GOOGLE_CLIENT_ID=ci GOOGLE_CLIENT_SECRET=ci GOOGLE_REFRESH_TOKEN=ci
+          MCP_API_KEY=ci-test PORT=3804 /tmp/googlehealth-mcp-go-smoke --http &
+          pid=$!
+          trap 'kill $pid 2>/dev/null || true' EXIT
+          sleep 1
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3804/health)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: evil.example' http://127.0.0.1:3804/health)" = "421"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3804/mcp -d '{}')" = "401"
+          curl -sf -X POST http://127.0.0.1:3804/mcp \
+            -H 'Authorization: Bearer ci-test' \
+            -H 'Content-Type: application/json' \
+            -H 'Accept: application/json, text/event-stream' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' \
+            | python3 -c 'import sys; assert sys.stdin.read().count("\"name\"") == 35'
 
   typescript:
     name: TypeScript
