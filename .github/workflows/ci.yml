@@ -189,6 +189,10 @@ jobs:
   security:
     name: Security scans
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # rustsec/audit-check publishes its scan result as a check run on pushes.
+      checks: write
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
