@@ -13,6 +13,13 @@ import '../styles/global.css';
 
 import TopBar from '../components/TopBar.astro';
 import DevicesFooter from '../components/DevicesFooter.astro';
+const now = new Date();
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const isoLocal = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const endIso = isoLocal(now);
+const start30 = new Date(now);
+start30.setDate(start30.getDate() - 29);
+const start30Iso = isoLocal(start30);
 ---
 
 <html lang="ru">
@@ -40,9 +47,9 @@ import DevicesFooter from '../components/DevicesFooter.astro';
             <button data-days="90" aria-pressed="false">90</button>
           </div>
           <div class="custom-range" aria-label="Custom zone range">
-            <input type="date" id="zone-start" aria-label="Zone range start" />
+            <input type="date" id="zone-start" aria-label="Zone range start" value={start30Iso} />
             <span class="faint">—</span>
-            <input type="date" id="zone-end" aria-label="Zone range end" />
+            <input type="date" id="zone-end" aria-label="Zone range end" value={endIso} />
             <button id="zone-apply" type="button">Apply</button>
           </div>
         </div>
@@ -93,7 +100,7 @@ import DevicesFooter from '../components/DevicesFooter.astro';
       import { baseOpts, initChart, timeAxis, valueAxis, LABEL_COLOR, RED, WHITE } from '@lib/charts';
       import { totalOf } from '@lib/extract';
       import { hrZoneDistribution } from '@lib/stats';
-      import { $, esc, fmt, initReveal, setChartSummary } from '@lib/ui';
+      import { $, esc, fetchJson, fmt, initReveal, setChartSummary } from '@lib/ui';
 
       initReveal();
 
@@ -208,12 +215,9 @@ import DevicesFooter from '../components/DevicesFooter.astro';
         const dateStr = endDate;
 
         const [timeRes, activeRes, calRes] = await Promise.allSettled([
-          fetch(`/api/history?type=time-in-heart-rate-zone&days=${days}&date=${dateStr}`)
-            .then((r) => r.json() as Promise<ZoneResp>),
-          fetch(`/api/history?type=active-zone-minutes&days=${days}&date=${dateStr}`)
-            .then((r) => r.json() as Promise<SumResp>),
-          fetch(`/api/history?type=calories-in-heart-rate-zone&days=${days}&date=${dateStr}`)
-            .then((r) => r.json() as Promise<ZoneResp>),
+          fetchJson<ZoneResp>(`/api/history?type=time-in-heart-rate-zone&days=${days}&date=${dateStr}`),
+          fetchJson<SumResp>(`/api/history?type=active-zone-minutes&days=${days}&date=${dateStr}`),
+          fetchJson<ZoneResp>(`/api/history?type=calories-in-heart-rate-zone&days=${days}&date=${dateStr}`),
         ]);
 
         const val = <T,>(r: PromiseSettledResult<T>): T | null =>

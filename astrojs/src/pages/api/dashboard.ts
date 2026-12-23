@@ -1,10 +1,10 @@
 /**
  * GET /api/dashboard?date=YYYY-MM-DD
  *
- * Single source for the dashboard's main page. Currently returns the full daily
- * `summary` (all sections) plus a timestamp and per-section availability map —
- * so the client can render once and know exactly what loaded vs what's missing,
- * instead of issuing ~30 parallel /api/* calls.
+ * Aggregate payload for API clients that want the full daily `summary` plus a
+ * timestamp and per-section availability map in one response. The browser
+ * dashboard currently consumes `/api/summary` directly because its shared
+ * client-side store is typed around the unwrapped MCP-style summary shape.
  *
  * The heavy lifting is `buildSummary`, which is already cached by date
  * (60 s TTL) and single-flight via `apiCache.orFetch`, so repeated dashboard

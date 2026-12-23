@@ -22,6 +22,13 @@ import { LISTABLE_TYPES } from '@lib/gh-types';
 // calories-in-heart-rate-zone) /api/list always rejects with 400 —
 // previously they hung in the list as perpetually errored options.
 const DATA_TYPES: string[] = [...LISTABLE_TYPES];
+const now = new Date();
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const isoLocal = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const endIso = isoLocal(now);
+const start7 = new Date(now);
+start7.setDate(start7.getDate() - 6);
+const start7Iso = isoLocal(start7);
 ---
 
 <html lang="ru">
@@ -53,11 +60,11 @@ const DATA_TYPES: string[] = [...LISTABLE_TYPES];
         </div>
         <div class="field">
           <label for="start-filter">Start date:</label>
-          <input type="date" id="start-filter" />
+          <input type="date" id="start-filter" value={start7Iso} />
         </div>
         <div class="field">
           <label for="end-filter">End date:</label>
-          <input type="date" id="end-filter" />
+          <input type="date" id="end-filter" value={endIso} />
         </div>
         <button id="fetch-btn" class="fetch-btn">Load data points</button>
       </div>
@@ -76,7 +83,12 @@ const DATA_TYPES: string[] = [...LISTABLE_TYPES];
     </main>
 
     <script>
-      import { esc } from '@lib/ui';
+      import { esc, fetchJson } from '@lib/ui';
+
+      interface RawPoint {
+        name?: string;
+        [key: string]: unknown;
+      }
 
       const typeSelect = document.getElementById('type-select') as HTMLSelectElement;
       const startFilter = document.getElementById('start-filter') as HTMLInputElement;
@@ -104,17 +116,14 @@ const DATA_TYPES: string[] = [...LISTABLE_TYPES];
         countLabel.textContent = '0';
 
         try {
-          let url = `/api/list?type=${type}&pageSize=100`;
+          const params = new URLSearchParams({ type, pageSize: '100' });
           if (start || end) {
-            url += `&startDate=${start || end}&endDate=${end || start}`;
+            params.set('startDate', start || end);
+            params.set('endDate', end || start);
           }
-          const resp = await fetch(url);
-          const data = await resp.json();
-          if (!resp.ok) {
-            pointsList.innerHTML = `<p class="error-msg">Error: ${esc(data.error || resp.status)}</p>`;
-            return;
-          }
-          const points = data.dataPoints || [];
+          const url = `/api/list?${params.toString()}`;
+          const data = await fetchJson<{ dataPoints?: RawPoint[] }>(url);
+          const points = data.dataPoints ?? [];
           countLabel.textContent = String(points.length);
 
           if (points.length === 0) {
@@ -122,7 +131,7 @@ const DATA_TYPES: string[] = [...LISTABLE_TYPES];
             return;
           }
 
-          points.forEach((p: any) => {
+          points.forEach((p) => {
             const row = document.createElement('div');
             row.className = 'point-card panel';
             const nameParts = (p.name || '').split('/');

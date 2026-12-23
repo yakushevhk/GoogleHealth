@@ -8,14 +8,25 @@
  * date state themselves, which keeps all four routes consistent.
  */
 import QuickWriteModal from './QuickWriteModal.astro';
+import { hasOAuthClientId, hasOAuthClientSecret, hasRefreshToken } from '../lib/auth-config';
 
 interface Props {
   page?: 'day' | 'trends' | 'zones' | 'inspector';
 }
 const { page = 'day' } = Astro.props;
+const [clientIdPresent, clientSecretPresent, refreshTokenPresent] = await Promise.all([
+  hasOAuthClientId(),
+  hasOAuthClientSecret(),
+  hasRefreshToken(),
+]);
+const oauthConfigured = clientIdPresent && clientSecretPresent && refreshTokenPresent;
+const now = new Date();
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const todayIso = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+const todayDots = `${pad2(now.getDate())}.${pad2(now.getMonth() + 1)}.${now.getFullYear()}`;
 ---
 
-<header class="topbar" data-page={page}>
+<header class="topbar" data-page={page} data-oauth-configured={oauthConfigured ? 'true' : 'false'}>
   <div class="topbar-inner">
   <div class="topbar-left">
     <span class="live"><span class="live-dot"></span>LIVE</span>
@@ -26,17 +37,17 @@ const { page = 'day' } = Astro.props;
   
   <div class="topbar-center">
     <nav class="view-switch" aria-label="Sections">
-      <a href="/" data-i18n="nav.overview" class:list={{ on: page === 'day' }} aria-current={page === 'day' ? 'page' : undefined}>Overview</a>
-      <a href="/trends" data-i18n="nav.trends" class:list={{ on: page === 'trends' }} aria-current={page === 'trends' ? 'page' : undefined}>Trends</a>
-      <a href="/zones" data-i18n="nav.zones" class:list={{ on: page === 'zones' }} aria-current={page === 'zones' ? 'page' : undefined}>HR Zones</a>
+      <a href="/" data-i18n="nav.overview" class:list={{ on: page === 'day' }} aria-current={page === 'day' ? 'page' : undefined}>Обзор</a>
+      <a href="/trends" data-i18n="nav.trends" class:list={{ on: page === 'trends' }} aria-current={page === 'trends' ? 'page' : undefined}>Тренды</a>
+      <a href="/zones" data-i18n="nav.zones" class:list={{ on: page === 'zones' }} aria-current={page === 'zones' ? 'page' : undefined}>Зоны пульса</a>
       <a href="/inspector" data-i18n="nav.raw" class:list={{ on: page === 'inspector' }} aria-current={page === 'inspector' ? 'page' : undefined}>RAW</a>
     </nav>
 
     <div id="gh-date-nav" class="date-nav" hidden={page !== 'day'}>
       <button class="tb-btn" id="gh-prev" title="Previous day" aria-label="Previous day">‹</button>
       <div class="tb-date">
-        <span id="gh-date-label">…</span>
-        <input type="date" id="gh-date-input" title="Pick a date" aria-label="Pick a date" />
+        <span id="gh-date-label">{todayDots}</span>
+        <input type="date" id="gh-date-input" title="Pick a date" aria-label="Pick a date" value={todayIso} />
       </div>
       <button class="tb-btn" id="gh-next" title="Next day" aria-label="Next day">›</button>
     </div>
@@ -47,9 +58,9 @@ const { page = 'day' } = Astro.props;
       id="gh-lang-btn"
       class="tb-btn ghost-btn lang-btn"
       type="button"
-      aria-label="Switch language: RU"
+      aria-label="Switch language: EN"
       title="Language"
-    >RU</button>
+    >EN</button>
     <button
       id="gh-settings-btn"
       class="tb-btn ghost-btn settings-btn"
@@ -59,7 +70,7 @@ const { page = 'day' } = Astro.props;
       hidden={page !== 'day'}
       title="Dashboard settings"
     >⚙</button>
-    <button id="quick-add-btn" class="quick-add-btn">+ Entry</button>
+    <button id="quick-add-btn" class="quick-add-btn" data-i18n="top.entry">+ Запись</button>
     <button
       id="gh-refresh-btn"
       class="tb-btn ghost-btn"
@@ -68,9 +79,9 @@ const { page = 'day' } = Astro.props;
       aria-label="Refresh data"
       hidden={page !== 'day'}
     >⟳</button>
-    <span class="conn-error" id="gh-conn-error" data-i18n="error.no_conn" hidden>no connection to Google Health</span>
+    <span class="conn-error" id="gh-conn-error" hidden={oauthConfigured}>{oauthConfigured ? 'Нет соединения с Google Health' : 'настройка'}</span>
     <label class="autorefresh" title="Auto-refresh" hidden={page !== 'day'}>
-      <input type="checkbox" id="gh-autorefresh" checked /> <span id="gh-auto-label" data-i18n="top.auto" data-i18n-sec="60">auto 60 s</span>
+      <input type="checkbox" id="gh-autorefresh" checked /> <span id="gh-auto-label" data-i18n="top.auto" data-i18n-sec="60">авто 60с</span>
     </label>
   </div>
   </div>
@@ -78,18 +89,18 @@ const { page = 'day' } = Astro.props;
   <!-- Dashboard settings popover -->
   <div class="settings-popover" id="gh-settings-panel" hidden aria-label="Dashboard settings panel">
     <div class="settings-head">
-      <span class="label" data-i18n="settings.card_visibility">Show cards</span>
-      <button id="gh-settings-compact" class="tb-btn ghost-btn compact-toggle" type="button" data-i18n="settings.compact" aria-pressed="false">Compact</button>
-      <button id="gh-settings-reset" class="tb-btn ghost-btn" type="button" data-i18n="settings.reset">Reset</button>
+      <span class="label" data-i18n="settings.card_visibility">Показывать карточки</span>
+      <button id="gh-settings-compact" class="tb-btn ghost-btn compact-toggle" type="button" data-i18n="settings.compact" aria-pressed="false">Компактный режим</button>
+      <button id="gh-settings-reset" class="tb-btn ghost-btn" type="button" data-i18n="settings.reset">Сбросить</button>
     </div>
     <div class="settings-cards" id="gh-settings-cards">
-      <label><input type="checkbox" data-card="vitals" checked /> Vitals</label>
-      <label><input type="checkbox" data-card="activity" checked /> Activity</label>
-      <label><input type="checkbox" data-card="heart" checked /> Heart</label>
-      <label><input type="checkbox" data-card="sleep" checked /> Sleep</label>
-      <label><input type="checkbox" data-card="body" checked /> Body</label>
-      <label><input type="checkbox" data-card="exercise" checked /> Exercise</label>
-      <label><input type="checkbox" data-card="misc" checked /> Misc</label>
+      <label><input type="checkbox" data-card="vitals" checked /> <span data-i18n="settings.card.vitals">Показатели</span></label>
+      <label><input type="checkbox" data-card="activity" checked /> <span data-i18n="settings.card.activity">Активность</span></label>
+      <label><input type="checkbox" data-card="heart" checked /> <span data-i18n="settings.card.heart">Сердце</span></label>
+      <label><input type="checkbox" data-card="sleep" checked /> <span data-i18n="settings.card.sleep">Сон</span></label>
+      <label><input type="checkbox" data-card="body" checked /> <span data-i18n="settings.card.body">Тело</span></label>
+      <label><input type="checkbox" data-card="exercise" checked /> <span data-i18n="settings.card.exercise">Тренировки</span></label>
+      <label><input type="checkbox" data-card="misc" checked /> <span data-i18n="settings.card.misc">Разное</span></label>
     </div>
   </div>
 </header>
@@ -110,6 +121,7 @@ const { page = 'day' } = Astro.props;
   // Localize all elements tagged with data-i18n (and the auto-refresh label).
   function applyI18n(lang: 'en' | 'ru'): void {
     document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
+      if (el.id === 'gh-conn-error') return; // renderStatus owns setup/no-connection state
       const key = el.dataset.i18n!;
       const sec = el.dataset.i18nSec;
       const mapParams: Record<string, string | number> | undefined = sec != null ? { sec } : undefined;
@@ -143,6 +155,7 @@ const { page = 'day' } = Astro.props;
   // re-localize the top bar whenever the locale changes.
   document.addEventListener('gh:locale', () => {
     applyI18n(currentLocale(window.localStorage.getItem(LANG_KEY), document.documentElement.lang));
+    renderStatus();
   });
 
   // ── Dashboard settings panel (card visibility + compact) ──
@@ -227,7 +240,7 @@ const { page = 'day' } = Astro.props;
     // Restore the localizable default each time, then only reveal for misconfig.
     if (connEl) connEl.textContent = t('error.no_conn', lang);
     connEl!.hidden = !mis;
-    if (mis) connEl!.textContent = 'setup required';
+    if (mis) connEl!.textContent = t('error.setup_required', lang);
   }
   subscribeStatus(renderStatus);
 

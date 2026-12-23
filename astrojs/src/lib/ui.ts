@@ -38,7 +38,33 @@ export interface FetchOpts {
   bypassCache?: boolean;
 }
 
+const LOCAL_API_PATHS = new Set([
+  '/api/cache-clear',
+  '/api/healthz',
+  '/api/metrics',
+  '/api/readyz',
+  '/api/status',
+]);
+
+/**
+ * In an unconfigured deployment the server renders the missing-OAuth warning
+ * before hydration. Do not then fire dozens of upstream-dependent requests
+ * from the browser: they are guaranteed 5xx responses, flood the console, and
+ * waste main-thread time rendering identical error states. Server-side API
+ * clients are unaffected; this guard exists only in browser UI code.
+ */
+function oauthConfiguredInBrowser(url: string): boolean {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return true;
+  if (!url.startsWith('/api/')) return true;
+  const path = new URL(url, window.location.origin).pathname;
+  if (LOCAL_API_PATHS.has(path)) return true;
+  return document.querySelector('.topbar')?.getAttribute('data-oauth-configured') !== 'false';
+}
+
 export async function fetchJson<T>(url: string, opts: FetchOpts = {}): Promise<T> {
+  if (!oauthConfiguredInBrowser(url)) {
+    throw new Error('Google OAuth is not configured');
+  }
   if (!opts.bypassCache) {
     const hit = getCache.get(url);
     if (hit && Date.now() < hit.expires) return hit.value as T;

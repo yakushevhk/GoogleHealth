@@ -138,7 +138,9 @@ silently truncated.
 
 In-memory cache with 60s TTL reduces Google Health API quota usage, plus a
 client-side single-flight GET cache for duplicate requests across cards. Writes
-invalidate the read cache.
+invalidate the read cache. If OAuth is not configured, the server renders the
+setup warning before hydration and browser islands skip guaranteed-failing
+upstream requests instead of flooding the console with 5xx responses.
 
 ## Security
 

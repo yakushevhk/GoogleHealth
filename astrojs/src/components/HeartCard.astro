@@ -437,7 +437,7 @@
         boundaryGap: false,
         axisLabel: { color: LABEL_COLOR, fontSize: 9, interval: Math.ceil(points.length / 6) },
       },
-      yAxis: { ...valueAxis(), splitLine: { lineStyle: { color: AXIS_COLOR, opacity: 0.3 } } },
+      yAxis: { ...valueAxis(), scale: true, splitLine: { lineStyle: { color: AXIS_COLOR, opacity: 0.3 } } },
       series: [
         {
           type: 'line',

@@ -17,21 +17,25 @@ export const DEFAULT_REFRESH_SOURCE = 'missing';
  * Load the same .env as gh-client's `ensureEnv` so env vars picked up from the
  * file are reflected here too. Async because it may read a file.
  */
-async function ensureEnv(): Promise<void> {
-  if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) return;
-  try {
-    const raw = await readFile(path.resolve(process.cwd(), '.env'), 'utf8');
-    for (const line of raw.split('\n')) {
-      const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(line);
-      if (!m || line.trim().startsWith('#')) continue;
-      const [, key, val] = m;
-      if (process.env[key] === undefined || process.env[key] === '') {
-        process.env[key] = val.replace(/^["']|["']$/g, '');
+let envPromise: Promise<void> | null = null;
+function ensureEnv(): Promise<void> {
+  envPromise ??= (async () => {
+    if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) return;
+    try {
+      const raw = await readFile(path.resolve(process.cwd(), '.env'), 'utf8');
+      for (const line of raw.split('\n')) {
+        const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(line);
+        if (!m || line.trim().startsWith('#')) continue;
+        const [, key, val] = m;
+        if (process.env[key] === undefined || process.env[key] === '') {
+          process.env[key] = val.replace(/^["']|["']$/g, '');
+        }
       }
+    } catch {
+      /* no .env — rely on env vars and health_token.json */
     }
-  } catch {
-    /* no .env — rely on env vars and health_token.json */
-  }
+  })();
+  return envPromise;
 }
 
 /** Resolve whether a refresh token is present and from where (no secrets). */

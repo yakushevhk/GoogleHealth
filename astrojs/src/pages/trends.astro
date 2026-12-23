@@ -15,6 +15,13 @@ import '../styles/global.css';
 
 import TopBar from '../components/TopBar.astro';
 import DevicesFooter from '../components/DevicesFooter.astro';
+const now = new Date();
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const isoLocal = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const endIso = isoLocal(now);
+const start30 = new Date(now);
+start30.setDate(start30.getDate() - 29);
+const start30Iso = isoLocal(start30);
 ---
 
 <html lang="ru">
@@ -33,7 +40,7 @@ import DevicesFooter from '../components/DevicesFooter.astro';
     <TopBar page="trends" />
     <main class="wrap">
       <div class="trends-head reveal" style="--i:0">
-        <span class="card-title dim" id="tr-title">30-day summary</span>
+        <span class="card-title dim" id="tr-title">30-day summary ending {endIso}</span>
         <div class="tr-actions">
           <div class="range-toggle" id="tr-range" role="group" aria-label="Trend range">
             <button data-days="7" aria-pressed="false">7</button>
@@ -42,9 +49,9 @@ import DevicesFooter from '../components/DevicesFooter.astro';
             <button data-days="90" aria-pressed="false">90</button>
           </div>
           <div class="custom-range" aria-label="Custom trend range">
-            <input type="date" id="trend-start" aria-label="Trend range start" />
+            <input type="date" id="trend-start" aria-label="Trend range start" value={start30Iso} />
             <span class="faint">—</span>
-            <input type="date" id="trend-end" aria-label="Trend range end" />
+            <input type="date" id="trend-end" aria-label="Trend range end" value={endIso} />
             <button id="trend-apply" type="button">Apply</button>
           </div>
           <label class="export-wrap">
@@ -69,7 +76,7 @@ import DevicesFooter from '../components/DevicesFooter.astro';
           <span class="label" id="insights-period"></span>
         </div>
         <div id="insights-list" role="list" aria-label="Health insights">
-          <span class="skel" style="height:14px;width:70%"></span>
+          <span class="skel" role="listitem" style="height:14px;width:70%"></span>
         </div>
       </section>
 
@@ -964,9 +971,10 @@ import DevicesFooter from '../components/DevicesFooter.astro';
         };
 
         try {
-          const resp = await fetch(`/api/analytics?mode=compare&p1Start=${p1Start}&p1End=${p1End}&p2Start=${p2Start}&p2End=${p2End}`);
-          const res = (await resp.json()) as CompareResp & { error?: string };
-          if (!resp.ok || !res.period1 || !res.period2) {
+          const res = await fetchJson<CompareResp & { error?: string }>(
+            `/api/analytics?mode=compare&p1Start=${p1Start}&p1End=${p1End}&p2Start=${p2Start}&p2End=${p2End}`,
+          );
+          if (!res.period1 || !res.period2) {
             // Previously error was silently swallowed and panel stayed on "—".
             showErr(res.error ?? 'Failed to compare periods');
             return;
@@ -986,8 +994,8 @@ import DevicesFooter from '../components/DevicesFooter.astro';
           set('comp-cal-a', (res.period1.avg_daily_active_calories ?? 0).toLocaleString());
           set('comp-cal-b', (res.period2.avg_daily_active_calories ?? 0).toLocaleString());
           setDelta('comp-cal-delta', d.avg_daily_active_calories);
-        } catch {
-          showErr('Network error — comparison unavailable');
+        } catch (e) {
+          showErr(e instanceof Error ? e.message : 'Network error — comparison unavailable');
         }
       }
 
@@ -1022,10 +1030,10 @@ import DevicesFooter from '../components/DevicesFooter.astro';
                       </div>`,
                   )
                   .join('')
-              : '<div class="empty-note">No significant changes detected.</div>';
+              : '<div class="empty-note" role="listitem">No significant changes detected.</div>';
         } catch {
           if (period) period.textContent = '';
-          box.innerHTML = '<div class="empty-note">Unable to load insights.</div>';
+          box.innerHTML = '<div class="empty-note" role="listitem">Unable to load insights.</div>';
         }
       }
 
