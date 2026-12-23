@@ -204,7 +204,7 @@ import DevicesFooter from '../components/DevicesFooter.astro';
       }
 
       async function loadAll(days: number, endDate: string): Promise<void> {
-        $('#zones-title')!.textContent = `${days}-day heart rate zones ending ${endDate}`;
+        $('#zones-title')!.textContent = `${days}-day heart rate zones`;
         const dateStr = endDate;
 
         const [timeRes, activeRes, calRes] = await Promise.allSettled([
