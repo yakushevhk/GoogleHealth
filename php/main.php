@@ -1,13 +1,20 @@
 #!/usr/bin/env php
 <?php
 /**
- * Google Health MCP Server — PHP implementation (partial, like c/ and zig/).
- * MCP JSON-RPC 2.0 over stdio. 39 data types, 15 core tools.
+ * Google Health MCP Server — PHP implementation.
+ *
+ * This is a deliberately partial but functional implementation: 39 data types,
+ * 15 core tools with canonical metadata, resources/prompts discovery, OAuth2,
+ * bounded retry, and explicit idempotency boundaries over stdio or a minimal
+ * guarded HTTP transport. The full 35-tool production surface lives in the
+ * Rust, Go, TypeScript, and Python implementations.
  *
  * Requires: PHP 8.0+ CLI with ext-curl.
  */
 
 declare(strict_types=1);
+
+require_once __DIR__ . '/metadata.php';
 
 const BASE_URL = 'https://health.googleapis.com/v4/users/me';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -17,7 +24,7 @@ const VERSION = '0.2.0';
 
 // ─── Data Type Registry (39 types) ──────────────────────────────────────────
 
-/** [id, category, time_field, listable, rollup, daily_rollup, writable, page_cap, rollup_range_days, description] */
+/** Registry row layout: [id, category, time_field, listable, rollup, daily_rollup, writable, page_cap, rollup_range_days, description]. */
 const DATA_TYPES = [
     ['steps', 'activity', 'interval_start', true, true, true, false, 10000, 90,'Step counts over time intervals.'],
     ['active-energy-burned', 'activity', 'interval_start', true, true, true, false, 10000, 90,'Active (exercise) calories burned over intervals.'],
@@ -60,31 +67,17 @@ const DATA_TYPES = [
     ['calories-in-heart-rate-zone', 'cardiac', 'interval_start', false, true, true, false, 10000, 14,'Calories burned per heart-rate zone aggregates.'],
 ];
 
-const TOOLS = [
-    ['list_data_types', 'List all 39 supported Google Health API v4 data types.'],
-    ['describe_data_type', 'Get detailed info about a data type.'],
-    ['list_data_points', 'List data points with AIP-160 filters.'],
-    ['get_data_point', 'Get a single data point by ID.'],
-    ['get_profile', 'Get user profile.'],
-    ['get_settings', 'Get user settings.'],
-    ['get_identity', 'Get user identity.'],
-    ['list_paired_devices', 'List paired devices.'],
-    ['get_irn_profile', 'Get IRN profile.'],
-    ['clear_cache', 'Clear response cache.'],
-    ['today', 'Full health summary for today.'],
-    ['yesterday', 'Full health summary for yesterday.'],
-    ['summary', 'Full health summary for a date.'],
-    ['add_weight_sample', 'Add weight in kg.'],
-    ['export_exercise_tcx', 'Export exercise as TCX.'],
-];
+// Canonical wire metadata for the implemented subset lives in metadata.php.
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
+/** Convert the canonical kebab-case API type ID into the snake_case filter field prefix. */
 function filterName(string $id): string
 {
     return str_replace('-', '_', $id);
 }
 
+/** Map internal clock semantics to the AIP-160 timestamp/date suffix used in filters. */
 function timeFieldSuffix(string $tf): string
 {
     return match ($tf) {
@@ -97,13 +90,135 @@ function timeFieldSuffix(string $tf): string
     };
 }
 
+/** Permit only characters that are safe as one URL path segment. */
 function isSegment(string $s): bool
 {
     return (bool)preg_match('/^[A-Za-z0-9_-]{1,256}$/', $s);
 }
 
+
+/** Accept either one safe path segment or a full users/.../dataPoints/... resource name. */
+function isPointId(string $id): bool
+{
+    if (!str_starts_with($id, 'users/')) {
+        return isSegment($id);
+    }
+    return (bool)preg_match('~^users/(me|\d+)/dataTypes/[A-Za-z0-9_-]+/dataPoints/[A-Za-z0-9_-]+$~', $id);
+}
+
+/** Validate RFC3339 shape and real calendar/time ranges before write payload construction. */
+function validRfc3339(string $value): bool
+{
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|([+-])(\d{2}):(\d{2}))$/', $value, $m)) {
+        return false;
+    }
+    if (!checkdate((int)$m[2], (int)$m[3], (int)$m[1])) {
+        return false;
+    }
+    if ((int)$m[4] > 23 || (int)$m[5] > 59 || (int)$m[6] > 59) {
+        return false;
+    }
+    if (($m[7] ?? '') !== '' && ((int)$m[8] > 23 || (int)$m[9] > 59)) {
+        return false;
+    }
+    return true;
+}
+
+/** Validate Google's duration-style UTC offset, for example 0s or -10800s. */
+function validUtcOffset(string $value): bool
+{
+    return (bool)preg_match('/^[+-]?\d+(?:\.\d{1,9})?s$/', $value);
+}
+
+/** Return the registry row for one kebab-case type ID, or null when unknown. */
+function findDataType(string $id): ?array
+{
+    foreach (DATA_TYPES as $type) {
+        if ($type[0] === $id) {
+            return $type;
+        }
+    }
+    return null;
+}
+
+/** Build the canonical type-specific AIP-160 filter using registry time semantics. */
+function buildTypeFilter(array $type, string $since, ?string $until): string
+{
+    [$id, , $timeField] = $type;
+    $snake = filterName($id);
+    $field = 'interval.start_time';
+    $civil = false;
+    $omitUpper = false;
+    if ($timeField === 'interval_end') {
+        $field = 'interval.end_time';
+    } elseif ($timeField === 'interval_civil_start') {
+        $field = 'interval.civil_start_time';
+        $civil = true;
+    } elseif ($timeField === 'daily') {
+        $field = 'date';
+        $civil = true;
+    } elseif ($timeField === 'sample_physical') {
+        $field = 'sample_time.physical_time';
+    }
+    if ($id === 'electrocardiogram') {
+        $omitUpper = true;
+    }
+
+    $lo = $civil ? substr($since, 0, 10) : $since;
+    $filter = $snake . '.' . $field . ' >= "' . $lo . '"';
+    if ($until !== null && $until !== '' && !$omitUpper) {
+        $hi = $civil ? substr($until, 0, 10) : $until;
+        $filter .= ' AND ' . $snake . '.' . $field . ' < "' . $hi . '"';
+    }
+    return $filter;
+}
+
+/** Remove repetitive provenance and empty nested objects from one decoded API point. */
+function simplifyPoint(stdClass $point): void
+{
+    unset($point->dataSource, $point->createTime, $point->updateTime);
+    foreach (get_object_vars($point) as $key => $value) {
+        if ($value instanceof stdClass && get_object_vars($value) === []) {
+            unset($point->{$key});
+        }
+    }
+}
+
+/** Apply reference-compatible simplification to list, rollup, or single-point payloads. */
+function simplifyResponse(stdClass $root): void
+{
+    foreach (['dataPoints', 'rollupDataPoints'] as $key) {
+        if (isset($root->{$key}) && is_array($root->{$key})) {
+            foreach ($root->{$key} as $point) {
+                if ($point instanceof stdClass) {
+                    simplifyPoint($point);
+                }
+            }
+            return;
+        }
+    }
+    simplifyPoint($root);
+}
+
+/** Parse an upstream response, add pagination hints, optionally simplify it, and encode it again. */
+function shapeApiResponse(string $response, bool $raw): string
+{
+    $decoded = json_decode($response);
+    if (!$decoded instanceof stdClass) {
+        return '{"error":"API returned invalid JSON"}';
+    }
+    if (isset($decoded->nextPageToken)) {
+        $decoded->_hint = 'More data available. Pass nextPageToken to fetch the next page.';
+    }
+    if (!$raw) {
+        simplifyResponse($decoded);
+    }
+    return json_encode($decoded);
+}
+
 // ─── Auth / HTTP ─────────────────────────────────────────────────────────────
 
+/** OAuth2 state and curl plumbing shared by API-backed tool handlers. */
 final class Auth
 {
     public ?string $accessToken = null;
@@ -115,6 +230,7 @@ final class Auth
         private string $refreshToken,
     ) {}
 
+    /** Construct OAuth state only when all three Google credential variables are present. */
     public static function fromEnv(): ?self
     {
         $cid = getenv('GOOGLE_CLIENT_ID');
@@ -126,6 +242,7 @@ final class Auth
         return new self($cid, $csec, $rtok);
     }
 
+    /** Perform the refresh-token form POST and replace the cached access token. */
     private function refresh(): ?string
     {
         $resp = $this->request('POST', TOKEN_URL, [
@@ -147,6 +264,7 @@ final class Auth
         return $token;
     }
 
+    /** Return the cached access token while it has at least a 60-second safety margin. */
     public function token(): ?string
     {
         if ($this->accessToken !== null && time() + 60 < $this->expiresAt) {
@@ -187,7 +305,8 @@ final class Auth
         return $code >= 200 && $code < 300 ? $body : null;
     }
 
-    public function apiCall(string $method, string $url, ?string $jsonBody = null): ?string
+    /** Execute an API call with bounded backoff; uncertain failures replay only idempotent operations. */
+    public function apiCall(string $method, string $url, ?string $jsonBody = null, bool $idempotent = true): ?string
     {
         $delays = [500_000, 1_500_000, 4_000_000]; // microseconds
         for ($attempt = 0; $attempt <= RETRY_COUNT; $attempt++) {
@@ -219,6 +338,9 @@ final class Auth
             curl_close($ch);
 
             if ($err || !is_string($body)) {
+                if (!$idempotent) {
+                    return null;
+                }
                 if ($attempt < RETRY_COUNT) {
                     usleep($delays[$attempt]);
                     continue;
@@ -236,6 +358,9 @@ final class Auth
             if ($code >= 200 && $code < 300) {
                 return $body;
             }
+            if (!$idempotent) {
+                return null;
+            }
             if (($code === 429 || $code >= 500) && $attempt < RETRY_COUNT) {
                 usleep($delays[$attempt]);
                 continue;
@@ -248,6 +373,7 @@ final class Auth
 
 // ─── Tool handlers ───────────────────────────────────────────────────────────
 
+/** Serialize the complete in-process 39-type registry in the reference response shape. */
 function handleListDataTypes(): string
 {
     $types = [];
@@ -269,6 +395,7 @@ function handleListDataTypes(): string
     return json_encode(['count' => count(DATA_TYPES), 'total' => count(DATA_TYPES), 'data_types' => $types]);
 }
 
+/** Serialize one registry row and expose the canonical filter field when one exists. */
 function handleDescribeDataType(string $typeId): string
 {
     foreach (DATA_TYPES as [$id, $cat, $tf, $listable, $rollup, $dr, $writable, $cap, $days, $desc]) {
@@ -296,6 +423,7 @@ function handleDescribeDataType(string $typeId): string
     return '{"error":"Unknown data type. Use list_data_types."}';
 }
 
+/** Small API GET convenience wrapper shared by profile/settings/device endpoints. */
 function apiGet(?Auth $auth, string $path): string
 {
     if ($auth === null) {
@@ -304,12 +432,14 @@ function apiGet(?Auth $auth, string $path): string
     return $auth->apiCall('GET', BASE_URL . '/' . $path) ?? '{"error":"API request failed"}';
 }
 
+/** Read an optional string argument while ignoring wrong-typed JSON values. */
 function getStr(array $args, string $key): ?string
 {
     $v = $args[$key] ?? null;
     return is_string($v) ? $v : null;
 }
 
+/** Implement list_data_points with safe paths, manual/generated filters, pagination, and shaping. */
 function handleListDataPoints(?Auth $auth, array $args): string
 {
     $dt = getStr($args, 'data_type');
@@ -319,17 +449,42 @@ function handleListDataPoints(?Auth $auth, array $args): string
     if (!isSegment($dt)) {
         return '{"error":"Invalid data_type"}';
     }
-    $url = BASE_URL . '/dataTypes/' . $dt . '/dataPoints';
+
     $filter = getStr($args, 'filter');
-    if ($filter !== null) {
-        $url .= '?filter=' . urlencode($filter);
+    $startTime = getStr($args, 'start_time');
+    if (($filter === null || $filter === '') && $startTime !== null && $startTime !== '') {
+        $type = findDataType($dt);
+        if ($type !== null) {
+            $filter = buildTypeFilter($type, $startTime, getStr($args, 'end_time'));
+        }
+    }
+
+    $params = [];
+    if ($filter !== null && $filter !== '') {
+        $params['filter'] = $filter;
+    }
+    if (isset($args['page_size']) && is_numeric($args['page_size'])) {
+        $params['pageSize'] = (string)(int)$args['page_size'];
+    }
+    $pageToken = getStr($args, 'page_token');
+    if ($pageToken !== null && $pageToken !== '') {
+        $params['pageToken'] = $pageToken;
+    }
+    $url = BASE_URL . '/dataTypes/' . $dt . '/dataPoints';
+    if ($params !== []) {
+        $url .= '?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
     }
     if ($auth === null) {
         return '{"error":"GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN not configured"}';
     }
-    return $auth->apiCall('GET', $url) ?? '{"error":"API request failed"}';
+    $response = $auth->apiCall('GET', $url);
+    if ($response === null) {
+        return '{"error":"API request failed"}';
+    }
+    return shapeApiResponse($response, ($args['raw'] ?? false) === true);
 }
 
+/** Implement get_data_point for either a bare safe ID or a full canonical resource name. */
 function handleGetDataPoint(?Auth $auth, array $args): string
 {
     $dt = getStr($args, 'data_type');
@@ -340,12 +495,21 @@ function handleGetDataPoint(?Auth $auth, array $args): string
     if ($id === null) {
         return '{"error":"Missing data_point_id"}';
     }
-    if (!isSegment($dt) || !isSegment($id)) {
+    if (!isSegment($dt) || !isPointId($id)) {
         return '{"error":"Invalid data_type or data_point_id"}';
     }
-    return apiGet($auth, "dataTypes/$dt/dataPoints/$id");
+    if ($auth === null) {
+        return '{"error":"GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN not configured"}';
+    }
+    $path = str_starts_with($id, 'users/') ? $id : "dataTypes/$dt/dataPoints/$id";
+    $response = $auth->apiCall('GET', BASE_URL . '/' . $path);
+    if ($response === null) {
+        return '{"error":"API request failed"}';
+    }
+    return shapeApiResponse($response, ($args['raw'] ?? false) === true);
 }
 
+/** Implement export_exercise_tcx, including the optional partialData query flag. */
 function handleExportTcx(?Auth $auth, array $args): string
 {
     $id = getStr($args, 'data_point_id');
@@ -355,9 +519,11 @@ function handleExportTcx(?Auth $auth, array $args): string
     if (!isSegment($id)) {
         return '{"error":"Invalid data_point_id"}';
     }
-    return apiGet($auth, "dataTypes/exercise/dataPoints/$id:exportExerciseTcx?alt=media");
+    $partial = ($args['partial_data'] ?? false) === true ? '&partialData=true' : '';
+    return apiGet($auth, "dataTypes/exercise/dataPoints/$id:exportExerciseTcx?alt=media" . $partial);
 }
 
+/** Validate and implement add_weight_sample, including timestamp, utc_offset, and dry_run. */
 function handleAddWeight(?Auth $auth, array $args): string
 {
     $kg = $args['weight_kg'] ?? null;
@@ -367,19 +533,42 @@ function handleAddWeight(?Auth $auth, array $args): string
     if ($kg <= 0 || $kg > 500) {
         return '{"error":"weight_kg must be between 0 and 500 kg"}';
     }
+
+    $timestamp = getStr($args, 'timestamp');
+    if ($timestamp !== null && $timestamp !== '') {
+        if (!validRfc3339($timestamp)) {
+            return '{"error":"Invalid timestamp RFC3339"}';
+        }
+    } else {
+        $timestamp = gmdate('Y-m-d\TH:i:s\Z');
+    }
+    $offset = getStr($args, 'utc_offset') ?: '0s';
+    if (!validUtcOffset($offset)) {
+        return '{"error":"utc_offset must be a duration string like \\"0s\\", \\"3600s\\", or \\"-10800s\\""}';
+    }
+
     $grams = (int)round($kg * 1000);
-    $ts = gmdate('Y-m-d\TH:i:s\Z');
     $body = json_encode(['weight' => [
-        'sampleTime' => ['physicalTime' => $ts, 'utcOffset' => '0s'],
+        'sampleTime' => ['physicalTime' => $timestamp, 'utcOffset' => $offset],
         'weightGrams' => $grams,
     ]]);
+    $url = BASE_URL . '/dataTypes/weight/dataPoints';
+    if (($args['dry_run'] ?? false) === true) {
+        return json_encode([
+            'dry_run' => true,
+            'method' => 'POST',
+            'url' => $url,
+            'body' => json_decode($body),
+        ]);
+    }
     if ($auth === null) {
         return '{"error":"GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN not configured"}';
     }
-    return $auth->apiCall('POST', BASE_URL . '/dataTypes/weight/dataPoints', $body)
+    return $auth->apiCall('POST', $url, $body, false)
         ?? '{"error":"API request failed"}';
 }
 
+/** Dispatch the implemented 15-tool subset and make unsupported surfaces explicit. */
 function dispatchTool(?Auth $auth, string $name, array $args): string
 {
     return match ($name) {
@@ -402,10 +591,62 @@ function dispatchTool(?Auth $auth, string $name, array $args): string
     };
 }
 
+// ─── MCP resource/prompt constructors ───────────────────────────────────────
+
+/** Read one advertised health resource, delegating summary to the partial summary tool. */
+function resourceReadResult(?Auth $auth, string $uri): ?string
+{
+    $text = null;
+    if ($uri === 'health://profile') {
+        $text = apiGet($auth, 'profile');
+    } elseif ($uri === 'health://settings') {
+        $text = apiGet($auth, 'settings');
+    } elseif ($uri === 'health://devices') {
+        $text = apiGet($auth, 'pairedDevices');
+    } elseif (str_starts_with($uri, 'health://summary/')) {
+        $text = dispatchTool($auth, 'summary', ['date' => substr($uri, strlen('health://summary/'))]);
+    } else {
+        return null;
+    }
+    return json_encode(['contents' => [[
+        'uri' => $uri,
+        'mimeType' => 'application/json',
+        'text' => $text,
+    ]]]);
+}
+
+/** Render one static prompt template with the same defaults as the reference implementations. */
+function promptGetResult(string $name, array $args): ?string
+{
+    if ($name === 'health_weekly_review') {
+        $template = PROMPT_WEEKLY_REVIEW;
+        $token = '{{end_date}}';
+        $value = getStr($args, 'end_date') ?: 'today';
+    } elseif ($name === 'sleep_quality_analysis') {
+        $template = PROMPT_SLEEP_QUALITY;
+        $token = '{{days}}';
+        $value = getStr($args, 'days') ?: '7';
+    } elseif ($name === 'workout_summary') {
+        $template = PROMPT_WORKOUT_SUMMARY;
+        $token = '{{days}}';
+        $value = getStr($args, 'days') ?: '7';
+    } else {
+        return null;
+    }
+    return json_encode([
+        'description' => 'Health analysis prompt: ' . $name,
+        'messages' => [[
+            'role' => 'user',
+            'content' => ['type' => 'text', 'text' => str_replace($token, $value, $template)],
+        ]],
+    ]);
+}
+
 // ─── MCP JSON-RPC dispatch ──────────────────────────────────────────────────
 
 /* Build the full JSON-RPC response line for `$line`; null for notifications.
  * Result JSON is emitted verbatim — a decode/re-encode would turn {} into []. */
+/** Build one JSON-RPC response line; notifications intentionally return null. */
 function buildResponse(?Auth $auth, string $line): ?string
 {
     $req = json_decode($line, true);
@@ -431,20 +672,61 @@ function buildResponse(?Auth $auth, string $line): ?string
             return null;
         case 'tools/list':
             $tools = [];
-            foreach (TOOLS as [$name, $desc]) {
-                $tools[] = [
-                    'name' => $name,
-                    'description' => $desc,
-                    'inputSchema' => ['type' => 'object', 'properties' => new stdClass()],
+            foreach (TOOL_METADATA as $tool) {
+                $entry = [
+                    'name' => $tool['name'],
+                    'title' => $tool['title'],
+                    'description' => $tool['description'],
+                    // Decode as objects so empty schema objects remain {} rather than [].
+                    'inputSchema' => json_decode($tool['input_schema_json']),
                 ];
+                if ($tool['annotations_json'] !== null) {
+                    $entry['annotations'] = json_decode($tool['annotations_json']);
+                }
+                $tools[] = $entry;
             }
             $result = json_encode(['tools' => $tools]);
+            break;
+        case 'resources/list':
+            $result = RESOURCES_LIST_JSON;
+            break;
+        case 'resources/templates/list':
+            $result = RESOURCE_TEMPLATES_LIST_JSON;
+            break;
+        case 'resources/read':
+            $uri = $params['uri'] ?? null;
+            $resource = is_string($uri) ? resourceReadResult($auth, $uri) : null;
+            if ($resource === null) {
+                return '{"jsonrpc":"2.0","id":' . $idJson . ',"error":{"code":-32602,"message":"Unknown resource URI"}}';
+            }
+            $result = $resource;
+            break;
+        case 'prompts/list':
+            $result = PROMPTS_LIST_JSON;
+            break;
+        case 'prompts/get':
+            $promptName = $params['name'] ?? null;
+            $promptArgs = is_array($params['arguments'] ?? null) ? $params['arguments'] : [];
+            $prompt = is_string($promptName) ? promptGetResult($promptName, $promptArgs) : null;
+            if ($prompt === null) {
+                return '{"jsonrpc":"2.0","id":' . $idJson . ',"error":{"code":-32602,"message":"Unknown prompt"}}';
+            }
+            $result = $prompt;
             break;
         case 'tools/call':
             $toolName = $params['name'] ?? '';
             $toolArgs = is_array($params['arguments'] ?? null) ? $params['arguments'] : [];
             $out = dispatchTool($auth, is_string($toolName) ? $toolName : '', $toolArgs);
-            $result = json_encode(['content' => [['type' => 'text', 'text' => $out]]]);
+            $call = ['content' => [['type' => 'text', 'text' => $out]]];
+            $decoded = json_decode($out, true);
+            if (is_array($decoded) && str_starts_with(ltrim($out), '{')) {
+                if (array_key_exists('error', $decoded)) {
+                    $call['isError'] = true;
+                }
+                // Object payloads are also structuredContent, matching full implementations.
+                $call['structuredContent'] = $decoded;
+            }
+            $result = json_encode($call);
             break;
         default:
             return '{"jsonrpc":"2.0","id":' . $idJson . ',"error":{"code":-32601,"message":"Method not found"}}';
@@ -455,12 +737,14 @@ function buildResponse(?Auth $auth, string $line): ?string
 // ─── Minimal HTTP transport: POST /mcp, Bearer MCP_API_KEY auth ─────────────
 // Single-threaded, one request per connection. No SSE/sessions — partial impl.
 
+/** Write one complete HTTP response on a connection that closes immediately afterward. */
 function httpReply($conn, int $code, string $status, string $body = ''): void
 {
     fwrite($conn, "HTTP/1.1 $code $status\r\nContent-Type: application/json\r\n" .
         'Content-Length: ' . strlen($body) . "\r\nConnection: close\r\n\r\n" . $body);
 }
 
+/** Strip RFC3986 port decoration while preserving IPv6 literals in brackets. */
 function hostOnly(string $value): string
 {
     $value = trim($value);
@@ -480,6 +764,7 @@ function hostOnly(string $value): string
     return $value;
 }
 
+/** Enforce loopback/configured/public Host values as a DNS-rebinding mitigation. */
 function hostAllowed(string $req, string $configuredHost): bool
 {
     if (!preg_match('/\nHost:\s*([^\r\n]+)/i', $req, $m)) {
@@ -497,6 +782,7 @@ function hostAllowed(string $req, string $configuredHost): bool
     return $allowed;
 }
 
+/** Serve the deliberately small POST-per-connection HTTP transport. */
 function serveHttp(?Auth $auth, string $host, int $port, string $apiKey): int
 {
     $srv = @stream_socket_server("tcp://$host:$port", $errno, $errstr);
@@ -597,7 +883,7 @@ if (in_array('--http', $argv ?? [], true)) {
     exit(serveHttp($auth, $host, $port > 0 ? $port : 3000, $apiKey));
 }
 
-fwrite(STDERR, 'google-health-mcp (PHP) — stdio mode, ' . count(DATA_TYPES) . ' types, ' . count(TOOLS) . " tools\n");
+fwrite(STDERR, 'google-health-mcp (PHP) — stdio mode, ' . count(DATA_TYPES) . ' types, ' . count(TOOL_METADATA) . " tools\n");
 
 while (($line = fgets(STDIN)) !== false) {
     $line = rtrim($line, "\r\n");
