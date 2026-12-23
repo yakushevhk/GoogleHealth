@@ -668,6 +668,10 @@ const start30Iso = isoLocal(start30);
         // ── Sleep by night ──
         // Bedtime axis range — from data: fixed 20–32 clipped
         // early (12:00–20:00) and late (after 08:00) bedtimes.
+        const clock24 = (value: number): string => {
+          const totalMinutes = ((Math.round(value * 60) % 1440) + 1440) % 1440;
+          return `${pad2(Math.floor(totalMinutes / 60))}:${pad2(totalMinutes % 60)}`;
+        };
         const bedVals = sleepS
           .map((s) => s.bedHours)
           .filter((v): v is number => v != null && !Number.isNaN(v));
@@ -686,10 +690,10 @@ const start30Iso = isoLocal(start30);
             formatter: (p: { seriesName: string; name: string; value: number }[]) => {
               const dur = p.find((x) => x.seriesName === 'sleep');
               const bed = p.find((x) => x.seriesName === 'bedtime');
-              const bedH = bed?.value != null ? Math.round(bed.value % 24) : null;
+              const bedTime = bed?.value != null ? clock24(bed.value) : null;
               return [
                 dur ? `${dur.name}: ${fmt(dur.value, 1)} h` : '',
-                bedH !== null ? `bedtime: ~${pad2(bedH)}:00` : '',
+                bedTime !== null ? `bedtime: ~${bedTime}` : '',
               ].filter(Boolean).join('<br/>');
             },
           },
@@ -708,7 +712,7 @@ const start30Iso = isoLocal(start30);
               axisLabel: {
                 color: LABEL_COLOR,
                 fontSize: 9,
-                formatter: (v: number) => `${pad2(Math.round(v) % 24)}:00`,
+                formatter: clock24,
               },
             },
           ],

@@ -87,6 +87,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First-render topbar chrome now matches the default Russian document language, the quick-entry button and settings card names are actually localized, and the compact setup warning no longer overflows the mobile topbar
 - Trends insights keep valid `list`/`listitem` semantics in loading, empty, and error states; Lighthouse accessibility and best-practices reach 100, with mobile performance around 90 in the unconfigured production build
 - Resting-HR/HRV trend charts use scaled value axes so meaningful variation is visible instead of being flattened against a zero baseline
+- Sleep-by-night bedtime axes and tooltips preserve minute precision instead of rounding fractional ticks into duplicate midnight labels
 
 - `astro check` (typecheck) failed with 53 TS errors due to unescaped apostrophes in test descriptions (`tests/ui.test.ts`, `tests/store.test.ts`) — quotes escaped, typecheck now clean
 - CI: the Dashboard (Astro.js) job now runs `npm run check` in addition to tests and build, so type errors are caught in CI
