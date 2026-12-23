@@ -1,5 +1,7 @@
 package main
 
+// Destructive delete MCP tool handlers; these paths carefully validate resource names and clear caches.
+
 import (
 	"context"
 	"encoding/json"
@@ -11,6 +13,7 @@ import (
 
 // ─── Tool: delete_data_point ─────────────────────────────────────────────────
 
+// deleteDataPointHandler deletes one validated resource name and clears cached reads after mutation.
 func deleteDataPointHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	args := req.GetArguments()
@@ -45,6 +48,7 @@ func deleteDataPointHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 
 // ─── Tool: batch_delete_data_points ──────────────────────────────────────────
 
+// batchDeleteDataPointsHandler validates every resource name before posting one idempotent fixed batch-delete body.
 func batchDeleteDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	args := req.GetArguments()
@@ -81,6 +85,7 @@ func batchDeleteDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) 
 
 // ─── Tool: delete_by_filter ──────────────────────────────────────────────────
 
+// deleteByFilterHandler performs the dangerous two-phase destructive workflow: paginate matching names, then batch-delete bounded chunks.
 func deleteByFilterHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	args := req.GetArguments()

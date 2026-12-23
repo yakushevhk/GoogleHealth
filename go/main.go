@@ -1,3 +1,7 @@
+// Package main implements the full-parity Go MCP server for Google Health API v4.
+//
+// The binary mirrors the Rust reference contract: 35 tools, 39 data types,
+// resources, prompts, OAuth retry semantics, and guarded HTTP transport.
 package main
 
 import (
@@ -17,6 +21,8 @@ import (
 // authKey is the context key for passing AuthState to tool handlers.
 type authKey struct{}
 
+// main loads credentials, registers the complete MCP surface, and starts either
+// stdio transport (default) or stateless Streamable HTTP transport (`--http`).
 func main() {
 	_ = godotenv.Load()
 
@@ -118,6 +124,7 @@ type exactToolMeta struct {
 	destructive *bool
 }
 
+// boolPtr returns a pointer for optional MCP annotation fields without mutating shared state.
 func boolPtr(v bool) *bool { return &v }
 
 // exactToolMetadata mirrors the Rust reference tool metadata. mcp-go otherwise
@@ -160,6 +167,11 @@ var exactToolMetadata = map[string]exactToolMeta{
 	"describe_data_type":       {title: "Describe Data Type", readOnly: true, destructive: nil},
 }
 
+// newTool constructs one MCP tool and then applies exact reference annotations.
+//
+// mcp-go fills in some annotation zero values that the Rust reference omits. This
+// wrapper rewrites the final metadata so the conformance checker compares the real
+// wire schema rather than SDK-specific defaults.
 func newTool(name string, opts ...mcp.ToolOption) mcp.Tool {
 	tool := mcp.NewTool(name, opts...)
 	if meta, ok := exactToolMetadata[name]; ok {
@@ -172,6 +184,7 @@ func newTool(name string, opts ...mcp.ToolOption) mcp.Tool {
 	return tool
 }
 
+// registerTools registers all 35 tools in canonical order and injects shared auth state.
 func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error)) func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error)) {
 
 	// Discovery / registry
@@ -456,6 +469,7 @@ func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, 
 
 // ─── Resources ───────────────────────────────────────────────────────────────
 
+// registerResources exposes the three concrete health resources and the dated summary template.
 func registerResources(s *server.MCPServer, auth *AuthState) {
 	// Static resources
 	s.AddResource(
@@ -547,6 +561,7 @@ func registerResources(s *server.MCPServer, auth *AuthState) {
 
 // ─── Prompts ─────────────────────────────────────────────────────────────────
 
+// registerPrompts exposes static analysis prompt templates whose text references concrete tools.
 func registerPrompts(s *server.MCPServer) {
 	s.AddPrompt(mcp.NewPrompt("health_weekly_review",
 		mcp.WithPromptDescription("Comprehensive 7-day health, sleep, and workout review"),
@@ -620,6 +635,10 @@ func registerPrompts(s *server.MCPServer) {
 
 // ─── Middleware ──────────────────────────────────────────────────────────────
 
+// hostOnly strips any port from a Host header for validation against the bind host.
+//
+// Unlike the Rust SDK exact-match middleware, the Go wrapper intentionally accepts the
+// canonical host with any source-visible port formatting while still rejecting other hosts.
 func hostOnly(value string) string {
 	v := strings.ToLower(strings.TrimSpace(value))
 	if strings.HasPrefix(v, "[") {
@@ -635,6 +654,10 @@ func hostOnly(value string) string {
 	return v
 }
 
+// apiKeyMiddleware enforces bearer authentication and Host validation before every route.
+//
+// `/health` is unauthenticated but not unprotected: invalid Host headers are rejected there
+// too, preventing DNS-rebinding probes from distinguishing local services.
 func apiKeyMiddleware(next http.Handler, apiKey, configuredHost string) http.Handler {
 	allowedHosts := map[string]bool{
 		"localhost":              true,
@@ -677,6 +700,7 @@ func apiKeyMiddleware(next http.Handler, apiKey, configuredHost string) http.Han
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+// requireEnv returns a mandatory environment variable or exits before serving traffic.
 func requireEnv(key string) string {
 	val := os.Getenv(key)
 	if val == "" {
@@ -686,6 +710,7 @@ func requireEnv(key string) string {
 	return val
 }
 
+// envOr returns an optional environment variable with a deterministic fallback.
 func envOr(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
 		return v

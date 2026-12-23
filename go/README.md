@@ -151,17 +151,33 @@ go/
 ## Key Features
 
 - **OAuth2 auto-refresh**: single-flight gate, double-check, 401 → refresh → retry
-- **Retry with backoff**: 500ms → 1500ms → 4000ms for 429/5xx/network
+- **Retry with backoff**: 500ms → 1500ms → 4000ms for 429/5xx/network, but only for idempotent operations after an uncertain outcome
+- **Safe mutation policy**: generic record creation uses the non-replaying POST path; fixed-body rollup/batch-delete and PATCH operations remain retryable
 - **Response cache**: 120s TTL, clear-on-write
 - **Concurrency**: daily summary fetches 34 requests in parallel (limit 10)
 - **Error classification**: 403/404/400/filter errors → actionable `next_steps`
 - **Pagination hints**: `_hint` when `nextPageToken` is present
 - **Simplify**: auto-remove `dataSource`/`createTime`/`updateTime` from responses
 
+## HTTP Transport and Security
+
+HTTP mode uses mcp-go's stateless Streamable HTTP transport (`WithStateLess(true)`). A client can therefore send a complete JSON-RPC request in one POST without negotiating a server-side session, while still using the standard MCP wire protocol.
+
+The outer middleware enforces two independent protections before the SDK sees a request:
+
+1. `/mcp` requires `Authorization: Bearer $MCP_API_KEY`, compared with `crypto/subtle.ConstantTimeCompare`.
+2. `/mcp` and `/health` reject unexpected Host headers with `421`; loopback hosts are allowed by default and `PUBLIC_HOST` can be added for reverse-proxy deployments.
+
+`MCP_API_KEY` is mandatory in `--http` mode. There is intentionally no default or development fallback.
+
+## Code Layout and Comments
+
+The Go implementation mirrors the Rust reference file split by responsibility. Exported and security-sensitive helpers carry Go doc comments; complex sections additionally document upstream API invariants (civil versus physical time, idempotency, page caps, destructive two-phase deletion, and cache invalidation). Keep those comments synchronized with `src/` when porting behavior.
+
 ## Tests
 
 ```bash
-go test ./... -v        # 36 tests
+go test ./... -v        # 37 tests
 go test ./... -cover    # ~12% (all pure functions >90%)
 ```
 

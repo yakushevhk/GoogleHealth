@@ -1,5 +1,7 @@
 package main
 
+// Higher-level analytics MCP handlers built by aggregating multiple Google Health API reads.
+
 import (
 	"context"
 	"encoding/json"
@@ -13,6 +15,7 @@ import (
 
 // ─── Tool: compare_health_periods ────────────────────────────────────────────
 
+// compareHealthPeriodsHandler validates two inclusive periods, fetches both metric sets, and returns normalized deltas.
 func compareHealthPeriodsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	args := req.GetArguments()
@@ -58,6 +61,7 @@ func compareHealthPeriodsHandler(ctx context.Context, req mcp.CallToolRequest) (
 	return okResult(result)
 }
 
+// buildPeriodSummary aggregates the comparison metric set and keeps per-metric failures explicit in `_errors`.
 func buildPeriodSummary(ctx context.Context, auth *AuthState, start, end time.Time) map[string]interface{} {
 	startStr := start.Format("2006-01-02")
 	endStr := end.AddDate(0, 0, 1).Format("2006-01-02")
@@ -345,6 +349,7 @@ func buildPeriodSummary(ctx context.Context, auth *AuthState, start, end time.Ti
 	}
 }
 
+// calculateDeltas computes only meaningful absolute/percentage changes and omits zero-baseline or missing-data comparisons.
 func calculateDeltas(a, b map[string]interface{}) map[string]interface{} {
 	delta := func(key string) map[string]interface{} {
 		va := getFloat(a, key)
@@ -377,6 +382,7 @@ func calculateDeltas(a, b map[string]interface{}) map[string]interface{} {
 
 // ─── Tool: get_hrv_recovery_trend ────────────────────────────────────────────
 
+// getHrvRecoveryTrendHandler combines HRV and resting-HR series into a personalized recovery trend without treating missing days as zero.
 func getHrvRecoveryTrendHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	args := req.GetArguments()
@@ -659,6 +665,7 @@ func getHrvRecoveryTrendHandler(ctx context.Context, req mcp.CallToolRequest) (*
 
 // ─── Tool: get_temperature_summary ───────────────────────────────────────────
 
+// getTemperatureSummaryHandler combines core temperature samples with nightly sleep-temperature deviations.
 func getTemperatureSummaryHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	args := req.GetArguments()
@@ -717,6 +724,7 @@ func getTemperatureSummaryHandler(ctx context.Context, req mcp.CallToolRequest) 
 
 // ─── Tool: get_trends ────────────────────────────────────────────────────────
 
+// getTrendsHandler validates dates, expands the inclusive end date, and converts dailyRollUp buckets into a simple series.
 func getTrendsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	args := req.GetArguments()

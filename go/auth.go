@@ -1,5 +1,7 @@
 package main
 
+// This file owns OAuth token lifecycle, bounded retry/backoff, and the process-local response cache.
+
 import (
 	"bytes"
 	"encoding/json"
@@ -110,6 +112,7 @@ func NewAuthState(clientID, clientSecret, refreshToken string) *AuthState {
 	}
 }
 
+// isTokenValid reports whether the cached access token survives the safety margin.
 func (a *AuthState) isTokenValid() bool {
 	a.tokenMu.RLock()
 	defer a.tokenMu.RUnlock()
@@ -330,6 +333,7 @@ func (a *AuthState) APIPostIdempotent(url string, payload interface{}) (json.Raw
 	return a.post(url, payload, true)
 }
 
+// post serializes one JSON payload and dispatches to the retry policy selected by idempotent.
 func (a *AuthState) post(url string, payload interface{}, idempotent bool) (json.RawMessage, error) {
 	data, err := json.Marshal(payload)
 	if err != nil {
@@ -349,6 +353,7 @@ func (a *AuthState) APIPatch(url string, payload interface{}) (json.RawMessage, 
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+// apiErrorMessage converts upstream error bodies into concise user-safe errors.
 func apiErrorMessage(body json.RawMessage, status int) string {
 	var parsed map[string]interface{}
 	if err := json.Unmarshal(body, &parsed); err == nil {

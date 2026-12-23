@@ -1,5 +1,7 @@
 package main
 
+// Daily summary fan-out and cache-aware summary MCP handlers.
+
 import (
 	"context"
 	"encoding/json"
@@ -74,6 +76,7 @@ var sampleSpecs = []sampleSpecT{
 	{"respiratory-rate-sleep-summary", "respiratory_rate_sleep_summary", "respiratoryRateSleepSummary", "respiratory_rate_sleep"},
 }
 
+// firstPointField extracts the first available value for a metric while preserving Google's original JSON encoding.
 func firstPointField(v map[string]interface{}, field string) interface{} {
 	pts, ok := v["dataPoints"].([]interface{})
 	if !ok || len(pts) == 0 {
@@ -86,6 +89,7 @@ func firstPointField(v map[string]interface{}, field string) interface{} {
 	return p[field]
 }
 
+// buildDailySummary fans out dozens of metric requests with bounded concurrency and records per-metric failures instead of hiding partial data.
 func buildDailySummary(ctx context.Context, auth *AuthState, date time.Time) map[string]interface{} {
 	dateS := date.Format("2006-01-02")
 	nextS := date.AddDate(0, 0, 1).Format("2006-01-02")
@@ -314,6 +318,7 @@ func buildDailySummary(ctx context.Context, auth *AuthState, date time.Time) map
 	return summary
 }
 
+// dailySummary coordinates cache lookup, live fan-out, cache population, and the canonical summary response shape.
 func dailySummary(ctx context.Context, auth *AuthState, date time.Time) (*mcp.CallToolResult, error) {
 	key := fmt.Sprintf("summary:%s", date.Format("2006-01-02"))
 	if cached, ok := auth.Cache.Get(key); ok {
@@ -330,6 +335,7 @@ func dailySummary(ctx context.Context, auth *AuthState, date time.Time) (*mcp.Ca
 
 // ─── Tool: clear_cache ───────────────────────────────────────────────────────
 
+// clearCacheHandler implements the explicit cache-reset tool used after external writes or stale-data suspicion.
 func clearCacheHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	auth.Cache.Clear()
@@ -338,6 +344,7 @@ func clearCacheHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallT
 
 // ─── Tool: summary ───────────────────────────────────────────────────────────
 
+// summaryHandler parses an optional civil date and returns the canonical daily summary.
 func summaryHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	dateStr, _ := req.GetArguments()["date"].(string)
@@ -357,6 +364,7 @@ func summaryHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallTool
 
 // ─── Tool: today ─────────────────────────────────────────────────────────────
 
+// todayHandler is the zero-argument shortcut for the current local civil day.
 func todayHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	return dailySummary(ctx, auth, time.Now())
@@ -364,6 +372,7 @@ func todayHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolRe
 
 // ─── Tool: yesterday ─────────────────────────────────────────────────────────
 
+// yesterdayHandler is the zero-argument shortcut for the previous local civil day.
 func yesterdayHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	return dailySummary(ctx, auth, time.Now().AddDate(0, 0, -1))

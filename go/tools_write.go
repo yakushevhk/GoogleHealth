@@ -1,5 +1,7 @@
 package main
 
+// Create/update MCP tool handlers, including validation of Google Health write payloads.
+
 import (
 	"context"
 	"encoding/json"
@@ -11,6 +13,7 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 )
 
+// validUtcOffset validates Google's duration-style UTC offset (`0s`, signed seconds, optional fractional seconds).
 func validUtcOffset(value string) bool {
 	if value == "" || !strings.HasSuffix(value, "s") {
 		return false
@@ -44,6 +47,7 @@ func validUtcOffset(value string) bool {
 
 // ─── Tool: create_data_point ─────────────────────────────────────────────────
 
+// createDataPointHandler implements generic record creation and deliberately uses the non-idempotent POST path.
 func createDataPointHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	args := req.GetArguments()
@@ -77,6 +81,7 @@ func createDataPointHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 
 // ─── Tool: add_weight_sample ─────────────────────────────────────────────────
 
+// addWeightSampleHandler validates kilograms and constructs the weightGrams sample schema expected by Google Health.
 func addWeightSampleHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	args := req.GetArguments()
@@ -129,6 +134,7 @@ func addWeightSampleHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 
 // ─── Tool: add_hydration_log ─────────────────────────────────────────────────
 
+// addHydrationLogHandler validates civil timestamps/offsets and constructs a hydration interval record.
 func addHydrationLogHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	args := req.GetArguments()
@@ -201,6 +207,7 @@ func addHydrationLogHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 
 // ─── Tool: add_sleep_session ─────────────────────────────────────────────────
 
+// addSleepSessionHandler validates start/end ordering and writes a sleep interval with civil-time metadata.
 func addSleepSessionHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	args := req.GetArguments()
@@ -254,6 +261,7 @@ func addSleepSessionHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 
 // ─── Tool: add_exercise_session ──────────────────────────────────────────────
 
+// addExerciseSessionHandler validates exercise type, time ordering, and UTC offsets before creating a session.
 func addExerciseSessionHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	args := req.GetArguments()
@@ -309,6 +317,7 @@ func addExerciseSessionHandler(ctx context.Context, req mcp.CallToolRequest) (*m
 
 // ─── Tool: add_nutrition_log ─────────────────────────────────────────────────
 
+// addNutritionLogHandler validates meal type and civil-time fields before writing a nutrition event.
 func addNutritionLogHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	args := req.GetArguments()
@@ -387,6 +396,7 @@ func addNutritionLogHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 
 // ─── Tool: patch_data_point ──────────────────────────────────────────────────
 
+// patchDataPointHandler validates the target resource and performs an idempotent PATCH with a fixed payload.
 func patchDataPointHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	args := req.GetArguments()

@@ -1,5 +1,7 @@
 package main
 
+// Shared result shaping, validation, date, filter, and numeric helpers used by all Go tool handlers.
+
 import (
 	"encoding/json"
 	"fmt"
@@ -16,6 +18,7 @@ const base = "https://health.googleapis.com/v4/users/me"
 
 // ─── Result helpers ──────────────────────────────────────────────────────────
 
+// okResult serializes a successful payload as pretty JSON text and structured content.
 func okResult(v interface{}) (*mcp.CallToolResult, error) {
 	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
@@ -29,10 +32,12 @@ func okResult(v interface{}) (*mcp.CallToolResult, error) {
 	return result, nil
 }
 
+// errResult returns an MCP tool error while preserving a successful JSON-RPC envelope.
 func errResult(msg string) (*mcp.CallToolResult, error) {
 	return mcp.NewToolResultError("ERROR: " + msg), nil
 }
 
+// errWithSteps returns a structured error plus recovery instructions for the calling model.
 func errWithSteps(msg string, steps []string) (*mcp.CallToolResult, error) {
 	body := map[string]interface{}{
 		"error":      msg,
@@ -144,6 +149,7 @@ func addPaginationHint(v map[string]interface{}) {
 
 // ─── Simplify helpers ────────────────────────────────────────────────────────
 
+// simplifyPoint removes repetitive provenance metadata and empty objects from one data point.
 func simplifyPoint(obj map[string]interface{}) {
 	delete(obj, "dataSource")
 	delete(obj, "createTime")
@@ -156,6 +162,7 @@ func simplifyPoint(obj map[string]interface{}) {
 	}
 }
 
+// simplifyResponse applies point simplification to list, rollup, and single-object responses.
 func simplifyResponse(v map[string]interface{}) {
 	handled := false
 	for _, key := range []string{"dataPoints", "rollupDataPoints"} {
@@ -197,12 +204,14 @@ func asNum(v interface{}) (float64, bool) {
 
 // ─── URL encoding ────────────────────────────────────────────────────────────
 
+// urlenc percent-encodes one query component for AIP-160 filters and page tokens.
 func urlenc(s string) string {
 	return url.QueryEscape(s)
 }
 
 // ─── Date helpers ────────────────────────────────────────────────────────────
 
+// parseCivilDate strictly parses a user-facing YYYY-MM-DD calendar date.
 func parseCivilDate(s string) (time.Time, error) {
 	t, err := time.Parse("2006-01-02", s)
 	if err != nil {
@@ -211,6 +220,7 @@ func parseCivilDate(s string) (time.Time, error) {
 	return t, nil
 }
 
+// dateObj converts a date to Google's {year, month, day} JSON object form.
 func dateObj(d time.Time) map[string]interface{} {
 	return map[string]interface{}{
 		"year":  d.Year(),
@@ -219,6 +229,7 @@ func dateObj(d time.Time) map[string]interface{} {
 	}
 }
 
+// dateObjToStr formats Google's date object as zero-padded YYYY-MM-DD.
 func dateObjToStr(v interface{}) string {
 	m, ok := v.(map[string]interface{})
 	if !ok {
@@ -230,6 +241,7 @@ func dateObjToStr(v interface{}) string {
 	return fmt.Sprintf("%04d-%02d-%02d", y, mo, d)
 }
 
+// getInt extracts an integer-like value or zero when the metric is absent.
 func getInt(m map[string]interface{}, key string) int {
 	if v, ok := m[key].(float64); ok {
 		return int(v)
@@ -237,6 +249,7 @@ func getInt(m map[string]interface{}, key string) int {
 	return 0
 }
 
+// snakeToCamel converts registry snake_case into Google response camelCase.
 func snakeToCamel(s string) string {
 	parts := strings.Split(s, "_")
 	for i := 1; i < len(parts); i++ {
@@ -247,16 +260,22 @@ func snakeToCamel(s string) string {
 	return strings.Join(parts, "")
 }
 
+// round1 rounds display metrics to one decimal place.
 func round1(f float64) float64 {
 	return math.Round(f*10) / 10
 }
 
+// round2 rounds display metrics to two decimal places.
 func round2(f float64) float64 {
 	return math.Round(f*100) / 100
 }
 
 // ─── Filter builder ──────────────────────────────────────────────────────────
 
+// buildFilter maps a data type to the correct AIP-160 time field for incremental sync.
+//
+// This mirrors SyncDataPoints.build_filter in Rust: interval, physical-sample, civil-time,
+// daily, sleep-end, and ECG types intentionally use different clocks.
 func buildFilter(dataType, sinceTime string, untilTime *string) string {
 	snakeType := KebabToSnake(dataType)
 	var filter string
@@ -343,6 +362,7 @@ func jsonPointer(m map[string]interface{}, path string) interface{} {
 	return current
 }
 
+// jsonPointerUint walks a JSON path and normalizes numeric/string integer payloads.
 func jsonPointerUint(m map[string]interface{}, path string) uint64 {
 	v := jsonPointer(m, path)
 	if v == nil {
@@ -354,6 +374,7 @@ func jsonPointerUint(m map[string]interface{}, path string) uint64 {
 	return 0
 }
 
+// getFloat extracts a numeric metric or zero when it is absent.
 func getFloat(m map[string]interface{}, key string) float64 {
 	if v, ok := m[key]; ok {
 		if n, ok := asNum(v); ok {
@@ -363,6 +384,7 @@ func getFloat(m map[string]interface{}, key string) float64 {
 	return 0
 }
 
+// avgSlice averages non-empty metric samples and returns zero for no evidence.
 func avgSlice(vals []float64) float64 {
 	if len(vals) == 0 {
 		return 0
@@ -374,6 +396,7 @@ func avgSlice(vals []float64) float64 {
 	return sum / float64(len(vals))
 }
 
+// minMaxSlice returns the range of non-empty samples without inventing sentinel data.
 func minMaxSlice(vals []float64) (float64, float64) {
 	if len(vals) == 0 {
 		return 0, 0

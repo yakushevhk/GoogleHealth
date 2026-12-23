@@ -1,5 +1,7 @@
 package main
 
+// Canonical Go copy of the 39-type Google Health registry; keep it byte-for-byte semantically aligned with src/types.rs.
+
 import "strings"
 
 // TimeField indicates which time field a data type is filtered on (AIP-160 filters).

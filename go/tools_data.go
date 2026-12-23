@@ -1,5 +1,7 @@
 package main
 
+// Read-only data-point, reconcile, sync, rollup, and daily-rollup MCP tool handlers.
+
 import (
 	"context"
 	"encoding/json"
@@ -11,6 +13,7 @@ import (
 
 // ─── Tool: list_data_points ──────────────────────────────────────────────────
 
+// listDataPointsHandler implements `list_data_points`: path validation, manual or generated AIP-160 filters, pagination, and optional response simplification.
 func listDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	args := req.GetArguments()
@@ -71,6 +74,7 @@ func listDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.C
 
 // ─── Tool: get_data_point ────────────────────────────────────────────────────
 
+// getDataPointHandler implements `get_data_point` for both bare IDs and full users/... resource names without allowing path traversal.
 func getDataPointHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	args := req.GetArguments()
@@ -107,6 +111,7 @@ func getDataPointHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.Cal
 
 // ─── Tool: reconcile_data_points ─────────────────────────────────────────────
 
+// reconcileDataPointsHandler implements the read-only reconcile endpoint used for deduplication/merge inspection.
 func reconcileDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	args := req.GetArguments()
@@ -159,6 +164,7 @@ func reconcileDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) (*
 
 // ─── Tool: sync_data_points ──────────────────────────────────────────────────
 
+// syncDataPointsHandler builds the correct type-specific delta-sync filter and delegates to reconcile.
 func syncDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	args := req.GetArguments()
@@ -214,6 +220,7 @@ func syncDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.C
 
 // ─── Tool: rollup_data_points ────────────────────────────────────────────────
 
+// rollUpDataPointsHandler posts a fixed aggregation body; because the body names no new record, retry remains idempotent.
 func rollUpDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	args := req.GetArguments()
@@ -268,6 +275,7 @@ func rollUpDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp
 
 // ─── Tool: daily_rollup_data_points ──────────────────────────────────────────
 
+// dailyRollUpDataPointsHandler converts inclusive civil dates into Google's exclusive range and requests day-sized buckets.
 func dailyRollUpDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	args := req.GetArguments()

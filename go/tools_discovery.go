@@ -1,5 +1,7 @@
 package main
 
+// Discovery MCP handlers exposing the data-type registry to clients before they make API calls.
+
 import (
 	"context"
 	"encoding/json"
@@ -11,6 +13,7 @@ import (
 
 // ─── Tool: list_data_types ───────────────────────────────────────────────────
 
+// listDataTypesHandler exposes the 39-type registry and validates optional category filtering.
 func listDataTypesHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	category, _ := req.GetArguments()["category"].(string)
 	category = strings.ToLower(strings.TrimSpace(category))
@@ -37,6 +40,7 @@ func listDataTypesHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.Ca
 
 // ─── Tool: describe_data_type ────────────────────────────────────────────────
 
+// describeDataTypeHandler returns canonical registry metadata plus concrete filter field/example guidance.
 func describeDataTypeHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	dataType, _ := req.GetArguments()["data_type"].(string)
 	dataType = strings.TrimSpace(dataType)
