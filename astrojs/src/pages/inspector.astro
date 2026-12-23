@@ -122,7 +122,9 @@ const start7Iso = isoLocal(start7);
             params.set('endDate', end || start);
           }
           const url = `/api/list?${params.toString()}`;
-          const data = await fetchJson<{ dataPoints?: RawPoint[] }>(url);
+          // RAW Inspector is a debugging/mutation surface: bypass the short UI
+          // memoization cache so DELETE operations are reflected immediately.
+          const data = await fetchJson<{ dataPoints?: RawPoint[] }>(url, { bypassCache: true });
           const points = data.dataPoints ?? [];
           countLabel.textContent = String(points.length);
 
