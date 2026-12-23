@@ -59,6 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Cross-language parity and correctness
 - Go MCP tool metadata now carries exact reference `title` plus `readOnlyHint`/`destructiveHint` annotations for all 35 tools; C/Zig/PHP registries use canonical data-type descriptions
+- Go HTTP transport remains stateless after the mcp-go 1.x upgrade, preserving one-request clients and matching the TypeScript transport behavior
 - OAuth form encoding corrected in Go; TypeScript token refresh after a 401 is single-flight and can no longer return the revoked cached token
 - Civil-date parsing in TypeScript is UTC-stable and rejects impossible calendar dates; write helpers in Rust/Go/TypeScript/Python validate RFC3339 timestamps, canonical `utc_offset` duration strings, and end-before-start ranges
 - Rust nutrition writes now validate meal types and optional start/end timestamps with the same 30-minute default as the other implementations

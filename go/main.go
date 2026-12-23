@@ -77,7 +77,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "Starting HTTP/SSE server on %s:%s\n", host, port)
 
 		// Wrap with API key auth middleware.
-		httpServer := server.NewStreamableHTTPServer(s)
+		httpServer := server.NewStreamableHTTPServer(s, server.WithStateLess(true))
 		handler := apiKeyMiddleware(httpServer, apiKey, host)
 
 		addr := fmt.Sprintf("%s:%s", host, port)
