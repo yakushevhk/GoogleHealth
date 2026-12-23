@@ -120,6 +120,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Python package renamed `src` → `google_health_mcp`** — entry point is now `google_health_mcp.server:main`; `pip install -e py/` no longer installs a top-level `src` module; `mcp-types` dependency dropped in favor of `mcp.types`
 - Go MCP SDK updated 0.57.0 → 1.10.0 with `x/text` 0.41.0; `govulncheck` reports zero vulnerabilities at both module and symbol scan levels
 - Rust dependency tree refreshed to current semver-compatible versions (MCP SDK 1.1.1, tokio 1.55, serde_json 1.0.157, rustls 0.23.49); `cargo audit` reports zero vulnerabilities
+- Rust reference implementation now carries module/struct/helper Rustdoc for the security, retry, validation, transport, summary, and schema-generation invariants; `Cargo.toml` declares the accurate Rust 1.89 MSRV
 - TypeScript MCP SDK updated to 1.32.3 with a fully refreshed Bun lockfile; `bun audit` reports zero vulnerabilities (including transitive Express/Hono/zod/cross-spawn fixes)
 - Removed unused `zod` dependency from the TypeScript implementation
 - Root `Dockerfile` builder pinned to `rust:1.97-slim-bookworm`; runtime image gains `curl` so the compose healthcheck works, and now runs as a non-root `gh` user

@@ -1,3 +1,10 @@
+//! Reference MCP server binary for the Google Health API v4.
+//!
+//! The binary exposes the complete MCP surface (35 tools, resources, resource templates,
+//! and prompts) over stdio by default or Streamable HTTP/SSE with `--http`. HTTP mode is
+//! deliberately guarded by a bearer key plus DNS-rebinding/Host validation because it can
+//! read and mutate sensitive health data.
+
 mod auth;
 mod tools;
 pub mod types;
@@ -28,10 +35,18 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use tools::*;
 
+/// Static bearer-token verifier used only for the server's HTTP MCP endpoint.
+///
+/// This is not Google OAuth; it is the separate MCP access-control layer required by
+/// deployments that expose `/mcp` on a network socket.
 struct StaticTokenAuth {
     token: String,
 }
 
+/// Health endpoint implementation that applies the same Host allowlist as `/mcp`.
+///
+/// `/health` is intentionally unauthenticated for load-balancer probes, but it still
+/// must not answer requests with arbitrary Host headers in a DNS-rebinding scenario.
 struct HostCheckedHealthHandler {
     allowed_hosts: Vec<String>,
 }
@@ -60,6 +75,10 @@ impl SdkHealthHandler for HostCheckedHealthHandler {
     }
 }
 
+/// Compare bearer keys without data-dependent early exit.
+///
+/// Length equality is still required; within equal-length strings every byte participates
+/// in the OR accumulator so comparison time does not reveal the matching prefix.
 fn constant_time_eq(a: &str, b: &str) -> bool {
     let ab = a.as_bytes();
     let bb = b.as_bytes();
@@ -152,6 +171,10 @@ tool_box!(
     ]
 );
 
+/// MCP server handler that routes protocol requests to the tool implementations.
+///
+/// The handler itself is thin: protocol adaptation lives here, while Google Health API
+/// behavior lives in `tools.rs` and authentication/retry behavior lives in `auth.rs`.
 struct HealthHandler {
     auth: Arc<AuthState>,
 }
@@ -175,6 +198,8 @@ impl ServerHandler for HealthHandler {
         params: CallToolRequestParams,
         _runtime: Arc<dyn McpServer>,
     ) -> Result<CallToolResult, CallToolError> {
+        // Convert the wire-level tool name/arguments into the strongly typed enum first.
+        // Unknown tools fail before any Google API request can be made.
         let tool: HealthTools = HealthTools::try_from(params).map_err(CallToolError::new)?;
         match tool {
             HealthTools::ListDataPoints(t) => t.call_tool(&self.auth).await,
@@ -283,6 +308,8 @@ impl ServerHandler for HealthHandler {
         _runtime: Arc<dyn McpServer>,
     ) -> Result<ListPromptsResult, RpcError> {
         Ok(ListPromptsResult {
+            // Prompts are static templates, but their text intentionally names concrete
+            // tools/data types so a client model can execute them without hidden server logic.
             prompts: vec![
                 Prompt {
                     name: "health_weekly_review".into(),
@@ -373,6 +400,7 @@ impl ServerHandler for HealthHandler {
     }
 }
 
+/// Wrap a JSON string in the MCP resource-content envelope expected by clients.
 fn json_resource_result(text: &str, uri: &str) -> ReadResourceResult {
     ReadResourceResult {
         contents: vec![TextResourceContents::new(text.to_string(), uri.to_string())
@@ -383,6 +411,7 @@ fn json_resource_result(text: &str, uri: &str) -> ReadResourceResult {
 }
 
 impl HealthHandler {
+    /// Fetch a read-only Google API object and expose it as an MCP resource.
     async fn json_resource(&self, url: &str, uri: &str) -> Result<ReadResourceResult, RpcError> {
         match self.auth.api_get(url).await {
             Ok(v) => Ok(json_resource_result(
@@ -394,6 +423,10 @@ impl HealthHandler {
     }
 }
 
+/// Build the static server identity, capabilities, and client-facing instructions.
+///
+/// These instructions are part of the MCP contract: clients use them to select the right
+/// tool, so keep them synchronized when tools or behavioral gotchas change.
 fn server_details() -> InitializeResult {
     InitializeResult {
         server_info: Implementation {
@@ -443,6 +476,11 @@ fn server_details() -> InitializeResult {
 }
 
 #[tokio::main]
+/// Process entry point for stdio and HTTP/SSE modes.
+///
+/// stdio needs only Google OAuth credentials. HTTP mode additionally requires
+/// `MCP_API_KEY`; there is intentionally no development fallback because silent
+/// unauthenticated network exposure would be a health-data security bug.
 async fn main() -> SdkResult<()> {
     let _ = dotenvy::dotenv();
     let client_id = std::env::var("GOOGLE_CLIENT_ID").expect("GOOGLE_CLIENT_ID env var required");

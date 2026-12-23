@@ -1,3 +1,10 @@
+//! OAuth2 authentication, bounded retry, and response caching for Google Health API calls.
+//!
+//! This module is the security- and correctness-critical plumbing shared by every tool.
+//! The important invariants are: refresh tokens are never logged, access-token refresh is
+//! single-flight, a 401 causes at most one forced refresh/retry, and non-idempotent record
+//! creation is not replayed after an uncertain network or 5xx outcome.
+
 use reqwest::{Client, Method};
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -9,17 +16,23 @@ const RETRY_DELAYS_MS: [u64; 3] = [500, 1500, 4000];
 /// Refresh token this long before actual expiry.
 const EXPIRY_MARGIN: Duration = Duration::from_secs(60);
 
+/// Mutable access-token snapshot protected by an async read/write lock.
 struct TokenState {
     access_token: String,
     expires_at: Option<Instant>,
 }
 
+/// Small in-memory response cache used mainly by expensive daily summaries.
+///
+/// Entries are process-local and expire by TTL rather than being synchronized with
+/// upstream Google Health state; write tools therefore clear the cache after mutation.
 pub struct ResponseCache {
     entries: RwLock<std::collections::HashMap<String, (Instant, Value)>>,
     default_ttl: Duration,
 }
 
 impl ResponseCache {
+    /// Create an empty cache with the supplied TTL in seconds.
     pub fn new(default_ttl_secs: u64) -> Self {
         Self {
             entries: RwLock::new(std::collections::HashMap::new()),
@@ -27,6 +40,7 @@ impl ResponseCache {
         }
     }
 
+    /// Return a cloned cached value only when it is still inside the TTL window.
     pub async fn get(&self, key: &str) -> Option<Value> {
         let map = self.entries.read().await;
         if let Some((inserted_at, value)) = map.get(key) {
@@ -37,17 +51,24 @@ impl ResponseCache {
         None
     }
 
+    /// Insert or replace a cached response and restart its TTL clock.
     pub async fn set(&self, key: String, value: Value) {
         let mut map = self.entries.write().await;
         map.insert(key, (Instant::now(), value));
     }
 
+    /// Drop every cached response, forcing subsequent reads to hit the live API.
     pub async fn clear(&self) {
         let mut map = self.entries.write().await;
         map.clear();
     }
 }
 
+/// Shared OAuth and HTTP state used by all MCP tool handlers.
+///
+/// `AuthState` is immutable configuration plus a small amount of synchronized runtime
+/// state. It is wrapped in `Arc` by the server and is safe to share across concurrent
+/// tool invocations.
 pub struct AuthState {
     client_id: String,
     client_secret: String,
@@ -62,6 +83,11 @@ pub struct AuthState {
 }
 
 impl AuthState {
+    /// Build shared auth state and the underlying HTTP client.
+    ///
+    /// The constructor fails fast only for invalid client configuration (for example an
+    /// impossible TLS/transport setup). Runtime OAuth and Google API failures are returned
+    /// as `Err` values so the MCP server stays alive and can report actionable errors.
     pub fn new(client_id: String, client_secret: String, refresh_token: String) -> Arc<Self> {
         Arc::new(Self {
             client_id,
@@ -83,6 +109,7 @@ impl AuthState {
         })
     }
 
+    /// Check whether a token can be used without brushing against its exact expiry.
     fn is_valid(t: &TokenState) -> bool {
         !t.access_token.is_empty()
             && t.expires_at
@@ -163,6 +190,10 @@ impl AuthState {
 
     // ── HTTP plumbing ────────────────────────────────────────────────────────
 
+    /// Execute one HTTP request without retry logic and normalize the response body.
+    ///
+    /// Error pages are preserved as `rawBody` when they are not JSON; this keeps upstream
+    /// diagnostics available without assuming Google always returns a machine-readable error.
     async fn do_request(
         &self,
         method: Method,
@@ -246,6 +277,7 @@ impl AuthState {
 
     // ── Public API ─────────────────────────────────────────────────────────
 
+    /// Perform an idempotent GET with token refresh and bounded retry.
     pub async fn api_get(&self, url: &str) -> Result<Value, String> {
         self.request(Method::GET, url, None, true).await
     }
@@ -261,11 +293,13 @@ impl AuthState {
         self.request(Method::POST, url, Some(payload), true).await
     }
 
+    /// Perform an idempotent PATCH with token refresh and bounded retry.
     pub async fn api_patch(&self, url: &str, payload: &Value) -> Result<Value, String> {
         self.request(Method::PATCH, url, Some(payload), true).await
     }
 }
 
+/// Convert an upstream error body into a concise, log/tool-safe error string.
 fn api_error_message(body: &Value, status: u16) -> String {
     if let Some(msg) = body.pointer("/error/message").and_then(|m| m.as_str()) {
         return format!("Google Health API error (HTTP {status}): {msg}");

@@ -1,3 +1,10 @@
+//! Complete MCP tool, resource, and analytics implementation for Google Health API v4.
+//!
+//! Rust is the canonical implementation. The comments in this file emphasize upstream API
+//! invariants that must be preserved when porting behavior to the other languages: filter
+//! construction, civil versus physical timestamps, pagination, idempotency, destructive
+//! operations, and the shape of simplified/structured tool results.
+
 use crate::auth::AuthState;
 use chrono::{Datelike, Duration as ChronoDuration, Local, NaiveDate};
 use futures::stream::{self, StreamExt};
@@ -11,6 +18,10 @@ use std::sync::Arc;
 
 pub(crate) const BASE: &str = "https://health.googleapis.com/v4/users/me";
 
+/// Wrap a successful JSON payload in both text and MCP structured-content forms.
+///
+/// Text keeps the result readable for simple clients; `structuredContent` is populated only
+/// for objects because the MCP schema requires an object rather than an array/scalar.
 fn ok(v: &Value) -> Result<CallToolResult, CallToolError> {
     Ok(CallToolResult {
         content: vec![
@@ -23,6 +34,10 @@ fn ok(v: &Value) -> Result<CallToolResult, CallToolError> {
     })
 }
 
+/// Validate Google's duration-style UTC offset format (`0s`, `+3600s`, `-10800s`).
+///
+/// Accepting arbitrary strings here would let invalid data into health records; accepting
+/// a timezone name would be wrong because this API field is explicitly a duration offset.
 fn valid_utc_offset(value: &str) -> bool {
     let Some(unsigned) = value.strip_suffix('s') else {
         return false;
@@ -43,6 +58,7 @@ fn valid_utc_offset(value: &str) -> bool {
     }
 }
 
+/// Return a tool-level error without failing the whole MCP JSON-RPC request.
 fn err(e: &str) -> Result<CallToolResult, CallToolError> {
     Ok(CallToolResult {
         content: vec![TextContent::from(format!("ERROR: {e}")).into()],
@@ -126,6 +142,10 @@ fn add_pagination_hint(v: &mut Value) {
 
 // ─── discovery / registry ────────────────────────────────────────────────────
 
+/// Strongly typed arguments for the `list_data_types` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "list_data_types",
     title = "List Data Types",
@@ -170,6 +190,10 @@ impl ListDataTypes {
     }
 }
 
+/// Strongly typed arguments for the `describe_data_type` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "describe_data_type",
     title = "Describe Data Type",
@@ -312,6 +336,10 @@ fn check_point_id(id: &str) -> Option<Result<CallToolResult, CallToolError>> {
 
 // ─── list ────────────────────────────────────────────────────────────────────
 
+/// Strongly typed arguments for the `list_data_points` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "list_data_points",
     title = "List Data Points",
@@ -393,6 +421,10 @@ impl ListDataPoints {
 
 // ─── get ─────────────────────────────────────────────────────────────────────
 
+/// Strongly typed arguments for the `get_data_point` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "get_data_point",
     title = "Get Data Point",
@@ -440,6 +472,10 @@ impl GetDataPoint {
 
 // ─── reconcile ───────────────────────────────────────────────────────────────
 
+/// Strongly typed arguments for the `reconcile_data_points` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "reconcile_data_points",
     title = "Reconcile Data Points",
@@ -504,6 +540,10 @@ impl ReconcileDataPoints {
 
 // ─── sync / delta sync ────────────────────────────────────────────────────────
 
+/// Strongly typed arguments for the `sync_data_points` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "sync_data_points",
     title = "Sync Data Points (Incremental Sync)",
@@ -534,6 +574,11 @@ pub struct SyncDataPoints {
 }
 
 impl SyncDataPoints {
+    /// Build the AIP-160 delta-sync filter for the time semantics of one data type.
+    ///
+    /// Google Health uses different clocks for different records: physical RFC3339 sample
+    /// timestamps, civil calendar dates, interval starts, and sleep interval ends. This
+    /// function is the canonical mapping used by list/sync tooling in every implementation.
     pub fn build_filter(data_type: &str, since_time: &str, until_time: Option<&str>) -> String {
         let snake_type = data_type.replace('-', "_");
         let mut filter = match data_type {
@@ -633,6 +678,10 @@ impl SyncDataPoints {
 
 // ─── rollUp ──────────────────────────────────────────────────────────────────
 
+/// Strongly typed arguments for the `rollup_data_points` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "rollup_data_points",
     title = "RollUp Data Points",
@@ -700,6 +749,10 @@ impl RollUpDataPoints {
 
 // ─── dailyRollUp ─────────────────────────────────────────────────────────────
 
+/// Strongly typed arguments for the `daily_rollup_data_points` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "daily_rollup_data_points",
     title = "Daily RollUp Data Points",
@@ -778,6 +831,10 @@ impl DailyRollUpDataPoints {
 
 // ─── create ──────────────────────────────────────────────────────────────────
 
+/// Strongly typed arguments for the `create_data_point` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "create_data_point",
     title = "Create Data Point",
@@ -822,6 +879,10 @@ impl CreateDataPoint {
 
 // ─── high-level writing helpers ──────────────────────────────────────────────
 
+/// Strongly typed arguments for the `add_weight_sample` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "add_weight_sample",
     title = "Add Weight Sample",
@@ -882,6 +943,10 @@ impl AddWeightSample {
     }
 }
 
+/// Strongly typed arguments for the `add_hydration_log` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "add_hydration_log",
     title = "Add Hydration Log",
@@ -958,6 +1023,10 @@ impl AddHydrationLog {
     }
 }
 
+/// Strongly typed arguments for the `add_sleep_session` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "add_sleep_session",
     title = "Add Sleep Session",
@@ -1017,6 +1086,10 @@ impl AddSleepSession {
     }
 }
 
+/// Strongly typed arguments for the `add_exercise_session` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "add_exercise_session",
     title = "Add Exercise Session",
@@ -1079,6 +1152,10 @@ impl AddExerciseSession {
     }
 }
 
+/// Strongly typed arguments for the `add_nutrition_log` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "add_nutrition_log",
     title = "Add Nutrition Log",
@@ -1165,6 +1242,10 @@ impl AddNutritionLog {
 
 // ─── period comparison & analytics ───────────────────────────────────────────
 
+/// Strongly typed arguments for the `compare_health_periods` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "compare_health_periods",
     title = "Compare Health Periods",
@@ -1224,6 +1305,11 @@ impl CompareHealthPeriods {
     }
 }
 
+/// Fetch and normalize the metric set used by period comparison.
+///
+/// Failures are represented per metric rather than aborting the whole comparison: partial
+/// health data is more useful to the caller than an all-or-nothing response, and `_errors`
+/// makes the missing inputs explicit.
 async fn build_period_summary(auth: &Arc<AuthState>, start: NaiveDate, end: NaiveDate) -> Value {
     let start_str = start.to_string();
     let end_str = (end + ChronoDuration::days(1)).to_string();
@@ -1557,6 +1643,10 @@ async fn build_period_summary(auth: &Arc<AuthState>, start: NaiveDate, end: Naiv
     })
 }
 
+/// Calculate absolute and percentage deltas for comparable period-summary metrics.
+///
+/// Division-by-zero and non-numeric upstream values intentionally produce no delta entry;
+/// inventing a zero baseline would make trends look more certain than they are.
 fn calculate_deltas(a: &Value, b: &Value) -> Value {
     let delta = |key: &str| -> Value {
         let va = a[key]
@@ -1596,6 +1686,10 @@ fn calculate_deltas(a: &Value, b: &Value) -> Value {
     })
 }
 
+/// Strongly typed arguments for the `get_hrv_recovery_trend` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "get_hrv_recovery_trend",
     title = "Get HRV & Recovery Trend",
@@ -1860,6 +1954,10 @@ impl GetHrvRecoveryTrend {
     }
 }
 
+/// Strongly typed arguments for the `get_temperature_summary` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "get_temperature_summary",
     title = "Get Temperature Summary",
@@ -1943,6 +2041,10 @@ impl GetTemperatureSummary {
 
 // ─── patch (update) ──────────────────────────────────────────────────────────
 
+/// Strongly typed arguments for the `patch_data_point` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "patch_data_point",
     title = "Patch Data Point",
@@ -1988,6 +2090,10 @@ impl PatchDataPoint {
 
 // ─── delete ──────────────────────────────────────────────────────────────────
 
+/// Strongly typed arguments for the `delete_data_point` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "delete_data_point",
     title = "Delete Data Point",
@@ -2029,6 +2135,10 @@ impl DeleteDataPoint {
 
 // ─── batchDelete ─────────────────────────────────────────────────────────────
 
+/// Strongly typed arguments for the `batch_delete_data_points` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "batch_delete_data_points",
     title = "Batch Delete Data Points",
@@ -2070,6 +2180,10 @@ impl BatchDeleteDataPoints {
 
 // ─── exportExerciseTcx ───────────────────────────────────────────────────────
 
+/// Strongly typed arguments for the `export_exercise_tcx` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "export_exercise_tcx",
     title = "Export Exercise TCX",
@@ -2112,6 +2226,10 @@ impl ExportExerciseTcx {
 
 // ─── profile ─────────────────────────────────────────────────────────────────
 
+/// Strongly typed arguments for the `get_profile` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "get_profile",
     title = "Get Profile",
@@ -2130,6 +2248,10 @@ impl GetProfile {
     }
 }
 
+/// Strongly typed arguments for the `update_profile` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "update_profile",
     title = "Update Profile",
@@ -2153,6 +2275,10 @@ impl UpdateProfile {
 
 // ─── settings ────────────────────────────────────────────────────────────────
 
+/// Strongly typed arguments for the `get_settings` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "get_settings",
     title = "Get Settings",
@@ -2171,6 +2297,10 @@ impl GetSettings {
     }
 }
 
+/// Strongly typed arguments for the `update_settings` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "update_settings",
     title = "Update Settings",
@@ -2197,6 +2327,10 @@ impl UpdateSettings {
 
 // ─── identity ────────────────────────────────────────────────────────────────
 
+/// Strongly typed arguments for the `get_identity` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "get_identity",
     title = "Get Identity",
@@ -2217,6 +2351,10 @@ impl GetIdentity {
 
 // ─── IRN profile ─────────────────────────────────────────────────────────────
 
+/// Strongly typed arguments for the `get_irn_profile` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "get_irn_profile",
     title = "Get IRN Profile",
@@ -2237,6 +2375,10 @@ impl GetIrnProfile {
 
 // ─── paired devices ──────────────────────────────────────────────────────────
 
+/// Strongly typed arguments for the `list_paired_devices` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "list_paired_devices",
     title = "List Paired Devices",
@@ -2255,6 +2397,10 @@ impl ListPairedDevices {
     }
 }
 
+/// Strongly typed arguments for the `get_paired_device` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "get_paired_device",
     title = "Get Paired Device",
@@ -2290,22 +2436,26 @@ const ENCODE_SET: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'_')
     .remove(b'~');
 
+/// Percent-encode a query parameter using the conservative non-alphanumeric set.
 fn urlenc(s: &str) -> String {
     utf8_percent_encode(s, ENCODE_SET).to_string()
 }
 
+/// Parse a user-facing civil date and reject ambiguous or malformed input.
 fn parse_civil_date(s: &str) -> Result<NaiveDate, String> {
     NaiveDate::parse_from_str(s, "%Y-%m-%d")
         .map_err(|_| format!("Invalid date '{s}': expected YYYY-MM-DD (e.g. 2026-07-25)"))
 }
 
 /// Object {year, month, day} for dailyRollUp request bodies.
+/// Convert a date to Google's `{year, month, day}` object representation.
 fn date_obj(d: NaiveDate) -> Value {
     json!({ "year": d.year(), "month": d.month(), "day": d.day() })
 }
 
 /// The API returns civil dates as objects `{year, month, day}` (not strings).
 /// Normalize such an object into a "YYYY-MM-DD" string.
+/// Convert Google's date object back to zero-padded `YYYY-MM-DD` presentation form.
 fn date_obj_to_str(d: &Value) -> String {
     let y = d.get("year").and_then(|v| v.as_u64()).unwrap_or(0);
     let m = d.get("month").and_then(|v| v.as_u64()).unwrap_or(0);
@@ -2445,6 +2595,10 @@ const SAMPLE_SPECS: &[(&str, &str, &str, &str)] = &[
 /// In the daily summary context this is acceptable because pageSize=1 with a
 /// single-day filter typically returns at most one relevant point, but the
 /// caveat applies if multiple points exist for the same day.
+/// Extract the first present numeric-ish field from a list/rollup response.
+///
+/// Several summary metrics share the same response envelope but differ in value-field name.
+/// Returning the raw `Value` preserves integer strings exactly as Google encoded them.
 fn first_point_field(v: &Value, field: &str) -> Option<Value> {
     v.get("dataPoints")
         .and_then(|p| p.as_array())
@@ -2664,6 +2818,11 @@ pub(crate) async fn build_daily_summary(auth: &Arc<AuthState>, date: NaiveDate) 
     summary
 }
 
+/// Build the canonical daily summary by fanning out metric requests with bounded concurrency.
+///
+/// The response is cached for 120 seconds because it aggregates dozens of upstream calls.
+/// Individual metric failures are collected in `_errors` while successful metrics remain
+/// available; write operations clear this cache to avoid stale health data.
 async fn daily_summary(
     auth: &Arc<AuthState>,
     date: NaiveDate,
@@ -2678,6 +2837,10 @@ async fn daily_summary(
     ok(&summary)
 }
 
+/// Strongly typed arguments for the `clear_cache` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "clear_cache",
     title = "Clear Response Cache",
@@ -2694,6 +2857,10 @@ impl ClearCache {
     }
 }
 
+/// Strongly typed arguments for the `summary` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "summary",
     title = "Daily Summary",
@@ -2720,6 +2887,10 @@ impl Summary {
     }
 }
 
+/// Strongly typed arguments for the `today` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "today",
     title = "Today Summary",
@@ -2735,6 +2906,10 @@ impl Today {
     }
 }
 
+/// Strongly typed arguments for the `yesterday` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "yesterday",
     title = "Yesterday Summary",
@@ -2752,6 +2927,10 @@ impl Yesterday {
 
 // ─── trends ─────────────────────────────────────────────────────────────────
 
+/// Strongly typed arguments for the `get_trends` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "get_trends",
     title = "Get Health Trends",
@@ -2770,7 +2949,8 @@ pub struct GetTrends {
 
 impl GetTrends {
     pub async fn call_tool(&self, auth: &Arc<AuthState>) -> Result<CallToolResult, CallToolError> {
-        // Validate dates
+        // Validate both civil dates before constructing the exclusive API range;
+        // otherwise malformed input could silently become an upstream filter.
         let start = match parse_civil_date(&self.start_date) {
             Ok(d) => d,
             Err(e) => return err(&e),
@@ -2859,6 +3039,10 @@ fn snake_to_camel(s: &str) -> String {
 
 // ─── delete by filter ───────────────────────────────────────────────────────
 
+/// Strongly typed arguments for the `delete_by_filter` MCP tool.
+///
+/// Field-level documentation is user-visible in the generated MCP input schema;
+/// keep wording and validation semantics synchronized across implementations.
 #[mcp_tool(
     name = "delete_by_filter",
     title = "Delete Data Points by Filter",
