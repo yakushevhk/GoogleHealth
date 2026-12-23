@@ -27,6 +27,7 @@ static int ct_equal(const char *a, const char *b) {
     return diff == 0;
 }
 
+/* Write the complete buffer despite short socket writes. */
 static void send_all(int fd, const char *buf, size_t len) {
     while (len > 0) {
         ssize_t n = send(fd, buf, len, 0);
@@ -36,6 +37,7 @@ static void send_all(int fd, const char *buf, size_t len) {
     }
 }
 
+/* Normalize a Host header to a lowercase-comparable hostname without its port. */
 static void host_only(const char *value, char *out, size_t cap) {
     while (*value == ' ' || *value == '\t') value++;
     size_t len = strlen(value);
@@ -92,6 +94,7 @@ static int host_allowed(const char *req, const char *configured_host) {
     return allowed;
 }
 
+/* Send one small JSON HTTP response and close the connection at the caller. */
 static void reply(int fd, int code, const char *status, const char *body) {
     char head[256];
     size_t blen = body ? strlen(body) : 0;
@@ -124,6 +127,7 @@ static ssize_t read_request(int fd, char *buf, size_t cap) {
     return (ssize_t)total;
 }
 
+/* Handle one complete request/response cycle on a blocking accepted socket. */
 static void handle_conn(int fd, AuthState *auth, const char *api_key, const char *configured_host) {
     char *buf = malloc(MAX_REQ);
     if (!buf) return;
@@ -200,6 +204,7 @@ static void handle_conn(int fd, AuthState *auth, const char *api_key, const char
     free(buf);
 }
 
+/* Run the intentionally simple single-threaded IPv4 HTTP accept loop. */
 int http_serve(AuthState *auth, const char *host, int port, const char *api_key) {
     int srv = socket(AF_INET, SOCK_STREAM, 0);
     if (srv < 0) { perror("socket"); return 1; }

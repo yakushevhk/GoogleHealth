@@ -25,7 +25,9 @@ char *auth_get_token(AuthState *auth);
 /* HTTP GET. Returns malloc'd response body (JSON string). NULL on error. */
 char *auth_api_get(AuthState *auth, const char *url);
 
-/* HTTP POST with JSON body. Returns malloc'd response body. NULL on error. */
+/* HTTP POST with JSON body for record creation. Unlike idempotent operations,
+ * uncertain network/429/5xx outcomes are not replayed because replay can duplicate
+ * a health record. Returns malloc'd response body. NULL on error. */
 char *auth_api_post(AuthState *auth, const char *url, const char *json_body);
 
 /* HTTP PATCH with JSON body. Returns malloc'd response body. NULL on error. */

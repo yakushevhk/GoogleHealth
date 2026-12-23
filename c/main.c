@@ -14,6 +14,9 @@
 
 /* ─── Data Type Registry (39 types) ───────────────────────────────────────── */
 
+/* Immutable registry row for one Google Health data type.
+ * Capability bits are compile-time constants because the partial C server has
+ * no need for dynamic registry mutation. */
 typedef struct {
     const char *id;
     const char *filter_name;
@@ -24,6 +27,8 @@ typedef struct {
     const char *description;
 } DataType;
 
+/* Compact row constructor; filter_name is derived at runtime because C cannot
+ * conveniently transform string literals at compile time. */
 #define DT(id, cat, tf, list, roll, dr, writ, cap, range, desc) \
     {id, id, cat, list, roll, dr, writ, tf, cap, range, desc}
 
@@ -76,29 +81,24 @@ static const DataType DATA_TYPES[] = {
 typedef struct {
     const char *name;
     const char *description;
+    const char *title;
+    const char *annotations_json;
+    const char *input_schema_json;
 } ToolDef;
 
-static const ToolDef TOOLS[] = {
-    {"list_data_types", "List all 39 supported Google Health API v4 data types."},
-    {"describe_data_type", "Get detailed info about a data type."},
-    {"list_data_points", "List data points with AIP-160 filters."},
-    {"get_data_point", "Get a single data point by ID."},
-    {"get_profile", "Get user profile."},
-    {"get_settings", "Get user settings."},
-    {"get_identity", "Get user identity."},
-    {"list_paired_devices", "List paired devices."},
-    {"get_irn_profile", "Get IRN profile."},
-    {"clear_cache", "Clear response cache."},
-    {"today", "Full health summary for today."},
-    {"yesterday", "Full health summary for yesterday."},
-    {"summary", "Full health summary for a date."},
-    {"add_weight_sample", "Add weight in kg."},
-    {"export_exercise_tcx", "Export exercise as TCX."},
-};
+/* Exact wire metadata for the implemented subset is generated from spec/ so
+ * tools/list does not drift from the Rust reference while the C implementation
+ * remains intentionally partial. */
+#include "tool_metadata.inc"
+
+/* Static resources/prompts metadata uses the same generated-spec approach. */
+#include "protocol_metadata.inc"
+
 #define NUM_TOOLS 15
 
 /* ─── Helpers ──────────────────────────────────────────────────────────────── */
 
+/* Convert kebab-case API IDs to the snake_case names used inside filters. */
 static void filter_name(const char *id, char *out, size_t out_size) {
     size_t i;
     for (i = 0; id[i] && i < out_size - 1; i++) {
@@ -107,6 +107,7 @@ static void filter_name(const char *id, char *out, size_t out_size) {
     out[i] = '\0';
 }
 
+/* Permit only characters that are safe as one URL path segment. */
 static int valid_segment(const char *s) {
     if (!s || !*s) return 0;
     for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
@@ -115,6 +116,178 @@ static int valid_segment(const char *s) {
         if (!ok) return 0;
     }
     return 1;
+}
+
+/* Accept either one safe path segment or a complete users/.../dataPoints/...
+ * resource name. This mirrors the full implementations and prevents slash,
+ * encoded-slash, and dot-segment path traversal before URL interpolation. */
+static int valid_point_id(const char *id) {
+    if (!id || !*id) return 0;
+    if (strncmp(id, "users/", 6) != 0) return valid_segment(id);
+
+    char *copy = strdup(id);
+    if (!copy) return 0;
+    int slashes = 0;
+    for (const char *scan = id; *scan; scan++) if (*scan == '/') slashes++;
+    int ok = 0;
+    char *save = NULL;
+    char *parts[6];
+    int count = 0;
+    for (char *part = strtok_r(copy, "/", &save); part && count < 6; part = strtok_r(NULL, "/", &save)) {
+        parts[count++] = part;
+    }
+    if (slashes == 5 && count == 6 && strcmp(parts[0], "users") == 0 &&
+        (strcmp(parts[1], "me") == 0 || strspn(parts[1], "0123456789") == strlen(parts[1])) &&
+        strcmp(parts[2], "dataTypes") == 0 && valid_segment(parts[3]) &&
+        strcmp(parts[4], "dataPoints") == 0 && valid_segment(parts[5]) &&
+        strchr(id + 6, '/') != NULL) {
+        ok = 1;
+    }
+    free(copy);
+    return ok;
+}
+
+/* Validate the RFC3339 shape and real calendar/time ranges accepted by write tools. */
+static int valid_rfc3339(const char *s) {
+    if (!s || strlen(s) < 20) return 0;
+    int y, mo, d, h, mi, sec;
+    if (sscanf(s, "%4d-%2d-%2dT%2d:%2d:%2d", &y, &mo, &d, &h, &mi, &sec) != 6) return 0;
+    if (s[4] != '-' || s[7] != '-' || s[10] != 'T' || s[13] != ':' || s[16] != ':') return 0;
+    if (mo < 1 || mo > 12 || h > 23 || mi > 59 || sec > 59) return 0;
+    static const int mdays[] = {31,28,31,30,31,30,31,31,30,31,30,31};
+    int leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    int maxday = mdays[mo - 1] + (mo == 2 && leap);
+    if (d < 1 || d > maxday) return 0;
+
+    const char *z = s + 19;
+    if (*z == '.') {
+        z++;
+        if (!(*z >= '0' && *z <= '9')) return 0;
+        while (*z >= '0' && *z <= '9') z++;
+    }
+    if (*z == 'Z') return z[1] == '\0';
+    if ((*z != '+' && *z != '-') || strlen(z) != 6) return 0;
+    int zh = (z[1] - '0') * 10 + (z[2] - '0');
+    int zm = (z[4] - '0') * 10 + (z[5] - '0');
+    return z[3] == ':' && z[1] >= '0' && z[1] <= '2' && z[2] >= '0' && z[2] <= '9' &&
+           zh <= 23 && z[4] >= '0' && z[4] <= '5' && z[5] >= '0' && z[5] <= '9' && zm <= 59;
+}
+
+/* Validate Google's duration-style UTC offset, for example 0s or -10800s. */
+static int valid_utc_offset(const char *s) {
+    if (!s || !*s) return 0;
+    if (*s == '+' || *s == '-') s++;
+    if (!(*s >= '0' && *s <= '9')) return 0;
+    while (*s >= '0' && *s <= '9') s++;
+    if (*s == '.') {
+        s++;
+        int digits = 0;
+        while (*s >= '0' && *s <= '9') { s++; digits++; }
+        if (digits < 1 || digits > 9) return 0;
+    }
+    return s[0] == 's' && s[1] == '\0';
+}
+
+/* Remove repetitive provenance and empty nested objects from one API point. */
+static void simplify_point(cJSON *obj) {
+    if (!cJSON_IsObject(obj)) return;
+    cJSON_DeleteItemFromObject(obj, "dataSource");
+    cJSON_DeleteItemFromObject(obj, "createTime");
+    cJSON_DeleteItemFromObject(obj, "updateTime");
+    cJSON *child = obj->child;
+    while (child) {
+        cJSON *next = child->next;
+        if (cJSON_IsObject(child) && !child->child) cJSON_DeleteItemFromObject(obj, child->string);
+        child = next;
+    }
+}
+
+/* Apply reference-compatible simplification to list, rollup, or single-point JSON. */
+static void simplify_response(cJSON *root) {
+    const char *keys[] = {"dataPoints", "rollupDataPoints"};
+    for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+        cJSON *arr = cJSON_GetObjectItem(root, keys[i]);
+        if (cJSON_IsArray(arr)) {
+            cJSON *point;
+            cJSON_ArrayForEach(point, arr) simplify_point(point);
+            return;
+        }
+    }
+    simplify_point(root);
+}
+
+static void url_encode(const char *src, char *dst, size_t dst_size);
+
+/* Find canonical registry metadata for a kebab-case type ID. */
+static const DataType *find_data_type(const char *id) {
+    for (int i = 0; i < NUM_TYPES; i++) {
+        if (strcmp(DATA_TYPES[i].id, id) == 0) return &DATA_TYPES[i];
+    }
+    return NULL;
+}
+
+/* Build the type-specific AIP-160 filter. The correct field is deliberately
+ * derived from registry metadata because interval, civil, daily, physical, sleep,
+ * and ECG records use different clocks upstream. */
+static char *build_type_filter(const DataType *type, const char *since, const char *until) {
+    char snake[128];
+    filter_name(type->id, snake, sizeof(snake));
+    const char *field = "interval.start_time";
+    int civil = 0;
+    int omit_upper = 0;
+    if (strcmp(type->time_field, "interval_end") == 0) field = "interval.end_time";
+    else if (strcmp(type->time_field, "interval_civil_start") == 0) { field = "interval.civil_start_time"; civil = 1; }
+    else if (strcmp(type->time_field, "daily") == 0) { field = "date"; civil = 1; }
+    else if (strcmp(type->time_field, "sample_physical") == 0) field = "sample_time.physical_time";
+    else if (strcmp(type->id, "electrocardiogram") == 0) omit_upper = 1;
+
+    char lo[64], hi[64];
+    snprintf(lo, sizeof(lo), "%s", since ? since : "");
+    if (until) snprintf(hi, sizeof(hi), "%s", until); else hi[0] = '\0';
+    if (civil) { lo[10] = '\0'; hi[10] = '\0'; }
+
+    size_t need = strlen(snake) * 2 + strlen(field) * 2 + strlen(lo) + strlen(hi) + 64;
+    char *out = malloc(need);
+    if (!out) return NULL;
+    snprintf(out, need, "%s.%s >= \"%s\"", snake, field, lo);
+    if (until && !omit_upper) {
+        size_t used = strlen(out);
+        snprintf(out + used, need - used, " AND %s.%s < \"%s\"", snake, field, hi);
+    }
+    return out;
+}
+
+/* Append one URL-encoded query parameter, growing the URL buffer as needed. */
+static int append_query_param(char **url, size_t *cap, size_t *used, const char *key, const char *value) {
+    size_t encoded_len = strlen(value) * 3 + 1;
+    char *encoded = malloc(encoded_len);
+    if (!encoded) return 0;
+    url_encode(value, encoded, encoded_len);
+    size_t add = strlen(key) + 1 + strlen(encoded) + 1;
+    if (*used + add + 1 > *cap) {
+        size_t next = (*cap) * 2 + add + 64;
+        char *grown = realloc(*url, next);
+        if (!grown) { free(encoded); return 0; }
+        *url = grown;
+        *cap = next;
+    }
+    (*used) += snprintf(*url + *used, *cap - *used, "%s%s=%s", strchr(*url, '?') ? "&" : "?", key, encoded);
+    free(encoded);
+    return 1;
+}
+
+/* Parse a textual handler response, optionally simplify it, and print it again. */
+static char *shape_api_response(char *response, int raw) {
+    cJSON *root = cJSON_Parse(response);
+    free(response);
+    if (!root) return strdup("{\"error\":\"API returned invalid JSON\"}");
+    if (cJSON_GetObjectItem(root, "nextPageToken")) {
+        cJSON_AddStringToObject(root, "_hint", "More data available. Pass nextPageToken to fetch the next page.");
+    }
+    if (!raw) simplify_response(root);
+    char *out = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    return out;
 }
 
 static void url_encode(const char *src, char *dst, size_t dst_size) {
@@ -134,6 +307,7 @@ static void url_encode(const char *src, char *dst, size_t dst_size) {
 
 /* ─── Tool handlers ────────────────────────────────────────────────────────── */
 
+/* Implement list_data_types directly from the compile-time registry. */
 static char *handle_list_data_types(cJSON *args) {
     (void)args;
     cJSON *root = cJSON_CreateObject();
@@ -164,6 +338,7 @@ static char *handle_list_data_types(cJSON *args) {
     return out;
 }
 
+/* Implement describe_data_type, including the upstream filter-field mapping. */
 static char *handle_describe_data_type(cJSON *args) {
     const char *dt_id = cJSON_GetStringValue(cJSON_GetObjectItem(args, "data_type"));
     if (!dt_id) return strdup("{\"error\":\"Missing data_type\"}");
@@ -207,6 +382,7 @@ static char *handle_describe_data_type(cJSON *args) {
     return strdup("{\"error\":\"Unknown data type. Use list_data_types.\"}");
 }
 
+/* Join a validated relative API path to the users/me base and execute a GET. */
 static char *handle_api_get(AuthState *auth, const char *path) {
     size_t len = strlen(BASE_URL) + 1 + strlen(path) + 1;
     char *url = malloc(len);
@@ -218,62 +394,114 @@ static char *handle_api_get(AuthState *auth, const char *path) {
     return resp;
 }
 
+/* Implement list_data_points with safe path construction, manual or generated
+ * type-specific filters, pagination parameters, and reference-style shaping. */
 static char *handle_list_data_points(AuthState *auth, cJSON *args) {
     const char *dt = cJSON_GetStringValue(cJSON_GetObjectItem(args, "data_type"));
     if (!dt) return strdup("{\"error\":\"Missing data_type\"}");
     if (!valid_segment(dt)) return strdup("{\"error\":\"data_type must consist of letters, digits, '-', or '_'\"}");
 
     const char *filter = cJSON_GetStringValue(cJSON_GetObjectItem(args, "filter"));
-    size_t encoded_len = filter ? strlen(filter) * 3 + 1 : 0;
-    size_t len = strlen(BASE_URL) + strlen("/dataTypes//dataPoints") + strlen(dt) + 1;
-    if (filter) len += strlen("?filter=") + encoded_len;
-    char *url = malloc(len);
-    if (!url) return strdup("{\"error\":\"out of memory\"}");
-    snprintf(url, len, "%s/dataTypes/%s/dataPoints", BASE_URL, dt);
-    if (filter) {
-        char *encoded = malloc(encoded_len);
-        if (!encoded) {
-            free(url);
-            return strdup("{\"error\":\"out of memory\"}");
-        }
-        url_encode(filter, encoded, encoded_len);
-        size_t used = strlen(url);
-        snprintf(url + used, len - used, "?filter=%s", encoded);
-        free(encoded);
+    const char *start_time = cJSON_GetStringValue(cJSON_GetObjectItem(args, "start_time"));
+    const char *end_time = cJSON_GetStringValue(cJSON_GetObjectItem(args, "end_time"));
+    char *generated_filter = NULL;
+    if ((!filter || !filter[0]) && start_time && start_time[0]) {
+        const DataType *type = find_data_type(dt);
+        if (type) generated_filter = build_type_filter(type, start_time, end_time);
+        filter = generated_filter;
+    }
+
+    size_t cap = strlen(BASE_URL) + strlen("/dataTypes//dataPoints") + strlen(dt) + 64;
+    char *url = malloc(cap);
+    if (!url) {
+        free(generated_filter);
+        return strdup("{\"error\":\"out of memory\"}");
+    }
+    size_t used = (size_t)snprintf(url, cap, "%s/dataTypes/%s/dataPoints", BASE_URL, dt);
+    int ok = 1;
+    if (filter && filter[0]) ok = append_query_param(&url, &cap, &used, "filter", filter);
+
+    cJSON *page_size = cJSON_GetObjectItem(args, "page_size");
+    if (ok && cJSON_IsNumber(page_size)) {
+        char ps[32];
+        snprintf(ps, sizeof(ps), "%d", page_size->valueint);
+        ok = append_query_param(&url, &cap, &used, "pageSize", ps);
+    }
+    const char *page_token = cJSON_GetStringValue(cJSON_GetObjectItem(args, "page_token"));
+    if (ok && page_token && page_token[0]) ok = append_query_param(&url, &cap, &used, "pageToken", page_token);
+    free(generated_filter);
+    if (!ok) {
+        free(url);
+        return strdup("{\"error\":\"out of memory\"}");
     }
 
     char *resp = auth_api_get(auth, url);
     free(url);
     if (!resp) return strdup("{\"error\":\"API request failed\"}");
-    return resp;
+    cJSON *raw_item = cJSON_GetObjectItem(args, "raw");
+    int raw = cJSON_IsTrue(raw_item);
+    return shape_api_response(resp, raw);
 }
 
+/* Validate and implement add_weight_sample, including the timestamp,
+ * utc_offset, and dry_run behavior advertised by the canonical schema. */
 static char *handle_add_weight_sample(AuthState *auth, cJSON *args) {
     cJSON *kg_item = cJSON_GetObjectItem(args, "weight_kg");
     if (!kg_item || !cJSON_IsNumber(kg_item)) return strdup("{\"error\":\"Missing weight_kg\"}");
     double kg = kg_item->valuedouble;
     if (kg <= 0 || kg > 500) return strdup("{\"error\":\"weight_kg must be between 0 and 500 kg\"}");
 
-    int grams = (int)(kg * 1000 + 0.5);
-    char ts[64];
-    time_t now = time(NULL);
-    struct tm *tm_utc = gmtime(&now);
-    strftime(ts, sizeof(ts), "%Y-%m-%dT%H:%M:%SZ", tm_utc);
+    char generated_ts[64];
+    const char *timestamp = cJSON_GetStringValue(cJSON_GetObjectItem(args, "timestamp"));
+    if (timestamp && timestamp[0]) {
+        if (!valid_rfc3339(timestamp)) return strdup("{\"error\":\"Invalid timestamp RFC3339\"}");
+    } else {
+        time_t now = time(NULL);
+        struct tm *tm_utc = gmtime(&now);
+        strftime(generated_ts, sizeof(generated_ts), "%Y-%m-%dT%H:%M:%SZ", tm_utc);
+        timestamp = generated_ts;
+    }
 
-    char body[512];
-    snprintf(body, sizeof(body),
-        "{\"weight\":{\"sampleTime\":{\"physicalTime\":\"%s\",\"utcOffset\":\"0s\"},\"weightGrams\":%d}}",
-        ts, grams);
+    const char *offset = cJSON_GetStringValue(cJSON_GetObjectItem(args, "utc_offset"));
+    if (!offset || !offset[0]) offset = "0s";
+    if (!valid_utc_offset(offset)) {
+        return strdup("{\"error\":\"utc_offset must be a duration string like \\\"0s\\\", \\\"3600s\\\", or \\\"-10800s\\\"\"}");
+    }
+
+    int grams = (int)(kg * 1000 + 0.5);
+    cJSON *body = cJSON_CreateObject();
+    cJSON *weight = cJSON_AddObjectToObject(body, "weight");
+    cJSON *sample_time = cJSON_AddObjectToObject(weight, "sampleTime");
+    cJSON_AddStringToObject(sample_time, "physicalTime", timestamp);
+    cJSON_AddStringToObject(sample_time, "utcOffset", offset);
+    cJSON_AddNumberToObject(weight, "weightGrams", grams);
 
     char url[256];
     snprintf(url, sizeof(url), "%s/dataTypes/weight/dataPoints", BASE_URL);
-    char *resp = auth_api_post(auth, url, body);
+    cJSON *dry_item = cJSON_GetObjectItem(args, "dry_run");
+    if (cJSON_IsTrue(dry_item)) {
+        cJSON *root = cJSON_CreateObject();
+        cJSON_AddBoolToObject(root, "dry_run", 1);
+        cJSON_AddStringToObject(root, "method", "POST");
+        cJSON_AddStringToObject(root, "url", url);
+        cJSON_AddItemToObject(root, "body", body); /* ownership transferred */
+        char *out = cJSON_PrintUnformatted(root);
+        cJSON_Delete(root);
+        return out;
+    }
+
+    char *body_text = cJSON_PrintUnformatted(body);
+    cJSON_Delete(body);
+    if (!body_text) return strdup("{\"error\":\"out of memory\"}");
+    char *resp = auth_api_post(auth, url, body_text);
+    free(body_text);
     if (!resp) return strdup("{\"error\":\"API request failed\"}");
     return resp;
 }
 
 /* ─── MCP JSON-RPC dispatch ────────────────────────────────────────────────── */
 
+/* Dispatch the implemented 15-tool subset and return malloc-owned JSON text. */
 static char *dispatch_tool(AuthState *auth, const char *name, cJSON *args) {
     if (strcmp(name, "list_data_types") == 0) return handle_list_data_types(args);
     if (strcmp(name, "describe_data_type") == 0) return handle_describe_data_type(args);
@@ -281,16 +509,20 @@ static char *dispatch_tool(AuthState *auth, const char *name, cJSON *args) {
     if (strcmp(name, "get_data_point") == 0) {
         const char *dt = cJSON_GetStringValue(cJSON_GetObjectItem(args, "data_type"));
         const char *id = cJSON_GetStringValue(cJSON_GetObjectItem(args, "data_point_id"));
-        if (!valid_segment(dt) || !valid_segment(id)) {
-            return strdup("{\"error\":\"data_type and data_point_id must be URL path segments\"}");
+        if (!valid_segment(dt) || !valid_point_id(id)) {
+            return strdup("{\"error\":\"data_type and data_point_id must be safe URL path values\"}");
         }
-        size_t len = strlen("dataTypes//dataPoints/") + strlen(dt) + strlen(id) + 1;
+        size_t len = strncmp(id, "users/", 6) == 0
+            ? strlen(id) + 1
+            : strlen("dataTypes//dataPoints/") + strlen(dt) + strlen(id) + 1;
         char *path = malloc(len);
         if (!path) return strdup("{\"error\":\"out of memory\"}");
-        snprintf(path, len, "dataTypes/%s/dataPoints/%s", dt, id);
+        if (strncmp(id, "users/", 6) == 0) snprintf(path, len, "%s", id);
+        else snprintf(path, len, "dataTypes/%s/dataPoints/%s", dt, id);
         char *out = handle_api_get(auth, path);
         free(path);
-        return out;
+        cJSON *raw_item = cJSON_GetObjectItem(args, "raw");
+        return shape_api_response(out, cJSON_IsTrue(raw_item));
     }
     if (strcmp(name, "get_profile") == 0) return handle_api_get(auth, "profile");
     if (strcmp(name, "get_settings") == 0) return handle_api_get(auth, "settings");
@@ -302,10 +534,12 @@ static char *dispatch_tool(AuthState *auth, const char *name, cJSON *args) {
     if (strcmp(name, "export_exercise_tcx") == 0) {
         const char *id = cJSON_GetStringValue(cJSON_GetObjectItem(args, "data_point_id"));
         if (!valid_segment(id)) return strdup("{\"error\":\"data_point_id must be a URL path segment\"}");
-        size_t len = strlen("dataTypes/exercise/dataPoints/:exportExerciseTcx?alt=media") + strlen(id) + 1;
+        cJSON *partial_item = cJSON_GetObjectItem(args, "partial_data");
+        const char *partial = cJSON_IsTrue(partial_item) ? "&partialData=true" : "";
+        size_t len = strlen("dataTypes/exercise/dataPoints/:exportExerciseTcx?alt=media") + strlen(id) + strlen(partial) + 1;
         char *path = malloc(len);
         if (!path) return strdup("{\"error\":\"out of memory\"}");
-        snprintf(path, len, "dataTypes/exercise/dataPoints/%s:exportExerciseTcx?alt=media", id);
+        snprintf(path, len, "dataTypes/exercise/dataPoints/%s:exportExerciseTcx?alt=media%s", id, partial);
         char *out = handle_api_get(auth, path);
         free(path);
         return out;
@@ -319,8 +553,121 @@ static char *dispatch_tool(AuthState *auth, const char *name, cJSON *args) {
     return strdup(err);
 }
 
+/* ─── MCP object constructors ─────────────────────────────────────────────── */
+
+/* Substitute the single template token used by the static prompt bodies. */
+static char *replace_token(const char *template_text, const char *token, const char *value) {
+    const char *pos = strstr(template_text, token);
+    if (!pos) return strdup(template_text);
+    size_t before = (size_t)(pos - template_text);
+    size_t token_len = strlen(token);
+    size_t value_len = strlen(value);
+    size_t after_len = strlen(pos + token_len);
+    char *out = malloc(before + value_len + after_len + 1);
+    if (!out) return NULL;
+    memcpy(out, template_text, before);
+    memcpy(out + before, value, value_len);
+    memcpy(out + before + value_len, pos + token_len, after_len + 1);
+    return out;
+}
+
+/* Build a protocol-level JSON-RPC error for invalid resource/prompt parameters. */
+static char *rpc_error(const char *id_str, int code, const char *message) {
+    size_t n = strlen(id_str) + strlen(message) + 96;
+    char *out = malloc(n);
+    if (!out) return NULL;
+    snprintf(out, n, "{\"jsonrpc\":\"2.0\",\"id\":%s,\"error\":{\"code\":%d,\"message\":\"%s\"}}", id_str, code, message);
+    return out;
+}
+
+/* Read one advertised health resource. The summary resource deliberately
+ * delegates to the partial summary tool so the transport shape is correct even
+ * while the C analytics implementation remains limited. */
+static char *resource_read_result(AuthState *auth, const char *uri) {
+    if (!uri) return NULL;
+    const char *path = NULL;
+    if (strcmp(uri, "health://profile") == 0) path = "profile";
+    else if (strcmp(uri, "health://settings") == 0) path = "settings";
+    else if (strcmp(uri, "health://devices") == 0) path = "pairedDevices";
+
+    char *text = NULL;
+    if (path) {
+        text = handle_api_get(auth, path);
+    } else if (strncmp(uri, "health://summary/", 17) == 0) {
+        cJSON *args = cJSON_CreateObject();
+        cJSON_AddStringToObject(args, "date", uri + 17);
+        text = dispatch_tool(auth, "summary", args);
+        cJSON_Delete(args);
+    } else {
+        return NULL;
+    }
+    if (!text) return NULL;
+
+    cJSON *root = cJSON_CreateObject();
+    cJSON *contents = cJSON_AddArrayToObject(root, "contents");
+    cJSON *item = cJSON_CreateObject();
+    cJSON_AddStringToObject(item, "uri", uri);
+    cJSON_AddStringToObject(item, "mimeType", "application/json");
+    cJSON_AddStringToObject(item, "text", text);
+    cJSON_AddItemToArray(contents, item);
+    char *out = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    free(text);
+    return out;
+}
+
+/* Render one static prompt template with the same defaults as the reference implementations. */
+static char *prompt_get_result(const char *name, cJSON *args) {
+    const char *template_text = NULL;
+    const char *token = NULL;
+    const char *fallback = NULL;
+    if (strcmp(name, "health_weekly_review") == 0) {
+        template_text = PROMPT_WEEKLY_REVIEW;
+        token = "{{end_date}}";
+        fallback = "today";
+    } else if (strcmp(name, "sleep_quality_analysis") == 0) {
+        template_text = PROMPT_SLEEP_QUALITY;
+        token = "{{days}}";
+        fallback = "7";
+    } else if (strcmp(name, "workout_summary") == 0) {
+        template_text = PROMPT_WORKOUT_SUMMARY;
+        token = "{{days}}";
+        fallback = "7";
+    } else {
+        return NULL;
+    }
+
+    const char *value = fallback;
+    if (args) {
+        const char *arg_name = strcmp(token, "{{days}}") == 0 ? "days" : "end_date";
+        const char *provided = cJSON_GetStringValue(cJSON_GetObjectItem(args, arg_name));
+        if (provided && provided[0]) value = provided;
+    }
+    char *text = replace_token(template_text, token, value);
+    if (!text) return NULL;
+
+    char description[128];
+    snprintf(description, sizeof(description), "Health analysis prompt: %s", name);
+    cJSON *root = cJSON_CreateObject();
+    cJSON_AddStringToObject(root, "description", description);
+    cJSON *messages = cJSON_AddArrayToObject(root, "messages");
+    cJSON *message = cJSON_CreateObject();
+    cJSON_AddStringToObject(message, "role", "user");
+    cJSON *content = cJSON_CreateObject();
+    cJSON_AddStringToObject(content, "type", "text");
+    cJSON_AddStringToObject(content, "text", text);
+    cJSON_AddItemToObject(message, "content", content);
+    cJSON_AddItemToArray(messages, message);
+
+    char *out = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    free(text);
+    return out;
+}
+
 /* ─── MCP protocol ─────────────────────────────────────────────────────────── */
 
+/* Wrap an already-serialized result object in a JSON-RPC success envelope. */
 static char *wrap_result(const char *id_str, const char *result_json) {
     size_t n = strlen(result_json) + strlen(id_str) + 64;
     char *out = malloc(n);
@@ -355,31 +702,82 @@ char *build_response(AuthState *auth, const char *line) {
         for (int i = 0; i < NUM_TOOLS; i++) {
             cJSON *t = cJSON_CreateObject();
             cJSON_AddStringToObject(t, "name", TOOLS[i].name);
+            if (TOOLS[i].title) cJSON_AddStringToObject(t, "title", TOOLS[i].title);
             cJSON_AddStringToObject(t, "description", TOOLS[i].description);
-            cJSON *schema = cJSON_CreateObject();
-            cJSON_AddStringToObject(schema, "type", "object");
-            cJSON_AddItemToObject(schema, "properties", cJSON_CreateObject());
+
+            /* Parse the exact generated schema/annotation literals instead of
+             * approximating them; a parse failure falls back to a valid empty object. */
+            cJSON *schema = cJSON_Parse(TOOLS[i].input_schema_json);
+            if (!schema) {
+                schema = cJSON_CreateObject();
+                cJSON_AddStringToObject(schema, "type", "object");
+                cJSON_AddItemToObject(schema, "properties", cJSON_CreateObject());
+            }
             cJSON_AddItemToObject(t, "inputSchema", schema);
+            if (TOOLS[i].annotations_json) {
+                cJSON *annotations = cJSON_Parse(TOOLS[i].annotations_json);
+                if (annotations) cJSON_AddItemToObject(t, "annotations", annotations);
+            }
             cJSON_AddItemToArray(arr, t);
         }
         char *out = cJSON_PrintUnformatted(root);
         response = wrap_result(id_str, out);
         free(out);
         cJSON_Delete(root);
+    } else if (strcmp(m, "resources/list") == 0) {
+        response = wrap_result(id_str, RESOURCES_LIST_JSON);
+    } else if (strcmp(m, "resources/templates/list") == 0) {
+        response = wrap_result(id_str, RESOURCE_TEMPLATES_LIST_JSON);
+    } else if (strcmp(m, "resources/read") == 0) {
+        const char *uri = cJSON_GetStringValue(cJSON_GetObjectItem(params, "uri"));
+        char *result = resource_read_result(auth, uri);
+        if (result) {
+            response = wrap_result(id_str, result);
+            free(result);
+        } else {
+            response = rpc_error(id_str, -32602, "Unknown resource URI");
+        }
+    } else if (strcmp(m, "prompts/list") == 0) {
+        response = wrap_result(id_str, PROMPTS_LIST_JSON);
+    } else if (strcmp(m, "prompts/get") == 0) {
+        const char *prompt_name = cJSON_GetStringValue(cJSON_GetObjectItem(params, "name"));
+        cJSON *args = cJSON_GetObjectItem(params, "arguments");
+        char *result = prompt_name ? prompt_get_result(prompt_name, args) : NULL;
+        if (result) {
+            response = wrap_result(id_str, result);
+            free(result);
+        } else {
+            response = rpc_error(id_str, -32602, "Unknown prompt");
+        }
     } else if (strcmp(m, "tools/call") == 0) {
         const char *tool_name = cJSON_GetStringValue(cJSON_GetObjectItem(params, "name"));
         cJSON *args = cJSON_GetObjectItem(params, "arguments");
-        if (!args) args = cJSON_CreateObject();
+        int owned_args = 0;
+        if (!args) {
+            args = cJSON_CreateObject();
+            owned_args = 1;
+        }
 
         char *result = dispatch_tool(auth, tool_name ? tool_name : "", args);
+        if (owned_args) cJSON_Delete(args);
 
-        /* Wrap in CallToolResult format */
+        /* Wrap in CallToolResult format. Object payloads are also exposed as
+         * structuredContent, matching the full implementations; a top-level
+         * error field maps to MCP's explicit isError signal. */
         cJSON *root = cJSON_CreateObject();
         cJSON *content = cJSON_AddArrayToObject(root, "content");
         cJSON *item = cJSON_CreateObject();
         cJSON_AddStringToObject(item, "type", "text");
         cJSON_AddStringToObject(item, "text", result);
         cJSON_AddItemToArray(content, item);
+
+        cJSON *structured = cJSON_Parse(result);
+        if (structured && cJSON_IsObject(structured)) {
+            if (cJSON_GetObjectItem(structured, "error")) cJSON_AddBoolToObject(root, "isError", 1);
+            cJSON_AddItemToObject(root, "structuredContent", structured);
+        } else if (structured) {
+            cJSON_Delete(structured);
+        }
 
         char *out = cJSON_PrintUnformatted(root);
         response = wrap_result(id_str, out);
@@ -400,6 +798,7 @@ char *build_response(AuthState *auth, const char *line) {
 
 int http_serve(AuthState *auth, const char *host, int port, const char *api_key);
 
+/* Process entry point: stdio by default or the deliberately minimal HTTP transport. */
 int main(int argc, char **argv) {
     AuthState *auth = auth_init();
 

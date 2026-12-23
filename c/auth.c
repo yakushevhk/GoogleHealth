@@ -15,6 +15,7 @@ typedef struct {
     size_t size;
 } ResponseBuf;
 
+/* Append one curl response chunk, preserving enough space for a NUL terminator. */
 static size_t write_cb(void *ptr, size_t size, size_t nmemb, void *userdata) {
     ResponseBuf *buf = (ResponseBuf *)userdata;
     size_t total = size * nmemb;
@@ -29,6 +30,7 @@ static size_t write_cb(void *ptr, size_t size, size_t nmemb, void *userdata) {
 
 /* ─── Init / Free ──────────────────────────────────────────────────────────── */
 
+/* Load mandatory OAuth credentials, initialize curl globally, and allocate state. */
 AuthState *auth_init(void) {
     const char *cid = getenv("GOOGLE_CLIENT_ID");
     const char *csec = getenv("GOOGLE_CLIENT_SECRET");
@@ -50,6 +52,7 @@ AuthState *auth_init(void) {
     return auth;
 }
 
+/* Release credential copies, token state, and curl global resources. */
 void auth_free(AuthState *auth) {
     if (!auth) return;
     free(auth->client_id);
@@ -62,6 +65,8 @@ void auth_free(AuthState *auth) {
 
 /* ─── Token refresh ────────────────────────────────────────────────────────── */
 
+/* Perform the refresh-token form POST and replace the cached access token.
+ * The server is single-threaded in both transports, so no mutex is needed here. */
 static char *refresh_token(AuthState *auth) {
     CURL *curl = curl_easy_init();
     if (!curl) return NULL;
@@ -109,6 +114,7 @@ static char *refresh_token(AuthState *auth) {
     return auth->access_token;
 }
 
+/* Return a cached access token while it has at least a 60-second safety margin. */
 char *auth_get_token(AuthState *auth) {
     if (auth->access_token && time(NULL) + 60 < auth->expires_at) {
         return auth->access_token;
@@ -118,7 +124,12 @@ char *auth_get_token(AuthState *auth) {
 
 /* ─── HTTP request with retry ──────────────────────────────────────────────── */
 
-static char *do_request(AuthState *auth, const char *method, const char *url, const char *body) {
+/* Execute one API call with bounded backoff and explicit idempotency semantics.
+ *
+ * A 401 may be retried because it follows an authentication transition. Network
+ * errors, 429, and 5xx are replayed only for idempotent operations: replaying a
+ * create POST after an uncertain outcome can duplicate a health record. */
+static char *do_request(AuthState *auth, const char *method, const char *url, const char *body, int idempotent) {
     static const int delays_ms[] = {500, 1500, 4000};
 
     for (int attempt = 0; attempt <= RETRY_COUNT; attempt++) {
@@ -168,6 +179,7 @@ static char *do_request(AuthState *auth, const char *method, const char *url, co
 
         if (res != CURLE_OK) {
             free(buf.data);
+            if (!idempotent) return NULL;
             if (attempt < RETRY_COUNT) {
                 struct timespec ts = {delays_ms[attempt] / 1000, (delays_ms[attempt] % 1000) * 1000000L};
                 nanosleep(&ts, NULL);
@@ -194,6 +206,7 @@ static char *do_request(AuthState *auth, const char *method, const char *url, co
 
         /* 429/5xx → retry */
         free(buf.data);
+        if (!idempotent) return NULL;
         if ((http_code == 429 || http_code >= 500) && attempt < RETRY_COUNT) {
             struct timespec ts = {delays_ms[attempt] / 1000, (delays_ms[attempt] % 1000) * 1000000L};
             nanosleep(&ts, NULL);
@@ -204,14 +217,16 @@ static char *do_request(AuthState *auth, const char *method, const char *url, co
     return NULL;
 }
 
+/* Perform an idempotent authenticated GET. */
 char *auth_api_get(AuthState *auth, const char *url) {
-    return do_request(auth, "GET", url, NULL);
+    return do_request(auth, "GET", url, NULL, 1);
 }
 
 char *auth_api_post(AuthState *auth, const char *url, const char *json_body) {
-    return do_request(auth, "POST", url, json_body);
+    return do_request(auth, "POST", url, json_body, 0);
 }
 
+/* Perform an idempotent PATCH against one fixed resource. */
 char *auth_api_patch(AuthState *auth, const char *url, const char *json_body) {
-    return do_request(auth, "PATCH", url, json_body);
+    return do_request(auth, "PATCH", url, json_body, 1);
 }
