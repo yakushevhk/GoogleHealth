@@ -201,6 +201,9 @@ const DATA_TYPES: string[] = [...LISTABLE_TYPES];
         letter-spacing: 0.12em;
         text-transform: uppercase;
         color: var(--text-dim);
+        /* Long option labels make a select's intrinsic min-content width much
+           wider than a phone; flex items must be allowed to shrink. */
+        min-width: 0;
       }
 
       select, input[type="date"] {
@@ -212,6 +215,17 @@ const DATA_TYPES: string[] = [...LISTABLE_TYPES];
         font-family: var(--font-mono);
         font-size: 12px;
         min-width: 220px;
+        max-width: 100%;
+      }
+
+      @media (max-width: 620px) {
+        .controls-panel .field {
+          flex: 1 1 100%;
+        }
+        select, input[type="date"] {
+          width: 100%;
+          min-width: 0;
+        }
       }
 
       .fetch-btn {
