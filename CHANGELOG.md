@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Branding and documentation assets
 - Nothing-style dot-matrix heart/pulse logo (`docs/assets/logo.svg`) plus dashboard favicon and apple-touch icon variants
-- README dashboard gallery with desktop/mobile overview, trends, and heart-rate-zone screenshots captured from the built Astro UI (synthetic health data)
+- README dashboard gallery with desktop/mobile overview, trends, heart-rate-zone, and RAW inspector screenshots captured from the built Astro UI (synthetic health data), plus a reproducible CDP capture harness that also fails on browser exceptions, HTTP errors, horizontal overflow, and empty renders
 - Documentation system: generated MCP tool/data-type/resource references from `spec/`, plus documentation index, language-parity guide, production operations runbook, and development/commenting standards
 
 #### New implementations
@@ -65,6 +65,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Cross-language parity and correctness
 - Go MCP tool metadata now carries exact reference `title` plus `readOnlyHint`/`destructiveHint` annotations for all 35 tools; C/Zig/PHP registries use canonical data-type descriptions
+- CI now enforces `zig fmt` and syntax-checks generated PHP metadata (`php/metadata.php`) so partial implementations cannot drift formatting or fail only at runtime
+- Root `Makefile` now honors the project Python >=3.11 requirement by preferring `py/.venv`/`python3.11` and locating project-local Ruff, instead of silently using an incompatible system Python or missing linter
 - Go HTTP transport remains stateless after the mcp-go 1.x upgrade, preserving one-request clients and matching the TypeScript transport behavior
 - OAuth form encoding corrected in Go; TypeScript token refresh after a 401 is single-flight and can no longer return the revoked cached token
 - Civil-date parsing in TypeScript is UTC-stable and rejects impossible calendar dates; write helpers in Rust/Go/TypeScript/Python validate RFC3339 timestamps, canonical `utc_offset` duration strings, and end-before-start ranges
@@ -80,6 +82,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mobile topbar no longer overflows horizontally: the space-hungry auto-refresh control is hidden on narrow screens while remaining configurable on wider layouts
 - Small dynamic card labels remain legible on phones instead of being compressed below browser accessibility guidance
 - Initial vital values render directly instead of counting up from zero, keeping the count-up animation only for real subsequent updates; the critical vitals strip is no longer hidden behind a scroll-reveal observer, substantially improving LCP
+- Trends/zones range titles and date inputs plus RAW Inspector date defaults now render meaningful initial values server-side instead of waiting for hydration, improving LCP and no-JS/first-paint behavior
+- Missing OAuth configuration is rendered before hydration, and upstream-dependent browser requests are skipped in that state instead of producing dozens of guaranteed 5xx console errors; HR Zones, period comparison, and RAW Inspector reads now use the shared typed/cached fetch path
+- First-render topbar chrome now matches the default Russian document language, the quick-entry button and settings card names are actually localized, and the compact setup warning no longer overflows the mobile topbar
+- Trends insights keep valid `list`/`listitem` semantics in loading, empty, and error states; Lighthouse accessibility and best-practices reach 100, with mobile performance around 90 in the unconfigured production build
+- Resting-HR/HRV trend charts use scaled value axes so meaningful variation is visible instead of being flattened against a zero baseline
 
 - `astro check` (typecheck) failed with 53 TS errors due to unescaped apostrophes in test descriptions (`tests/ui.test.ts`, `tests/store.test.ts`) — quotes escaped, typecheck now clean
 - CI: the Dashboard (Astro.js) job now runs `npm run check` in addition to tests and build, so type errors are caught in CI

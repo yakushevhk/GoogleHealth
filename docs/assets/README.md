@@ -6,7 +6,17 @@ This directory contains the repository logo and README screenshots.
 
 The dashboard screenshots intentionally use deterministic synthetic health data, not a real person's Google account. They are documentation fixtures and must not be treated as evidence of live Google API behavior.
 
-When updating the UI, retake desktop and mobile screenshots together so the README does not mix old and new visual states. Check at minimum:
+When updating the UI, retake desktop and mobile screenshots together so the README does not mix old and new visual states. Use the deterministic capture harness against a running production build:
+
+```bash
+# terminal 1 — from the repository root
+cd astrojs && npm run build && HOST=127.0.0.1 PORT=4321 node server.mjs
+
+# terminal 2 — from the repository root
+node scripts/capture-dashboard-screenshots.mjs
+```
+
+The harness intercepts only browser `/api/*` calls through CDP; it never uses Google credentials or live health data. Check at minimum:
 
 - overview desktop
 - overview mobile

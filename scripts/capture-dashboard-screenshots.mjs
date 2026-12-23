@@ -1,0 +1,623 @@
+#!/usr/bin/env node
+/**
+ * Capture README dashboard screenshots with deterministic synthetic data.
+ *
+ * The script does not touch Google credentials or the Google Health API. It
+ * intercepts only same-origin `/api/*` requests through the Chrome DevTools
+ * Protocol and returns deterministic fixtures in the dashboard API's already
+ * normalized response shapes. Static assets and application JavaScript still
+ * come from the real production build.
+ *
+ * Usage:
+ *   node scripts/capture-dashboard-screenshots.mjs
+ *
+ * Optional environment:
+ *   DASHBOARD_URL=http://127.0.0.1:4321  running production dashboard
+ *   CHROME_CDP=http://127.0.0.1:29229    Chrome DevTools endpoint
+ *   SCREENSHOT_DIR=docs/assets           output directory
+ */
+
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+const dashboardUrl = process.env.DASHBOARD_URL ?? 'http://127.0.0.1:4321';
+const cdpUrl = process.env.CHROME_CDP ?? 'http://127.0.0.1:29229';
+const outDir = process.env.SCREENSHOT_DIR ?? 'docs/assets';
+
+function hashString(input) {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function mulberry32(seed) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+function isoDate(date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function parseDay(day) {
+  return new Date(`${day}T00:00:00Z`);
+}
+
+function addDays(day, delta) {
+  const d = parseDay(day);
+  d.setUTCDate(d.getUTCDate() + delta);
+  return isoDate(d);
+}
+
+function today() {
+  return isoDate(new Date());
+}
+
+function dateRange(endDay, count) {
+  const days = Math.max(1, Number(count) || 1);
+  return Array.from({ length: days }, (_, i) => addDays(endDay, i - days + 1));
+}
+
+function rangeStart(endDay, count) {
+  return addDays(endDay, -(Math.max(1, Number(count) || 1) - 1));
+}
+
+function utcIso(day, hour, minute = 0) {
+  return `${day}T${pad2(hour)}:${pad2(minute)}:00Z`;
+}
+
+function round(value, digits = 0) {
+  const scale = 10 ** digits;
+  return Math.round(value * scale) / scale;
+}
+
+function seriesPoint(type, day, index) {
+  const rnd = mulberry32(hashString(`${type}:${day}`));
+  const a = rnd();
+  const b = rnd();
+  const c = rnd();
+  switch (type) {
+    case 'steps': {
+      const wave = index % 7 === 5 || index % 7 === 6 ? 1700 : 0;
+      return { date: day, sum: Math.round(7600 + wave + a * 4300), min: 0, max: 0 };
+    }
+    case 'active-energy-burned':
+      return { date: day, sum: round(410 + a * 360, 1) };
+    case 'weight':
+      return { date: day, avg: round(79200 - index * 32 + (a - 0.5) * 260, 0) };
+    case 'daily-heart-rate-variability':
+      return { date: day, avg: round(47 + index * 0.12 + a * 13, 1) };
+    case 'daily-resting-heart-rate':
+      return { date: day, avg: round(54 + a * 5 - index * 0.03, 1) };
+    case 'daily-oxygen-saturation':
+      return { date: day, avg: round(96.2 + a * 1.9, 1) };
+    case 'daily-respiratory-rate':
+      return { date: day, avg: round(14.2 + a * 1.5, 1) };
+    case 'heart-rate':
+      return { date: day, avg: round(61 + a * 9, 1), min: Math.round(47 + b * 5), max: Math.round(132 + c * 42) };
+    case 'time-in-heart-rate-zone':
+      return {
+        date: day,
+        zones: {
+          LIGHT: Math.round(70 + a * 55),
+          MODERATE: Math.round(18 + b * 30),
+          VIGOROUS: Math.round(4 + c * 16),
+          PEAK: Math.round(c * 5),
+        },
+      };
+    case 'calories-in-heart-rate-zone':
+      return {
+        date: day,
+        zones: {
+          LIGHT: round(240 + a * 210, 1),
+          MODERATE: round(95 + b * 125, 1),
+          VIGOROUS: round(30 + c * 80, 1),
+          PEAK: round(c * 28, 1),
+        },
+      };
+    case 'active-zone-minutes': {
+      const fat = Math.round(18 + a * 30);
+      const cardio = Math.round(5 + b * 18);
+      const peak = Math.round(c * 5);
+      return { date: day, zones: { FAT_BURN: fat, CARDIO: cardio, PEAK: peak }, sum: fat + cardio + peak };
+    }
+    default:
+      return { date: day, avg: round(50 + a * 20, 1) };
+  }
+}
+
+function sleepSessions(endDay, count) {
+  return dateRange(endDay, count).map((day, index) => {
+    const rnd = mulberry32(hashString(`sleep:${day}`));
+    const asleep = Math.round(392 + rnd() * 88);
+    const inPeriod = asleep + Math.round(18 + rnd() * 28);
+    const bedMinute = 21 * 60 + 35 + Math.round(rnd() * 105);
+    const bedHour = Math.floor(bedMinute / 60);
+    const bedMin = bedMinute % 60;
+    const previous = addDays(day, -1);
+    const start = utcIso(previous, bedHour, bedMin);
+    const endHour = Math.min(9, Math.floor((bedMinute + inPeriod) / 60) - 24);
+    const endMinute = (bedMinute + inPeriod) % 60;
+    const end = utcIso(day, endHour, endMinute);
+    const deep = Math.round(asleep * (0.16 + rnd() * 0.05));
+    const rem = Math.round(asleep * (0.20 + rnd() * 0.05));
+    const awake = Math.max(8, inPeriod - asleep);
+    const light = Math.max(0, asleep - deep - rem);
+    return {
+      date: day,
+      start,
+      end,
+      startUtcOffset: 'PT0S',
+      endUtcOffset: 'PT0S',
+      bedTime: `${pad2(bedHour)}:${pad2(bedMin)}`,
+      bedHours: bedHour + bedMin / 60,
+      seconds: inPeriod * 60,
+      type: 'sleep',
+      asleepMinutes: asleep,
+      awakeMinutes: awake,
+      minutesAfterWakeUp: Math.round(4 + rnd() * 8),
+      minutesInSleepPeriod: inPeriod,
+      minutesToFallAsleep: Math.round(7 + rnd() * 14),
+      stagesSummary: [
+        { type: 'DEEP', minutes: String(deep), count: String(4 + (index % 3)) },
+        { type: 'LIGHT', minutes: String(light), count: String(9 + (index % 5)) },
+        { type: 'REM', minutes: String(rem), count: String(4 + (index % 4)) },
+        { type: 'AWAKE', minutes: String(awake), count: String(2 + (index % 3)) },
+      ],
+      hasStages: true,
+      stages: [
+        { startTime: start, endTime: utcIso(previous, Math.min(23, bedHour + 1), bedMin), type: 'LIGHT' },
+        { startTime: utcIso(previous, Math.min(23, bedHour + 1), bedMin), endTime: utcIso(day, 1, bedMin), type: 'DEEP' },
+        { startTime: utcIso(day, 1, bedMin), endTime: utcIso(day, 3, bedMin), type: 'REM' },
+        { startTime: utcIso(day, 3, bedMin), endTime: end, type: 'LIGHT' },
+      ],
+      metadata: null,
+    };
+  });
+}
+
+function exerciseSessions(endDay, count) {
+  const types = [
+    ['RUNNING', 'Morning run', 5.8, 318, 5.35],
+    ['WALKING', 'Evening walk', 4.2, 132, 11.8],
+    ['BIKING', 'Cycling', 18.4, 410, 0],
+    ['RUNNING', 'Intervals', 6.4, 386, 4.95],
+  ];
+  return dateRange(endDay, count)
+    .filter((_, index) => index % 3 !== 2)
+    .map((day, index) => {
+      const spec = types[index % types.length];
+      const rnd = mulberry32(hashString(`exercise:${day}`));
+      const km = round(spec[2] * (0.88 + rnd() * 0.25), 2);
+      const seconds = Math.round(spec[3] * 60 * (0.9 + rnd() * 0.2));
+      const hour = spec[0] === 'WALKING' ? 18 : 7;
+      const start = utcIso(day, hour, Math.round(rnd() * 35));
+      const endDateObj = new Date(Date.parse(start) + seconds * 1000);
+      return {
+        date: day,
+        start,
+        end: endDateObj.toISOString(),
+        startUtcOffset: 'PT0S',
+        endUtcOffset: 'PT0S',
+        seconds,
+        activeDuration: `${seconds}s`,
+        type: spec[0],
+        name: spec[1],
+        metrics: {
+          caloriesKcal: round(spec[3] * (0.9 + rnd() * 0.2), 1),
+          distanceMillimeters: Math.round(km * 1_000_000),
+          steps: String(Math.round(km * 1320)),
+          averagePaceSecondsPerMeter: spec[4] ? round((spec[4] * 60) / 1000, 3) : undefined,
+          averageHeartRateBeatsPerMinute: String(Math.round(126 + rnd() * 30)),
+          activeZoneMinutes: String(Math.round(seconds / 90)),
+          heartRateZoneDurations: {
+            lightTime: `${Math.round(seconds * 0.25)}s`,
+            moderateTime: `${Math.round(seconds * 0.42)}s`,
+            vigorousTime: `${Math.round(seconds * 0.25)}s`,
+            peakTime: `${Math.round(seconds * 0.08)}s`,
+          },
+        },
+        metadata: null,
+        dataSource: { type: 'watch' },
+      };
+    });
+}
+
+function historyResponse(url) {
+  const type = url.searchParams.get('type') ?? '';
+  const endDay = url.searchParams.get('endDate') ?? url.searchParams.get('date') ?? today();
+  const explicitStart = url.searchParams.get('startDate') ?? url.searchParams.get('start');
+  const count = explicitStart
+    ? Math.round((parseDay(endDay) - parseDay(explicitStart)) / 86_400_000) + 1
+    : Number(url.searchParams.get('days') ?? Number(url.searchParams.get('weeks') ?? 4) * (url.searchParams.has('weeks') ? 7 : 1)) || 30;
+  const days = dateRange(endDay, count);
+  const startDay = explicitStart ?? rangeStart(endDay, count);
+  if (type === 'sleep') {
+    return { type, days: days.length, startDate: startDay, endDate: endDay, sessions: sleepSessions(endDay, count) };
+  }
+  if (type === 'exercise') {
+    return { type, days: days.length, startDate: startDay, endDate: endDay, sessions: exerciseSessions(endDay, count) };
+  }
+  return {
+    type,
+    days: days.length,
+    startDate: startDay,
+    endDate: endDay,
+    points: days.map((day, index) => seriesPoint(type, day, index)),
+  };
+}
+
+function intradayResponse(url) {
+  const type = url.searchParams.get('type') ?? 'heart-rate';
+  const day = url.searchParams.get('date') ?? today();
+  const windowSize = Number((url.searchParams.get('window') ?? '3600s').replace(/s$/, '')) || 3600;
+  const count = Math.max(1, Math.min(1440, Math.round(86_400 / windowSize)));
+  const points = [];
+  for (let i = 0; i < count; i++) {
+    const minute = i * (windowSize / 60);
+    const hour = minute / 60;
+    const rnd = mulberry32(hashString(`${type}:${day}:${i}`));
+    let value;
+    if (type === 'heart-rate') {
+      const circadian = hour < 6 ? 51 : hour < 8 ? 61 : hour < 18 ? 68 : hour < 22 ? 63 : 55;
+      const exerciseBump = (hour >= 7 && hour < 8) || (hour >= 18 && hour < 19) ? 24 : 0;
+      value = circadian + exerciseBump + (rnd() - 0.5) * 8;
+    } else if (type === 'core-body-temperature') {
+      value = 36.35 + Math.sin(((hour - 15) / 24) * Math.PI * 2) * 0.25 + (rnd() - 0.5) * 0.05;
+    } else {
+      value = 50 + rnd() * 20;
+    }
+    const time = new Date(Date.parse(`${day}T00:00:00Z`) + i * windowSize * 1000).toISOString();
+    if (type === 'activity-level') {
+      points.push({
+        time,
+        rollupBy: { SEDENTARY: Math.round(285 + rnd() * 90), WALKING: Math.round(65 + rnd() * 45), RUNNING: Math.round(18 + rnd() * 24) },
+      });
+    } else {
+      points.push({ time, avg: round(value, type === 'core-body-temperature' ? 2 : 1), min: round(value - 4, 1), max: round(value + 7, 1) });
+    }
+  }
+  return { type, date: day, window: `${windowSize}s`, points };
+}
+
+function hrvSamples(endDay, count) {
+  const points = [];
+  for (const day of dateRange(endDay, count)) {
+    for (const [hour, minute, base] of [[0, 20, 66], [2, 40, 70], [4, 30, 68], [6, 10, 61], [12, 20, 50], [18, 15, 47]]) {
+      const rnd = mulberry32(hashString(`hrv-sample:${day}:${hour}:${minute}`));
+      points.push({ time: utcIso(day, hour, minute), value: round(base + (rnd() - 0.5) * 10, 1) });
+    }
+  }
+  return points;
+}
+
+function summaryResponse(day) {
+  const steps = seriesPoint('steps', day, 3).sum;
+  const sleep = sleepSessions(day, 1)[0];
+  const exercise = exerciseSessions(day, 3).at(-1);
+  const zones = seriesPoint('time-in-heart-rate-zone', day, 3).zones;
+  return {
+    date: day,
+    steps: { countSum: String(steps) },
+    heart_rate: { beatsPerMinuteAvg: 67.4, beatsPerMinuteMax: 168, beatsPerMinuteMin: 47 },
+    resting_heart_rate: { beatsPerMinute: '54' },
+    heart_rate_variability: { averageHeartRateVariabilityMilliseconds: 58.4 },
+    oxygen_saturation: { percentageAvg: 97.1 },
+    respiratory_rate: { breathsPerMinuteAvg: 15.2 },
+    core_body_temperature: { celsiusAvg: 36.55 },
+    active_calories: { kcalSum: 642.8 },
+    total_calories: { kcalSum: 2384.1 },
+    distance: { millimetersSum: String(Math.round(steps * 780)) },
+    active_minutes: {
+      activeMinutesRollupByActivityLevel: [
+        { activityLevel: 'SEDENTARY', activeMinutesSum: '318' },
+        { activityLevel: 'WALKING', activeMinutesSum: '82' },
+        { activityLevel: 'RUNNING', activeMinutesSum: '34' },
+      ],
+    },
+    active_zone_minutes: { sumInFatBurnHeartZone: '38', sumInCardioHeartZone: '17', sumInPeakHeartZone: '3' },
+    time_in_heart_rate_zone: {
+      timeInHeartRateZones: Object.entries(zones).map(([heartRateZone, minutes]) => ({ heartRateZone, duration: `${minutes * 60}s` })),
+    },
+    floors: { countSum: '11' },
+    sleep: [sleep],
+    exercise: exercise ? [{ ...exercise, id: `a${hashString(`exercise:${day}`).toString(16)}`, duration: `${exercise.seconds}s` }] : [],
+    weight_rollup: { weightGramsAvg: 78140 },
+    body_fat: { percentageAvg: 18.4 },
+    blood_glucose: { mmolPerLAvg: 5.1 },
+    sedentary_period: { durationSum: '21420s' },
+    hydration_log: { count: 7 },
+    nutrition_log: { count: 3 },
+    activity_levels: [
+      { activityLevel: 'LIGHT', activeMinutesSum: '342' },
+      { activityLevel: 'MODERATE', activeMinutesSum: '68' },
+      { activityLevel: 'VIGOROUS', activeMinutesSum: '24' },
+    ],
+    daily_heart_rate_zones: {
+      heartRateZones: [
+        { heartRateZoneType: 'LIGHT', minBeatsPerMinute: 95, maxBeatsPerMinute: 114 },
+        { heartRateZoneType: 'MODERATE', minBeatsPerMinute: 115, maxBeatsPerMinute: 133 },
+        { heartRateZoneType: 'VIGOROUS', minBeatsPerMinute: 134, maxBeatsPerMinute: 152 },
+        { heartRateZoneType: 'PEAK', minBeatsPerMinute: 153, maxBeatsPerMinute: 220 },
+      ],
+    },
+  };
+}
+
+function listResponse(url) {
+  const type = url.searchParams.get('type') ?? '';
+  const day = url.searchParams.get('endDate') ?? url.searchParams.get('date') ?? today();
+  const make = (id, body) => ({ name: `users/me/dataTypes/${type}/dataPoints/${id}`, dataType: type, ...body });
+  if (type === 'hydration-log') {
+    return { dataPoints: [8, 11, 14, 17, 20].map((h, i) => make(`water-${day}-${i}`, { interval: { startTime: utcIso(day, h, 12 + i * 3) }, hydrationLog: { volumeLiters: 0.25 } })) };
+  }
+  if (type === 'nutrition-log') {
+    const meals = [[8, 'BREAKFAST'], [13, 'LUNCH'], [19, 'DINNER']];
+    return { dataPoints: meals.map(([h, meal], i) => make(`meal-${day}-${i}`, { interval: { startTime: utcIso(day, h, 20) }, nutritionLog: { mealType: meal } })) };
+  }
+  if (type === 'electrocardiogram') {
+    return { dataPoints: [make(`ecg-${day}-0`, { interval: { startTime: utcIso(day, 9, 42) }, electrocardiogram: { classification: 'SINUS_RHYTHM' } })] };
+  }
+  if (type === 'irregular-rhythm-notification') return { dataPoints: [] };
+  if (type === 'food') {
+    return {
+      dataPoints: [
+        make('a91f03c', { food: { displayName: 'Greek yogurt', brand: 'Protein' } }),
+        make('a91f04d', { food: { displayName: 'Chicken bowl', brand: 'Homemade' } }),
+        make('a91f05e', { food: { displayName: 'Salmon, rice, greens', brand: 'Homemade' } }),
+      ],
+    };
+  }
+  if (type === 'sleep') {
+    const s = sleepSessions(day, 1)[0];
+    return { dataPoints: [make(`a${hashString(`sleep:${day}`).toString(16)}`, { sleep: { interval: { startTime: s.start, endTime: s.end }, type: 'sleep', summary: s.stagesSummary ? { minutesAsleep: String(s.asleepMinutes), minutesInSleepPeriod: String(s.minutesInSleepPeriod), stagesSummary: s.stagesSummary } : null } })] };
+  }
+  if (type === 'steps' || type === 'weight' || type === 'heart-rate') {
+    const value = type === 'weight' ? { weight: { weightGrams: 78140, sampleTime: { physicalTime: utcIso(day, 7, 15) } } }
+      : type === 'heart-rate' ? { heartRate: { beatsPerMinute: 64, sampleTime: { physicalTime: utcIso(day, 12, 5) } } }
+      : { steps: { count: 10320, interval: { startTime: utcIso(day, 0, 0), endTime: utcIso(day, 23, 59) } } };
+    if (type === 'steps') {
+      return {
+        dataPoints: dateRange(day, 5).map((d, index) => {
+          const point = seriesPoint('steps', d, index + 1);
+          return make(`a${hashString(`${d}:steps`).toString(16)}`, {
+            steps: {
+              count: point.sum,
+              interval: { startTime: utcIso(d, 0, 0), endTime: utcIso(d, 23, 59) },
+            },
+          });
+        }),
+      };
+    }
+    return { dataPoints: [make(`a${hashString(`${type}:${day}`).toString(16)}`, value)] };
+  }
+  return { dataPoints: [make(`a${hashString(`${type}:${day}:generic`).toString(16)}`, { interval: { startTime: utcIso(day, 8, 0), endTime: utcIso(day, 9, 0) } })] };
+}
+
+function compareResponse() {
+  return {
+    period1: { avg_daily_steps: 10320, avg_daily_active_calories: 548.2 },
+    period2: { avg_daily_steps: 11874, avg_daily_active_calories: 622.5 },
+    deltas: {
+      avg_daily_steps: { diff: 1554, pct: '15.1%' },
+      avg_daily_active_calories: { diff: 74.3, pct: '13.6%' },
+    },
+  };
+}
+
+function readinessResponse() {
+  return {
+    hrv: { count: 14, avg: 58.2, min: 45.8, max: 70.3 },
+    restingHr: { count: 14, avg: 54.1, min: 52, max: 57 },
+    readiness: 'HIGH — recovery looks good',
+  };
+}
+
+function mockApi(rawUrl) {
+  const url = new URL(rawUrl);
+  const pathName = url.pathname;
+  const day = url.searchParams.get('endDate') ?? url.searchParams.get('date') ?? today();
+  if (pathName === '/api/history') return historyResponse(url);
+  if (pathName === '/api/intraday') return intradayResponse(url);
+  if (pathName === '/api/samples') {
+    const type = url.searchParams.get('type') ?? '';
+    const count = Number(url.searchParams.get('days') ?? 1) || 1;
+    if (type === 'heart-rate-variability') return { type, date: day, days: count, points: hrvSamples(day, count) };
+    if (type === 'oxygen-saturation') return { type, date: day, days: count, points: hrvSamples(day, Math.min(count, 1)).map((p, i) => ({ ...p, value: round(95.8 + (i % 5) * 0.55, 1) })) };
+    if (type === 'weight') return { type, date: day, days: count, points: dateRange(day, count).filter((_, i) => i % 3 === 0).map((d, i) => ({ time: utcIso(d, 7, 12), value: 78.4 - i * 0.04 })) };
+    return { type, date: day, days: count, points: [] };
+  }
+  if (pathName === '/api/list') return { ...listResponse(url), startDate: rangeStart(day, Number(url.searchParams.get('days') ?? 1) || 1), endDate: day, days: Number(url.searchParams.get('days') ?? 1) || 1 };
+  if (pathName === '/api/summary') return summaryResponse(day);
+  if (pathName === '/api/dashboard') return { date: day, takenAt: new Date().toISOString(), summary: summaryResponse(day), sections: { vitals: true, activity: true, heart: true, sleep: true, body: true, exercise: true, misc: true } };
+  if (pathName === '/api/insights') {
+    return {
+      days: Number(url.searchParams.get('days') ?? 30) || 30,
+      insights: [
+        { key: 'sleep_stable', severity: 'good', title: 'Stable sleep schedule', detail: 'bedtime varies by less than 30 minutes' },
+        { key: 'hrv_up', severity: 'good', title: 'Recovery is improving', detail: 'HRV is 8% above the prior week' },
+        { key: 'steps_goal', severity: 'info', title: 'Step volume is above goal', detail: 'average 11.8k steps per day' },
+      ],
+    };
+  }
+  if (pathName === '/api/analytics') {
+    return (url.searchParams.get('mode') ?? '') === 'compare' ? compareResponse() : readinessResponse();
+  }
+  if (pathName === '/api/status') {
+    return { status: 'ok', configured: true, oauth: { hasClientId: true, hasClientSecret: true, hasRefreshToken: true, refreshSource: 'env' } };
+  }
+  if (pathName === '/api/devices') {
+    return { pairedDevices: [{ manufacturer: 'Nothing', model: 'Watch OS 5', deviceVersion: 'Watch OS 5', deviceType: 'WATCH', batteryLevel: 82, lastSyncTime: new Date(Date.now() - 8 * 60_000).toISOString() }] };
+  }
+  if (pathName === '/api/settings') return { ok: true };
+  if (pathName === '/api/metrics') return { counters: {}, cache: {} };
+  if (pathName === '/api/healthz' || pathName === '/api/readyz') return { ok: true };
+  return {};
+}
+
+class Cdp {
+  constructor(wsUrl) {
+    this.ws = new WebSocket(wsUrl);
+    this.nextId = 1;
+    this.pending = new Map();
+    this.listeners = new Map();
+    this.ws.addEventListener('message', (event) => {
+      const msg = JSON.parse(event.data);
+      if (msg.id && this.pending.has(msg.id)) {
+        const { resolve, reject } = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        if (msg.error) reject(new Error(msg.error.message));
+        else resolve(msg.result ?? {});
+        return;
+      }
+      if (msg.method) {
+        for (const fn of this.listeners.get(msg.method) ?? []) fn(msg.params ?? {});
+      }
+    });
+  }
+
+  open() {
+    return new Promise((resolve, reject) => {
+      this.ws.addEventListener('open', resolve, { once: true });
+      this.ws.addEventListener('error', reject, { once: true });
+    });
+  }
+
+  send(method, params = {}) {
+    const id = this.nextId++;
+    this.ws.send(JSON.stringify({ id, method, params }));
+    return new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
+  }
+
+  on(method, fn) {
+    if (!this.listeners.has(method)) this.listeners.set(method, []);
+    this.listeners.get(method).push(fn);
+  }
+
+  close() {
+    this.ws.close();
+  }
+}
+
+async function createTab() {
+  const response = await fetch(`${cdpUrl}/json/new?about:blank`, { method: 'PUT' });
+  if (!response.ok) throw new Error(`CDP target creation failed: ${response.status}`);
+  return response.json();
+}
+
+async function closeTab(id) {
+  await fetch(`${cdpUrl}/json/close/${id}`).catch(() => undefined);
+}
+
+async function capture(page, file, viewport, actions = '') {
+  const target = await createTab();
+  const cdp = new Cdp(target.webSocketDebuggerUrl);
+  await cdp.open();
+  const browserIssues = [];
+  cdp.on('Runtime.exceptionThrown', (params) => {
+    browserIssues.push(`exception: ${params.exceptionDetails?.text ?? 'unknown'}`);
+  });
+  cdp.on('Runtime.consoleAPICalled', (params) => {
+    if (params.type === 'error') {
+      const text = (params.args ?? []).map((arg) => arg.value ?? arg.description ?? '').join(' ');
+      browserIssues.push(`console error: ${text}`);
+    }
+  });
+  cdp.on('Network.responseReceived', (params) => {
+    const status = params.response?.status ?? 0;
+    if (status >= 400) browserIssues.push(`HTTP ${status}: ${params.response?.url ?? ''}`);
+  });
+  cdp.on('Fetch.requestPaused', async (params) => {
+    try {
+      if (!params.request.url.includes('/api/')) {
+        await cdp.send('Fetch.continueRequest', { requestId: params.requestId });
+        return;
+      }
+      const body = mockApi(params.request.url);
+      await cdp.send('Fetch.fulfillRequest', {
+        requestId: params.requestId,
+        responseCode: 200,
+        responseHeaders: [
+          { name: 'content-type', value: 'application/json; charset=utf-8' },
+          { name: 'cache-control', value: 'no-store' },
+        ],
+        body: Buffer.from(JSON.stringify(body), 'utf8').toString('base64'),
+      });
+    } catch {
+      // The target may already be closing; screenshot failure is handled below.
+    }
+  });
+  await cdp.send('Page.enable');
+  await cdp.send('Runtime.enable');
+  await cdp.send('Network.enable');
+  await cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*://*/api/*' }] });
+  // The production UI intentionally skips Google-backed fetches when OAuth is
+  // absent. Screenshot fixtures need those fetches so they can be intercepted,
+  // therefore this capture-only patch makes the browser OAuth guard report
+  // configured. It never changes the server or real user behavior.
+  await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: "try{window.localStorage.setItem('gh:lang','en');const originalGetAttribute=Element.prototype.getAttribute;Element.prototype.getAttribute=function(name){if(name==='data-oauth-configured'&&this.classList?.contains('topbar'))return 'true';return originalGetAttribute.call(this,name)}}catch{}",
+  });
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: viewport.width,
+    height: viewport.height,
+    deviceScaleFactor: 1,
+    mobile: viewport.mobile,
+  });
+  await cdp.send('Page.navigate', { url: `${dashboardUrl}${page}` });
+  await new Promise((resolve) => setTimeout(resolve, 5200));
+  if (actions) {
+    await cdp.send('Runtime.evaluate', { expression: actions, awaitPromise: true });
+    await new Promise((resolve) => setTimeout(resolve, 1800));
+  }
+  const layout = await cdp.send('Runtime.evaluate', {
+    expression: "JSON.stringify({ready:document.readyState,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+2,text:document.body.innerText.length})",
+    returnByValue: true,
+  });
+  const layoutState = JSON.parse(layout.result?.value ?? '{}');
+  if (layoutState.ready !== 'complete') browserIssues.push(`document not complete: ${layoutState.ready}`);
+  if (layoutState.overflow) browserIssues.push('horizontal overflow');
+  if ((layoutState.text ?? 0) < 100) browserIssues.push('page rendered without meaningful text');
+  const visibleText = await cdp.send('Runtime.evaluate', {
+    expression: 'document.body.innerText.toLowerCase()',
+    returnByValue: true,
+  });
+  if (String(visibleText.result?.value ?? '').includes('no connection to google health')) {
+    browserIssues.push('browser OAuth guard remained active during fixture capture');
+  }
+
+  const shot = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+  writeFileSync(path.join(outDir, file), Buffer.from(shot.data, 'base64'));
+  cdp.close();
+  await closeTab(target.id);
+  if (browserIssues.length > 0) {
+    throw new Error(`${file}: browser smoke failed\n${browserIssues.join('\n')}`);
+  }
+  console.log(`captured ${file}`);
+}
+
+mkdirSync(outDir, { recursive: true });
+
+const captures = [
+  ['/', 'dashboard-overview-desktop.png', { width: 1440, height: 1100, mobile: false }, ''],
+  ['/', 'dashboard-overview-mobile.png', { width: 390, height: 1000, mobile: true }, ''],
+  ['/trends', 'dashboard-trends-desktop.png', { width: 1440, height: 1100, mobile: false }, "document.getElementById('run-compare-btn')?.click()"],
+  ['/zones', 'dashboard-zones-desktop.png', { width: 1440, height: 1100, mobile: false }, ''],
+  ['/inspector', 'dashboard-inspector-desktop.png', { width: 1440, height: 1100, mobile: false }, "document.getElementById('start-filter').value=new Date(Date.now()-6*864e5).toISOString().slice(0,10);document.getElementById('end-filter').value=new Date().toISOString().slice(0,10);document.getElementById('fetch-btn')?.click()"],
+];
+
+for (const [page, file, viewport, actions] of captures) {
+  await capture(page, file, viewport, actions);
+}
