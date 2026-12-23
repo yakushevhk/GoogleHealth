@@ -30,6 +30,9 @@ char *auth_api_get(AuthState *auth, const char *url);
  * a health record. Returns malloc'd response body. NULL on error. */
 char *auth_api_post(AuthState *auth, const char *url, const char *json_body);
 
+/* POST an idempotent rollup/query operation; uncertain failures may be retried. */
+char *auth_api_post_idempotent(AuthState *auth, const char *url, const char *json_body);
+
 /* HTTP PATCH with JSON body. Returns malloc'd response body. NULL on error. */
 char *auth_api_patch(AuthState *auth, const char *url, const char *json_body);
 

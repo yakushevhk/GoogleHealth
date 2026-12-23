@@ -499,6 +499,287 @@ static char *handle_add_weight_sample(AuthState *auth, cJSON *args) {
     return resp;
 }
 
+/* ─── Daily summary fan-out ──────────────────────────────────────────────────
+ * The partial C implementation uses sequential requests rather than Rust's
+ * concurrent fan-out. That is slower but preserves the same response contract:
+ * available metrics are present, absent metrics are omitted, and per-metric
+ * upstream failures accumulate in `_errors` instead of failing the whole day. */
+
+typedef struct { const char *type, *field, *key; } SummaryMetricSpec;
+typedef struct { const char *type, *filter_field, *data_field, *key; } SummaryListSpec;
+
+static const SummaryMetricSpec SUMMARY_ROLLUP_SPECS[] = {
+    {"steps","steps","steps"},
+    {"heart-rate","heartRate","heart_rate"},
+    {"active-energy-burned","activeEnergyBurned","active_calories"},
+    {"total-calories","totalCalories","total_calories"},
+    {"distance","distance","distance"},
+    {"active-minutes","activeMinutes","active_minutes"},
+    {"active-zone-minutes","activeZoneMinutes","active_zone_minutes"},
+    {"floors","floors","floors"},
+    {"time-in-heart-rate-zone","timeInHeartRateZone","time_in_heart_rate_zone"},
+    {"calories-in-heart-rate-zone","caloriesInHeartRateZone","calories_in_heart_rate_zone"},
+    {"altitude","altitude","altitude"},
+    {"swim-lengths-data","swimLengthsData","swim_lengths"},
+    {"weight","weight","weight_rollup"},
+    {"body-fat","bodyFat","body_fat"},
+    {"blood-glucose","bloodGlucose","blood_glucose"},
+    {"core-body-temperature","coreBodyTemperature","core_body_temperature"},
+    {"run-vo2-max","runVo2Max","run_vo2_max"},
+    {"sedentary-period","sedentaryPeriod","sedentary_period"},
+    {"nutrition-log","nutritionLog","nutrition_log"},
+    {"hydration-log","hydrationLog","hydration_log"},
+};
+
+static const SummaryListSpec SUMMARY_DAILY_SPECS[] = {
+    {"daily-resting-heart-rate","daily_resting_heart_rate","dailyRestingHeartRate","resting_heart_rate"},
+    {"daily-heart-rate-variability","daily_heart_rate_variability","dailyHeartRateVariability","heart_rate_variability"},
+    {"daily-oxygen-saturation","daily_oxygen_saturation","dailyOxygenSaturation","oxygen_saturation"},
+    {"daily-respiratory-rate","daily_respiratory_rate","dailyRespiratoryRate","respiratory_rate"},
+    {"daily-sleep-temperature-derivations","daily_sleep_temperature_derivations","dailySleepTemperatureDerivations","sleep_temperature"},
+    {"daily-vo2-max","daily_vo2_max","dailyVo2Max","daily_vo2_max"},
+    {"daily-heart-rate-zones","daily_heart_rate_zones","dailyHeartRateZones","daily_heart_rate_zones"},
+};
+
+static const SummaryListSpec SUMMARY_SAMPLE_SPECS[] = {
+    {"vo2-max","vo2_max","vo2Max","vo2_max"},
+    {"heart-rate-variability","heart_rate_variability","heartRateVariability","hrv_sample"},
+    {"oxygen-saturation","oxygen_saturation","oxygenSaturation","spo2_sample"},
+    {"respiratory-rate-sleep-summary","respiratory_rate_sleep_summary","respiratoryRateSleepSummary","respiratory_rate_sleep"},
+};
+
+/* Validate strict YYYY-MM-DD as a real calendar date. */
+static int valid_date_only(const char *date) {
+    if (!date || strlen(date) != 10 || date[4] != '-' || date[7] != '-') return 0;
+    for (int i = 0; i < 10; i++) {
+        if (i == 4 || i == 7) continue;
+        if (date[i] < '0' || date[i] > '9') return 0;
+    }
+    int y = (date[0]-'0')*1000 + (date[1]-'0')*100 + (date[2]-'0')*10 + date[3]-'0';
+    int m = (date[5]-'0')*10 + date[6]-'0';
+    int d = (date[8]-'0')*10 + date[9]-'0';
+    static const int mdays[] = {31,28,31,30,31,30,31,31,30,31,30,31};
+    int leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    return m >= 1 && m <= 12 && d >= 1 && d <= mdays[m-1] + (m == 2 && leap);
+}
+
+/* Shift a validated date-only string by whole days using UTC calendar arithmetic. */
+static void shift_date(const char *date, int days, char out[11]) {
+    struct tm tmv;
+    memset(&tmv, 0, sizeof(tmv));
+    tmv.tm_year = (date[0]-'0')*1000 + (date[1]-'0')*100 + (date[2]-'0')*10 + date[3]-'0' - 1900;
+    tmv.tm_mon = (date[5]-'0')*10 + date[6]-'0' - 1;
+    tmv.tm_mday = (date[8]-'0')*10 + date[9]-'0';
+    tmv.tm_hour = 12; /* avoid any theoretical DST edge even though timegm is UTC */
+    time_t t = timegm(&tmv) + (time_t)days * 86400;
+    struct tm shifted;
+    gmtime_r(&t, &shifted);
+    strftime(out, 11, "%Y-%m-%d", &shifted);
+}
+
+/* Append one per-metric failure while keeping the error strings bounded. */
+static void summary_add_error(cJSON *errors, const char *type) {
+    char msg[160];
+    snprintf(msg, sizeof(msg), "%s: API request failed", type);
+    cJSON_AddItemToArray(errors, cJSON_CreateString(msg));
+}
+
+/* Duplicate a cJSON value into the summary, or encode an explicit JSON null. */
+static void summary_add_value_or_null(cJSON *object, const char *key, cJSON *value) {
+    if (value) cJSON_AddItemToObject(object, key, cJSON_Duplicate(value, 1));
+    else cJSON_AddNullToObject(object, key);
+}
+
+/* Extract a field from the first point in a list response. */
+static cJSON *summary_first_point_field(cJSON *response, const char *field) {
+    cJSON *points = cJSON_GetObjectItem(response, "dataPoints");
+    if (!cJSON_IsArray(points) || cJSON_GetArraySize(points) == 0) return NULL;
+    return cJSON_GetObjectItem(cJSON_GetArrayItem(points, 0), field);
+}
+
+/* Parse an upstream JSON response; malformed/failed calls become per-metric errors. */
+static cJSON *summary_decode(char *response, const char *type, cJSON *errors) {
+    if (!response) {
+        summary_add_error(errors, type);
+        return NULL;
+    }
+    cJSON *decoded = cJSON_Parse(response);
+    free(response);
+    if (!decoded) {
+        summary_add_error(errors, type);
+        return NULL;
+    }
+    return decoded;
+}
+
+/* Add the Google date object used in daily rollup range boundaries. */
+static void summary_add_date_obj(cJSON *object, const char *key, const char *date) {
+    cJSON *outer = cJSON_AddObjectToObject(object, key);
+    cJSON *inner = cJSON_AddObjectToObject(outer, "date");
+    int y = (date[0]-'0')*1000 + (date[1]-'0')*100 + (date[2]-'0')*10 + date[3]-'0';
+    int m = (date[5]-'0')*10 + date[6]-'0';
+    int d = (date[8]-'0')*10 + date[9]-'0';
+    cJSON_AddNumberToObject(inner, "year", y);
+    cJSON_AddNumberToObject(inner, "month", m);
+    cJSON_AddNumberToObject(inner, "day", d);
+}
+
+/* Build the canonical daily summary object and serialize it as malloc-owned text. */
+static char *build_daily_summary(AuthState *auth, const char *date) {
+    char next[11];
+    shift_date(date, 1, next);
+    cJSON *summary = cJSON_CreateObject();
+    cJSON_AddStringToObject(summary, "date", date);
+    cJSON *errors = cJSON_CreateArray();
+
+    cJSON *body = cJSON_CreateObject();
+    cJSON *range = cJSON_AddObjectToObject(body, "range");
+    summary_add_date_obj(range, "start", date);
+    summary_add_date_obj(range, "end", next);
+    cJSON_AddNumberToObject(body, "windowSizeDays", 1);
+    char *body_text = cJSON_PrintUnformatted(body);
+    cJSON_Delete(body);
+
+    for (size_t i = 0; i < sizeof(SUMMARY_ROLLUP_SPECS)/sizeof(SUMMARY_ROLLUP_SPECS[0]); i++) {
+        const SummaryMetricSpec *spec = &SUMMARY_ROLLUP_SPECS[i];
+        char url[256];
+        snprintf(url, sizeof(url), "%s/dataTypes/%s/dataPoints:dailyRollUp", BASE_URL, spec->type);
+        cJSON *decoded = summary_decode(auth_api_post_idempotent(auth, url, body_text), spec->type, errors);
+        if (decoded) {
+            cJSON *points = cJSON_GetObjectItem(decoded, "rollupDataPoints");
+            cJSON *first = cJSON_IsArray(points) ? cJSON_GetArrayItem(points, 0) : NULL;
+            cJSON *value = first ? cJSON_GetObjectItem(first, spec->field) : NULL;
+            if (value) cJSON_AddItemToObject(summary, spec->key, cJSON_Duplicate(value, 1));
+            cJSON_Delete(decoded);
+        }
+    }
+    free(body_text);
+
+    for (int pass = 0; pass < 2; pass++) {
+        const SummaryListSpec *specs = pass == 0 ? SUMMARY_DAILY_SPECS : SUMMARY_SAMPLE_SPECS;
+        size_t count = pass == 0
+            ? sizeof(SUMMARY_DAILY_SPECS)/sizeof(SUMMARY_DAILY_SPECS[0])
+            : sizeof(SUMMARY_SAMPLE_SPECS)/sizeof(SUMMARY_SAMPLE_SPECS[0]);
+        const char *clock = pass == 0 ? "date" : "sample_time.civil_time";
+        for (size_t i = 0; i < count; i++) {
+            const SummaryListSpec *spec = &specs[i];
+            char filter[512];
+            snprintf(filter, sizeof(filter), "%s.%s >= \"%s\" AND %s.%s < \"%s\"",
+                     spec->filter_field, clock, date, spec->filter_field, clock, next);
+            char encoded[1536];
+            url_encode(filter, encoded, sizeof(encoded));
+            char url[2048];
+            snprintf(url, sizeof(url), "%s/dataTypes/%s/dataPoints?filter=%s&pageSize=1", BASE_URL, spec->type, encoded);
+            cJSON *decoded = summary_decode(auth_api_get(auth, url), spec->type, errors);
+            if (decoded) {
+                cJSON *value = summary_first_point_field(decoded, spec->data_field);
+                if (value) cJSON_AddItemToObject(summary, spec->key, cJSON_Duplicate(value, 1));
+                cJSON_Delete(decoded);
+            }
+        }
+    }
+
+    char filter[512], encoded[1536], url[2048];
+    snprintf(filter, sizeof(filter), "sleep.interval.civil_end_time >= \"%s\" AND sleep.interval.civil_end_time < \"%s\"", date, next);
+    url_encode(filter, encoded, sizeof(encoded));
+    snprintf(url, sizeof(url), "%s/dataTypes/sleep/dataPoints?filter=%s&pageSize=5", BASE_URL, encoded);
+    cJSON *decoded = summary_decode(auth_api_get(auth, url), "sleep", errors);
+    if (decoded) {
+        cJSON *sleeps = cJSON_CreateArray();
+        cJSON *points = cJSON_GetObjectItem(decoded, "dataPoints");
+        cJSON *point = NULL;
+        cJSON_ArrayForEach(point, points) {
+            cJSON *sleep = cJSON_GetObjectItem(point, "sleep");
+            if (!cJSON_IsObject(sleep)) continue;
+            cJSON *item = cJSON_CreateObject();
+            cJSON *interval = cJSON_GetObjectItem(sleep, "interval");
+            summary_add_value_or_null(item, "start", cJSON_GetObjectItem(interval, "startTime"));
+            summary_add_value_or_null(item, "end", cJSON_GetObjectItem(interval, "endTime"));
+            summary_add_value_or_null(item, "startUtcOffset", cJSON_GetObjectItem(interval, "startUtcOffset"));
+            summary_add_value_or_null(item, "endUtcOffset", cJSON_GetObjectItem(interval, "endUtcOffset"));
+            summary_add_value_or_null(item, "type", cJSON_GetObjectItem(sleep, "type"));
+            summary_add_value_or_null(item, "stages", cJSON_GetObjectItem(sleep, "stages"));
+            summary_add_value_or_null(item, "summary", cJSON_GetObjectItem(sleep, "summary"));
+            summary_add_value_or_null(item, "metadata", cJSON_GetObjectItem(sleep, "metadata"));
+            cJSON_AddItemToArray(sleeps, item);
+        }
+        if (cJSON_GetArraySize(sleeps) > 0) cJSON_AddItemToObject(summary, "sleep", sleeps);
+        else cJSON_Delete(sleeps);
+        cJSON_Delete(decoded);
+    }
+
+    snprintf(filter, sizeof(filter), "exercise.interval.civil_start_time >= \"%s\" AND exercise.interval.civil_start_time < \"%s\"", date, next);
+    url_encode(filter, encoded, sizeof(encoded));
+    snprintf(url, sizeof(url), "%s/dataTypes/exercise/dataPoints?filter=%s&pageSize=25", BASE_URL, encoded);
+    decoded = summary_decode(auth_api_get(auth, url), "exercise", errors);
+    if (decoded) {
+        cJSON *exercises = cJSON_CreateArray();
+        cJSON *points = cJSON_GetObjectItem(decoded, "dataPoints");
+        cJSON *point = NULL;
+        cJSON_ArrayForEach(point, points) {
+            cJSON *exercise = cJSON_GetObjectItem(point, "exercise");
+            if (!cJSON_IsObject(exercise)) continue;
+            cJSON *item = cJSON_CreateObject();
+            cJSON *interval = cJSON_GetObjectItem(exercise, "interval");
+            summary_add_value_or_null(item, "type", cJSON_GetObjectItem(exercise, "exerciseType"));
+            summary_add_value_or_null(item, "name", cJSON_GetObjectItem(exercise, "displayName"));
+            summary_add_value_or_null(item, "start", cJSON_GetObjectItem(interval, "startTime"));
+            summary_add_value_or_null(item, "end", cJSON_GetObjectItem(interval, "endTime"));
+            summary_add_value_or_null(item, "startUtcOffset", cJSON_GetObjectItem(interval, "startUtcOffset"));
+            summary_add_value_or_null(item, "endUtcOffset", cJSON_GetObjectItem(interval, "endUtcOffset"));
+            summary_add_value_or_null(item, "duration", cJSON_GetObjectItem(exercise, "activeDuration"));
+            summary_add_value_or_null(item, "metrics", cJSON_GetObjectItem(exercise, "metricsSummary"));
+            summary_add_value_or_null(item, "metadata", cJSON_GetObjectItem(exercise, "exerciseMetadata"));
+            cJSON_AddItemToArray(exercises, item);
+        }
+        if (cJSON_GetArraySize(exercises) > 0) cJSON_AddItemToObject(summary, "exercise", exercises);
+        else cJSON_Delete(exercises);
+        cJSON_Delete(decoded);
+    }
+
+    snprintf(filter, sizeof(filter), "activity_level.interval.start_time >= \"%sT00:00:00Z\" AND activity_level.interval.start_time < \"%sT00:00:00Z\"", date, next);
+    url_encode(filter, encoded, sizeof(encoded));
+    snprintf(url, sizeof(url), "%s/dataTypes/activity-level/dataPoints?filter=%s&pageSize=50", BASE_URL, encoded);
+    decoded = summary_decode(auth_api_get(auth, url), "activity-level", errors);
+    if (decoded) {
+        cJSON *levels = cJSON_CreateArray();
+        cJSON *points = cJSON_GetObjectItem(decoded, "dataPoints");
+        cJSON *point = NULL;
+        cJSON_ArrayForEach(point, points) {
+            cJSON *level = cJSON_GetObjectItem(point, "activityLevel");
+            if (level) cJSON_AddItemToArray(levels, cJSON_Duplicate(level, 1));
+        }
+        if (cJSON_GetArraySize(levels) > 0) cJSON_AddItemToObject(summary, "activity_levels", levels);
+        else cJSON_Delete(levels);
+        cJSON_Delete(decoded);
+    }
+
+    if (cJSON_GetArraySize(errors) > 0) cJSON_AddItemToObject(summary, "_errors", errors);
+    else cJSON_Delete(errors);
+    char *out = cJSON_PrintUnformatted(summary);
+    cJSON_Delete(summary);
+    return out;
+}
+
+/* Implement today/yesterday/summary with strict date validation before any network work. */
+static char *handle_daily_summary(AuthState *auth, const char *kind, cJSON *args) {
+    char today_buf[11];
+    time_t now = time(NULL);
+    if (strcmp(kind, "yesterday") == 0) now -= 86400;
+    struct tm local;
+    localtime_r(&now, &local);
+    strftime(today_buf, sizeof(today_buf), "%Y-%m-%d", &local);
+
+    const char *date = today_buf;
+    if (strcmp(kind, "summary") == 0) {
+        const char *provided = cJSON_GetStringValue(cJSON_GetObjectItem(args, "date"));
+        if (provided && provided[0]) date = provided;
+    }
+    if (!valid_date_only(date)) return strdup("{\"error\":\"Invalid date format (YYYY-MM-DD)\"}");
+    if (!auth) return strdup("{\"error\":\"GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN not configured\"}");
+    return build_daily_summary(auth, date);
+}
+
 /* ─── MCP JSON-RPC dispatch ────────────────────────────────────────────────── */
 
 /* Dispatch the implemented 15-tool subset and return malloc-owned JSON text. */
@@ -544,9 +825,9 @@ static char *dispatch_tool(AuthState *auth, const char *name, cJSON *args) {
         free(path);
         return out;
     }
-    if (strcmp(name, "today") == 0 || strcmp(name, "yesterday") == 0 || strcmp(name, "summary") == 0) {
-        return strdup("{\"info\":\"Daily summary requires multiple parallel API calls. Use Rust/Go/Python for full implementation.\"}");
-    }
+    if (strcmp(name, "today") == 0) return handle_daily_summary(auth, "today", args);
+    if (strcmp(name, "yesterday") == 0) return handle_daily_summary(auth, "yesterday", args);
+    if (strcmp(name, "summary") == 0) return handle_daily_summary(auth, "summary", args);
 
     char err[256];
     snprintf(err, sizeof(err), "{\"error\":\"Unknown tool: %s\"}", name);
@@ -581,8 +862,8 @@ static char *rpc_error(const char *id_str, int code, const char *message) {
 }
 
 /* Read one advertised health resource. The summary resource deliberately
- * delegates to the partial summary tool so the transport shape is correct even
- * while the C analytics implementation remains limited. */
+ * delegates to the partial summary tool so the transport shape is correct because the resource
+ * and tool share one implementation. */
 static char *resource_read_result(AuthState *auth, const char *uri) {
     if (!uri) return NULL;
     const char *path = NULL;

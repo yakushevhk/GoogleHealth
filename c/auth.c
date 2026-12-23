@@ -226,6 +226,10 @@ char *auth_api_post(AuthState *auth, const char *url, const char *json_body) {
     return do_request(auth, "POST", url, json_body, 0);
 }
 
+char *auth_api_post_idempotent(AuthState *auth, const char *url, const char *json_body) {
+    return do_request(auth, "POST", url, json_body, 1);
+}
+
 /* Perform an idempotent PATCH against one fixed resource. */
 char *auth_api_patch(AuthState *auth, const char *url, const char *json_body) {
     return do_request(auth, "PATCH", url, json_body, 1);
