@@ -1,4 +1,10 @@
-"""MCP server entry point — stdio and HTTP modes. MCP SDK 2.0 API."""
+"""Python MCP server entry point for stdio and Streamable HTTP modes.
+
+The module registers the complete wire-visible MCP contract from explicit tables:
+35 tools, 4 resources, one resource template, and 3 prompts. HTTP mode is guarded
+by mandatory bearer authentication and Host validation before any sensitive route
+is dispatched.
+"""
 
 import asyncio
 import hmac
@@ -23,6 +29,7 @@ load_dotenv()
 # ─── Env ──────────────────────────────────────────────────────────────────────
 
 def _env(key: str, fallback: str | None = None) -> str:
+    """Read a mandatory environment variable or terminate before serving traffic."""
     v = os.environ.get(key) or fallback
     if not v:
         print(f"{key} env var required", file=sys.stderr)
@@ -52,26 +59,33 @@ server = MCPServer(
 # ─── Schema helpers ───────────────────────────────────────────────────────────
 
 def _str(desc: str) -> dict:
+    """Build a string JSON Schema property with description."""
     return {"type": "string", "description": desc}
 
 def _num(desc: str) -> dict:
+    """Build a number JSON Schema property with description."""
     return {"type": "number", "description": desc}
 
 def _int(desc: str) -> dict:
+    """Build an integer JSON Schema property with description."""
     return {"type": "integer", "description": desc}
 
 def _bool(desc: str) -> dict:
+    """Build a boolean JSON Schema property with description."""
     return {"type": "boolean", "description": desc}
 
 def _obj(desc: str) -> dict:
+    """Build the reference-compatible free-form JSON property schema."""
     # Free-form JSON passthrough: the Rust reference (serde_json::Value) emits
     # only a description, no type constraint.
     return {"description": desc}
 
 def _arr(items_type: str, desc: str) -> dict:
+    """Build an array JSON Schema property with typed items."""
     return {"type": "array", "items": {"type": items_type}, "description": desc}
 
 def _schema(properties: dict, required: list[str] | None = None) -> dict:
+    """Build an object schema and mark optional properties nullable like the Rust reference."""
     s: dict[str, Any] = {"type": "object", "properties": properties}
     if required:
         s["required"] = required
@@ -504,6 +518,7 @@ def _api_err(msg: str) -> dict:
 # reference: error dicts get isError=True and no structuredContent; success
 # dicts get structuredContent (objects only — arrays/scalars are text-only).
 async def _call_tool(name: str, arguments: dict | None = None, context=None):
+    """Dispatch one MCP tool call and convert handler payloads to MCP CallToolResult shape."""
     handler = TOOL_HANDLERS.get(name)
     if not handler:
         return CallToolResult(
@@ -533,18 +548,22 @@ server.call_tool = _call_tool
 
 @server.resource("health://profile", name="Health Profile", description="Google Health user profile (name, birth date, gender)", mime_type="application/json")
 async def resource_profile() -> str:
+    """Expose the user profile as JSON resource text."""
     return json.dumps(await auth.api_get("https://health.googleapis.com/v4/users/me/profile"), indent=2)
 
 @server.resource("health://settings", name="Health Settings", description="Google Health settings (units, preferences)", mime_type="application/json")
 async def resource_settings() -> str:
+    """Expose user settings as JSON resource text."""
     return json.dumps(await auth.api_get("https://health.googleapis.com/v4/users/me/settings"), indent=2)
 
 @server.resource("health://devices", name="Paired Devices", description="Devices paired with the Google Health account", mime_type="application/json")
 async def resource_devices() -> str:
+    """Expose paired devices as JSON resource text."""
     return json.dumps(await auth.api_get("https://health.googleapis.com/v4/users/me/pairedDevices"), indent=2)
 
 @server.resource("health://summary/{date}", name="Daily Summary", description="Full daily health summary for a date (YYYY-MM-DD)", mime_type="application/json")
 async def resource_summary(date: str) -> str:
+    """Expose a validated daily summary resource by delegating to the canonical summary tool."""
     from datetime import date as date_cls
 
     from .tools import build_daily_summary
@@ -557,6 +576,7 @@ async def resource_summary(date: str) -> str:
 
 @server.prompt(name="health_weekly_review", description="Comprehensive 7-day health, sleep, and workout review")
 def prompt_weekly_review(end_date: str = "today") -> str:
+    """Render the weekly-review prompt template with an optional end date."""
     return (
         f"Please review my health data up to {end_date}. Use `summary` for the past 7 days to evaluate step trends, "
         "sleep duration/stages, resting heart rate, active calories, and overall recovery. "
@@ -570,6 +590,7 @@ def prompt_weekly_review(end_date: str = "today") -> str:
 
 @server.prompt(name="sleep_quality_analysis", description="Detailed sleep stages, HRV, and recovery analysis")
 def prompt_sleep_quality(days: str = "7") -> str:
+    """Render the sleep-quality prompt template with an optional day count."""
     return (
         f"Please analyze my sleep quality for the past {days} days. Use `sync_data_points` or `list_data_points` for "
         "`sleep`, `heart-rate-variability`, and `daily-resting-heart-rate`. Detail my sleep efficiency, "
@@ -583,6 +604,7 @@ def prompt_sleep_quality(days: str = "7") -> str:
 
 @server.prompt(name="workout_summary", description="Exercise sessions and heart rate zone breakdown")
 def prompt_workout_summary(days: str = "7") -> str:
+    """Render the workout-summary prompt template with an optional day count."""
     return (
         f"Please compile a summary of my workouts over the past {days} days. Use `list_data_points` for `exercise`, "
         "`active-zone-minutes`, and `calories-in-heart-rate-zone`. Show workout types, total durations, "
@@ -597,6 +619,7 @@ def prompt_workout_summary(days: str = "7") -> str:
 # ─── Entry point ──────────────────────────────────────────────────────────────
 
 def _host_only(value: str) -> str:
+    """Normalize a Host header to a lowercase hostname without its port."""
     v = value.strip().lower()
     if v.startswith("["):
         close = v.find("]")
@@ -608,6 +631,7 @@ def _host_only(value: str) -> str:
 
 class ApiKeyMiddleware(BaseHTTPMiddleware):
     def __init__(self, app, api_key: str, configured_host: str):
+        """Initialize bearer bytes and the exact Host allowlist for middleware comparisons."""
         super().__init__(app)
         self._api_key = api_key.encode()
         self._allowed_hosts = {"localhost", "127.0.0.1", "::1", _host_only(configured_host)}
@@ -615,6 +639,7 @@ class ApiKeyMiddleware(BaseHTTPMiddleware):
             self._allowed_hosts.add(_host_only(public_host))
 
     async def dispatch(self, request: Request, call_next):
+        """Reject bad Hosts, allow unauthenticated health probes, and enforce constant-time bearer auth elsewhere."""
         host = _host_only(request.headers.get("host", ""))
         if not host or host not in self._allowed_hosts:
             return JSONResponse({"error": "Invalid Host header"}, status_code=421)
@@ -630,10 +655,12 @@ class ApiKeyMiddleware(BaseHTTPMiddleware):
 
 
 async def health(request: Request):
+    """Return the unauthenticated liveness payload."""
     return JSONResponse({"status": "ok"})
 
 
 def main():
+    """Start either Streamable HTTP mode with mandatory API-key protection or stdio mode."""
     if "--http" in sys.argv:
         api_key = os.environ.get("MCP_API_KEY")
         if not api_key:

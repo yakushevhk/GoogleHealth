@@ -1,29 +1,37 @@
-"""Registry of all 39 Google Health API v4 data types."""
+"""Canonical registry of all 39 Google Health API v4 data types.
+
+The registry is intentionally data-driven. It records upstream capabilities and
+edge cases once so discovery, validation, documentation, and analytics all use the
+same facts instead of maintaining several divergent hard-coded lists.
+"""
 
 from dataclasses import dataclass
 
 
 @dataclass(frozen=True, slots=True)
 class DataTypeInfo:
-    id: str
-    filter_name: str
-    category: str
-    listable: bool
-    rollup: bool
-    daily_rollup: bool
-    writable: bool
-    reconcilable: bool
-    time_field: str
-    page_cap: int
-    rollup_range_days: int
-    description: str
-    key_fields: tuple[str, ...] = ()
-    gotchas: tuple[str, ...] = ()
+    """Immutable capability metadata for one canonical data type."""
+
+    id: str  # canonical kebab-case Google API identifier
+    filter_name: str  # snake_case field name used inside AIP-160 filters
+    category: str  # stable grouping used by list_data_types
+    listable: bool  # whether the dataPoints collection can be listed
+    rollup: bool  # whether rollUp aggregation is supported
+    daily_rollup: bool  # whether dailyRollUp aggregation is supported
+    writable: bool  # whether user-facing create helpers can write this type
+    reconcilable: bool  # whether the read-only reconcile endpoint applies
+    time_field: str  # semantic timestamp family used by generated filters
+    page_cap: int  # upstream maximum page size for this type
+    rollup_range_days: int  # maximum aggregation window accepted upstream
+    description: str  # user-facing explanation exposed through discovery
+    key_fields: tuple[str, ...] = ()  # most important response fields for agents
+    gotchas: tuple[str, ...] = ()  # upstream caveats that must remain visible
 
 
 def _t(id: str, cat: str, tf: str, *, listable=True, rollup=False, daily_rollup=False,
        writable=False, reconcilable=True, page_cap=10000, rollup_range_days=90,
        desc="", keys=(), gotchas=()) -> DataTypeInfo:
+    """Construct one registry entry while deriving snake_case filter names and applying common defaults."""
     return DataTypeInfo(
         id=id, filter_name=id.replace("-", "_"), category=cat,
         listable=listable, rollup=rollup, daily_rollup=daily_rollup,
@@ -85,10 +93,12 @@ _TYPE_MAP = {t.id: t for t in DATA_TYPES}
 
 
 def find_type(type_id: str) -> DataTypeInfo | None:
+    """Look up one data type by canonical kebab-case API ID."""
     return _TYPE_MAP.get(type_id)
 
 
 def categories() -> list[str]:
+    """Return registry categories in stable first-seen order."""
     seen: list[str] = []
     for t in DATA_TYPES:
         if t.category not in seen:

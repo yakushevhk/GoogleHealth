@@ -1,4 +1,10 @@
-"""All 35 MCP tool handlers — full parity with Rust tools.rs."""
+"""All 35 MCP tool handlers in full parity with the Rust reference implementation.
+
+The helpers and handlers in this module encode upstream Google Health API invariants
+that are easy to lose during a port: AIP-160 filter construction, civil versus
+physical timestamps, pagination shape, safe path interpolation, write validation,
+idempotency boundaries, destructive two-phase deletion, and daily-summary fan-out.
+"""
 
 import asyncio
 import re
@@ -14,6 +20,7 @@ Q = chr(34)  # double quote for filter strings
 
 
 def _num(v) -> float:
+    """Normalize JSON numbers and Google string-encoded integer fields to floats."""
     if v is None:
         return 0.0
     if isinstance(v, (int, float)):
@@ -25,14 +32,17 @@ def _num(v) -> float:
 
 
 def _round1(f: float) -> float:
+    """Round display metrics to one decimal place."""
     return round(f, 1)
 
 
 def _round2(f: float) -> float:
+    """Round display metrics to two decimal places."""
     return round(f, 2)
 
 
 def _simplify_point(obj: dict):
+    """Remove repetitive provenance metadata and empty nested objects from one data point."""
     obj.pop("dataSource", None)
     obj.pop("createTime", None)
     obj.pop("updateTime", None)
@@ -42,6 +52,7 @@ def _simplify_point(obj: dict):
 
 
 def _simplify(v: dict):
+    """Apply point simplification to list, rollup, or single-object response shapes."""
     for key in ("dataPoints", "rollupDataPoints"):
         if key in v and isinstance(v[key], list):
             for pt in v[key]:
@@ -52,6 +63,7 @@ def _simplify(v: dict):
 
 
 def _pagination_hint(v: dict):
+    """Add a continuation hint when Google returns nextPageToken."""
     if "nextPageToken" in v:
         v["_hint"] = "More data available. Pass nextPageToken to fetch the next page."
 
@@ -63,10 +75,12 @@ _UTC_OFFSET_RE = re.compile(r"^[+-]?\d+(?:\.\d{1,9})?s$")
 
 
 def _valid_utc_offset(value: object) -> bool:
+    """Validate Google duration-style UTC offsets such as 0s or -10800s."""
     return isinstance(value, str) and bool(_UTC_OFFSET_RE.fullmatch(value))
 
 
 def _parse_rfc3339(value: str, field: str) -> datetime:
+    """Validate and parse an RFC3339 timestamp before write-payload construction."""
     if not isinstance(value, str) or not _RFC3339_RE.match(value):
         raise ValueError(f"Invalid {field} RFC3339")
     try:
@@ -85,12 +99,14 @@ _RESOURCE_NAME_RE = re.compile(r"^users/(me|\d+)/dataTypes/[A-Za-z0-9_-]+/dataPo
 
 
 def _check_segment(s: str, what: str) -> dict | None:
+    """Return an error payload when a value is unsafe to interpolate as one URL path segment."""
     if s and _SEGMENT_RE.match(s):
         return None
     return {"error": f"{what} must consist of letters, digits, '-', or '_': {s!r}"}
 
 
 def _check_point_id(pid: str) -> dict | None:
+    """Accept either a bare safe segment or a full users/.../dataPoints/... resource name."""
     ok = bool(_RESOURCE_NAME_RE.match(pid)) if pid and pid.startswith("users/") else bool(pid and _SEGMENT_RE.match(pid))
     if ok:
         return None
@@ -98,6 +114,7 @@ def _check_point_id(pid: str) -> dict | None:
 
 
 def _build_filter(data_type: str, since: str, until: str | None = None) -> str:
+    """Build the canonical type-specific AIP-160 sync filter using the correct time semantics."""
     snake = data_type.replace("-", "_")
     civil = lambda s: s[:10]
 
@@ -129,10 +146,12 @@ def _build_filter(data_type: str, since: str, until: str | None = None) -> str:
 
 
 def _date_obj(d: date) -> dict:
+    """Convert a civil date to Google's year/month/day object representation."""
     return {"year": d.year, "month": d.month, "day": d.day}
 
 
 def _parse_date(s: str) -> date:
+    """Strictly parse a user-facing YYYY-MM-DD civil date."""
     try:
         return date.fromisoformat(s)
     except ValueError:
@@ -140,17 +159,20 @@ def _parse_date(s: str) -> date:
 
 
 def _date_obj_to_str(d: dict | None) -> str:
+    """Format Google's date object as zero-padded YYYY-MM-DD."""
     if not d:
         return ""
     return f"{int(d.get('year', 0)):04d}-{int(d.get('month', 0)):02d}-{int(d.get('day', 0)):02d}"
 
 
 def _snake_to_camel(s: str) -> str:
+    """Convert registry snake_case names to Google response camelCase fields."""
     parts = s.split("_")
     return parts[0] + "".join(p.capitalize() for p in parts[1:])
 
 
 def _json_pointer(obj, path: str):
+    """Walk the small slash-delimited object/list path subset used by analytics."""
     current = obj
     for part in path.split("/"):
         if isinstance(current, dict):
@@ -169,6 +191,7 @@ def _json_pointer(obj, path: str):
 
 
 async def list_data_types(auth: AuthState, args: dict) -> dict:
+    """Implement list_data_types with optional category filtering and canonical registry metadata."""
     cat = (args.get("category") or "").strip().lower()
     matches = [t for t in DATA_TYPES if not cat or t.category == cat]
     if cat and not matches:
@@ -178,6 +201,7 @@ async def list_data_types(auth: AuthState, args: dict) -> dict:
 
 
 async def describe_data_type(auth: AuthState, args: dict) -> dict:
+    """Implement describe_data_type with capability, filter-field, example, and gotcha metadata."""
     info = find_type((args.get("data_type") or "").strip())
     if not info:
         return {"error": f"Unknown data type '{args.get('data_type')}'. Use list_data_types to see all 39 valid kebab-case IDs."}
@@ -190,6 +214,7 @@ async def describe_data_type(auth: AuthState, args: dict) -> dict:
 
 
 async def list_data_points(auth: AuthState, args: dict) -> dict:
+    """Implement list_data_points with safe paths, filters, pagination, and optional simplification."""
     dt = args["data_type"]
     if bad := _check_segment(dt, "data_type"):
         return bad
@@ -214,6 +239,7 @@ async def list_data_points(auth: AuthState, args: dict) -> dict:
 
 
 async def get_data_point(auth: AuthState, args: dict) -> dict:
+    """Implement get_data_point for bare IDs or full resource names without path traversal."""
     dp_id = args["data_point_id"]
     if bad := _check_segment(args["data_type"], "data_type"):
         return bad
@@ -227,6 +253,7 @@ async def get_data_point(auth: AuthState, args: dict) -> dict:
 
 
 async def reconcile_data_points(auth: AuthState, args: dict) -> dict:
+    """Implement the read-only reconcile endpoint used for deduplication/merge inspection."""
     if bad := _check_segment(args["data_type"], "data_type"):
         return bad
     url = f"{BASE}/dataTypes/{args['data_type']}/dataPoints:reconcile"
@@ -249,11 +276,13 @@ async def reconcile_data_points(auth: AuthState, args: dict) -> dict:
 
 
 async def sync_data_points(auth: AuthState, args: dict) -> dict:
+    """Implement incremental sync by constructing the correct type-specific reconcile filter."""
     f = _build_filter(args["data_type"], args["since_time"], args.get("until_time"))
     return await reconcile_data_points(auth, {**args, "filter": f})
 
 
 async def rollup_data_points(auth: AuthState, args: dict) -> dict:
+    """Implement fixed-body rollUp aggregation through the idempotent POST path."""
     if bad := _check_segment(args["data_type"], "data_type"):
         return bad
     url = f"{BASE}/dataTypes/{args['data_type']}/dataPoints:rollUp"
@@ -272,6 +301,7 @@ async def rollup_data_points(auth: AuthState, args: dict) -> dict:
 
 
 async def daily_rollup_data_points(auth: AuthState, args: dict) -> dict:
+    """Implement civil-date dailyRollUp aggregation with inclusive-date conversion."""
     if bad := _check_segment(args["data_type"], "data_type"):
         return bad
     start = _parse_date(args["start_date"])
@@ -294,6 +324,7 @@ async def daily_rollup_data_points(auth: AuthState, args: dict) -> dict:
 
 
 async def create_data_point(auth: AuthState, args: dict) -> dict:
+    """Implement generic record creation through the deliberately non-replaying POST path."""
     if bad := _check_segment(args["data_type"], "data_type"):
         return bad
     url = f"{BASE}/dataTypes/{args['data_type']}/dataPoints"
@@ -305,6 +336,7 @@ async def create_data_point(auth: AuthState, args: dict) -> dict:
 
 
 async def add_weight_sample(auth: AuthState, args: dict) -> dict:
+    """Validate kilograms and construct the Google weightGrams write payload."""
     kg = args["weight_kg"]
     if kg <= 0 or kg > 500:
         return {"error": "weight_kg must be between 0 and 500 kg"}
@@ -322,6 +354,7 @@ async def add_weight_sample(auth: AuthState, args: dict) -> dict:
 
 
 async def add_hydration_log(auth: AuthState, args: dict) -> dict:
+    """Validate civil-time inputs and construct a hydration interval write payload."""
     try:
         if args.get("start_time"):
             _parse_rfc3339(args["start_time"], "start_time")
@@ -345,6 +378,7 @@ async def add_hydration_log(auth: AuthState, args: dict) -> dict:
 
 
 async def add_sleep_session(auth: AuthState, args: dict) -> dict:
+    """Validate time ordering and construct a sleep session write payload."""
     try:
         start_dt = _parse_rfc3339(args["start_time"], "start_time")
         end_dt = _parse_rfc3339(args["end_time"], "end_time")
@@ -360,6 +394,7 @@ async def add_sleep_session(auth: AuthState, args: dict) -> dict:
 
 
 async def add_exercise_session(auth: AuthState, args: dict) -> dict:
+    """Validate exercise type, time ordering, and offsets before creating a session."""
     try:
         start_dt = _parse_rfc3339(args["start_time"], "start_time")
         end_dt = _parse_rfc3339(args["end_time"], "end_time")
@@ -375,6 +410,7 @@ async def add_exercise_session(auth: AuthState, args: dict) -> dict:
 
 
 async def add_nutrition_log(auth: AuthState, args: dict) -> dict:
+    """Validate meal type and civil-time fields before creating a nutrition event."""
     valid = {"BREAKFAST", "LUNCH", "DINNER", "SNACK"}
     meal = args["meal_type"].upper()
     if meal not in valid:
@@ -402,6 +438,7 @@ async def add_nutrition_log(auth: AuthState, args: dict) -> dict:
 
 
 async def patch_data_point(auth: AuthState, args: dict) -> dict:
+    """Validate the target resource and idempotently PATCH the supplied fields."""
     dp_id = args["data_point_id"]
     if bad := _check_segment(args["data_type"], "data_type"):
         return bad
@@ -414,12 +451,14 @@ async def patch_data_point(auth: AuthState, args: dict) -> dict:
 
 
 async def delete_data_point(auth: AuthState, args: dict) -> dict:
+    """Delete one validated resource and clear cached reads after mutation."""
     dp_id = args["data_point_id"]
     name = dp_id if dp_id.startswith("users/") else f"users/me/dataTypes/{args['data_type']}/dataPoints/{dp_id}"
     return await batch_delete_data_points(auth, {"data_type": args["data_type"], "names": [name]})
 
 
 async def batch_delete_data_points(auth: AuthState, args: dict) -> dict:
+    """Validate all resource names before posting one fixed batch-delete body."""
     if bad := _check_segment(args["data_type"], "data_type"):
         return bad
     for n in args["names"]:
@@ -432,6 +471,7 @@ async def batch_delete_data_points(auth: AuthState, args: dict) -> dict:
 
 
 async def delete_by_filter(auth: AuthState, args: dict) -> dict:
+    """Perform bounded two-phase destructive deletion: list matching names, then batch-delete chunks."""
     dt = args["data_type"]
     if bad := _check_segment(dt, "data_type"):
         return bad
@@ -471,6 +511,7 @@ async def delete_by_filter(auth: AuthState, args: dict) -> dict:
 
 
 async def export_exercise_tcx(auth: AuthState, args: dict) -> dict:
+    """Validate an exercise ID and return Google's TCX media export payload."""
     if bad := _check_point_id(args["data_point_id"]):
         return bad
     params = "alt=media"
@@ -481,40 +522,49 @@ async def export_exercise_tcx(auth: AuthState, args: dict) -> dict:
 
 
 async def get_profile(auth: AuthState, args: dict) -> dict:
+    """Read the Google Health user profile."""
     return await auth.api_get(f"{BASE}/profile")
 
 
 async def update_profile(auth: AuthState, args: dict) -> dict:
+    """Patch user-profile fields supplied as a free-form JSON object."""
     return await auth.api_patch(f"{BASE}/profile", args["body"])
 
 
 async def get_settings(auth: AuthState, args: dict) -> dict:
+    """Read user settings such as preferred units."""
     return await auth.api_get(f"{BASE}/settings")
 
 
 async def update_settings(auth: AuthState, args: dict) -> dict:
+    """Patch settings and clear cache because units affect response interpretation."""
     return await auth.api_patch(f"{BASE}/settings", args["body"])
 
 
 async def get_identity(auth: AuthState, args: dict) -> dict:
+    """Read account identity metadata."""
     return await auth.api_get(f"{BASE}/identity")
 
 
 async def get_irn_profile(auth: AuthState, args: dict) -> dict:
+    """Read irregular-rhythm-notification profile state."""
     return await auth.api_get(f"{BASE}/irnProfile")
 
 
 async def list_paired_devices(auth: AuthState, args: dict) -> dict:
+    """List paired devices visible to the account."""
     return await auth.api_get(f"{BASE}/pairedDevices")
 
 
 async def get_paired_device(auth: AuthState, args: dict) -> dict:
+    """Validate and read one paired device resource."""
     if bad := _check_segment(args["device_id"], "device_id"):
         return bad
     return await auth.api_get(f"{BASE}/pairedDevices/{args['device_id']}")
 
 
 async def clear_cache(auth: AuthState, args: dict) -> dict:
+    """Clear the process-local response cache and report success."""
     auth.cache.clear()
     return {"success": True, "message": "In-memory response cache cleared"}
 
@@ -523,6 +573,7 @@ async def clear_cache(auth: AuthState, args: dict) -> dict:
 
 
 async def compare_health_periods(auth: AuthState, args: dict) -> dict:
+    """Validate two inclusive periods, fetch both metric sets, and compute normalized deltas."""
     a_start, a_end = _parse_date(args["period_a_start"]), _parse_date(args["period_a_end"])
     b_start, b_end = _parse_date(args["period_b_start"]), _parse_date(args["period_b_end"])
     sa, sb = await asyncio.gather(_period_summary(auth, a_start, a_end), _period_summary(auth, b_start, b_end))
@@ -537,6 +588,7 @@ async def compare_health_periods(auth: AuthState, args: dict) -> dict:
 
 
 async def _period_summary(auth: AuthState, start: date, end: date) -> dict:
+    """Aggregate period metrics while recording per-metric failures explicitly in _errors."""
     ss, es = start.isoformat(), (end + timedelta(days=1)).isoformat()
     days = (end - start).days + 1
     metrics = [("steps", "steps/countSum"), ("active-energy-burned", "activeEnergyBurned/kcalSum"), ("total-calories", "totalCalories/kcalSum"), ("distance", "distance/millimetersSum"), ("floors", "floors/countSum"), ("heart-rate", "heartRate/beatsPerMinuteAvg")]
@@ -623,6 +675,7 @@ async def _period_summary(auth: AuthState, start: date, end: date) -> dict:
 
 
 async def _safe_get(auth: AuthState, url: str):
+    """Return None instead of raising when one optional analytics metric endpoint fails."""
     try:
         return await auth.api_get(url)
     except Exception:
@@ -630,6 +683,7 @@ async def _safe_get(auth: AuthState, url: str):
 
 
 async def get_hrv_recovery_trend(auth: AuthState, args: dict) -> dict:
+    """Combine HRV and resting-HR series into a personalized recovery assessment."""
     days_count = min(max(int(args.get("days") or 14), 1), 90)
     end = _parse_date(args["end_date"]) if args.get("end_date") else date.today()
     start = end - timedelta(days=days_count - 1)
@@ -688,6 +742,7 @@ async def get_hrv_recovery_trend(auth: AuthState, args: dict) -> dict:
 
 
 async def get_temperature_summary(auth: AuthState, args: dict) -> dict:
+    """Combine core temperature samples with nightly sleep-temperature deviations."""
     _parse_date(args["start_date"])  # validate format
     end = _parse_date(args["end_date"])
     end_excl = (end + timedelta(days=1)).isoformat()
@@ -702,6 +757,7 @@ async def get_temperature_summary(auth: AuthState, args: dict) -> dict:
 
 
 async def get_trends(auth: AuthState, args: dict) -> dict:
+    """Convert dailyRollUp buckets into a simple per-day metric series."""
     if bad := _check_segment(args["data_type"], "data_type"):
         return bad
     start, end = _parse_date(args["start_date"]), _parse_date(args["end_date"])
@@ -716,13 +772,17 @@ async def get_trends(auth: AuthState, args: dict) -> dict:
 
 # ─── Daily Summary ────────────────────────────────────────────────────────────
 
+# Summary rollup specifications: (data_type, response value field, output key).
 ROLLUP_SPECS = [("steps", "steps", "steps"), ("heart-rate", "heartRate", "heart_rate"), ("active-energy-burned", "activeEnergyBurned", "active_calories"), ("total-calories", "totalCalories", "total_calories"), ("distance", "distance", "distance"), ("active-minutes", "activeMinutes", "active_minutes"), ("active-zone-minutes", "activeZoneMinutes", "active_zone_minutes"), ("floors", "floors", "floors"), ("time-in-heart-rate-zone", "timeInHeartRateZone", "time_in_heart_rate_zone"), ("calories-in-heart-rate-zone", "caloriesInHeartRateZone", "calories_in_heart_rate_zone"), ("altitude", "altitude", "altitude"), ("swim-lengths-data", "swimLengthsData", "swim_lengths"), ("weight", "weight", "weight_rollup"), ("body-fat", "bodyFat", "body_fat"), ("blood-glucose", "bloodGlucose", "blood_glucose"), ("core-body-temperature", "coreBodyTemperature", "core_body_temperature"), ("run-vo2-max", "runVo2Max", "run_vo2_max"), ("sedentary-period", "sedentaryPeriod", "sedentary_period"), ("nutrition-log", "nutritionLog", "nutrition_log"), ("hydration-log", "hydrationLog", "hydration_log")]
+# Daily specifications: (data_type, filter name, response field, output key).
 DAILY_SPECS = [("daily-resting-heart-rate", "daily_resting_heart_rate", "dailyRestingHeartRate", "resting_heart_rate"), ("daily-heart-rate-variability", "daily_heart_rate_variability", "dailyHeartRateVariability", "heart_rate_variability"), ("daily-oxygen-saturation", "daily_oxygen_saturation", "dailyOxygenSaturation", "oxygen_saturation"), ("daily-respiratory-rate", "daily_respiratory_rate", "dailyRespiratoryRate", "respiratory_rate"), ("daily-sleep-temperature-derivations", "daily_sleep_temperature_derivations", "dailySleepTemperatureDerivations", "sleep_temperature"), ("daily-vo2-max", "daily_vo2_max", "dailyVo2Max", "daily_vo2_max"), ("daily-heart-rate-zones", "daily_heart_rate_zones", "dailyHeartRateZones", "daily_heart_rate_zones")]
+# Civil-time sample specifications: (data_type, filter name, response field, output key).
 SAMPLE_SPECS = [("vo2-max", "vo2_max", "vo2Max", "vo2_max"), ("heart-rate-variability", "heart_rate_variability", "heartRateVariability", "hrv_sample"), ("oxygen-saturation", "oxygen_saturation", "oxygenSaturation", "spo2_sample"), ("respiratory-rate-sleep-summary", "respiratory_rate_sleep_summary", "respiratoryRateSleepSummary", "respiratory_rate_sleep")]
 CONCURRENCY = 10
 
 
 async def build_daily_summary(auth: AuthState, d: date) -> dict:
+    """Fan out daily metric requests with bounded concurrency and collect partial failures."""
     ds, ns = d.isoformat(), (d + timedelta(days=1)).isoformat()
     summary: dict = {"date": ds}
     errors: list[str] = []
@@ -794,6 +854,7 @@ async def build_daily_summary(auth: AuthState, d: date) -> dict:
 
 
 async def _daily_summary(auth: AuthState, d: date) -> dict:
+    """Apply the 120-second cache around expensive daily-summary fan-out."""
     key = f"summary:{d.isoformat()}"
     cached = auth.cache.get(key)
     if cached:
@@ -804,15 +865,18 @@ async def _daily_summary(auth: AuthState, d: date) -> dict:
 
 
 async def summary(auth: AuthState, args: dict) -> dict:
+    """Implement summary for an optional civil date."""
     d = _parse_date(args["date"]) if args.get("date") else date.today()
     return await _daily_summary(auth, d)
 
 
 async def today(auth: AuthState, args: dict) -> dict:
+    """Implement the zero-argument current-day summary shortcut."""
     return await _daily_summary(auth, date.today())
 
 
 async def yesterday(auth: AuthState, args: dict) -> dict:
+    """Implement the zero-argument previous-day summary shortcut."""
     return await _daily_summary(auth, date.today() - timedelta(days=1))
 
 
