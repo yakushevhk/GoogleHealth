@@ -45,6 +45,16 @@ Do not expose the raw Node port directly to the public internet.
 - Charts must tolerate sparse Google Health data: some metrics are daily, some interval-based, and some appear only after specific devices are paired.
 - Client-side navigation shortcuts and auto-refresh must coordinate through the shared summary store rather than each card fetching independently.
 
+## Flexible range contract
+
+History/sample/list/insights routes use `src/lib/date-range.ts` rather than local
+ad-hoc parsing. Supported inputs are `days`, `weeks`, inclusive
+`startDate`/`endDate`, and calendar presets (`this-week`, `last-month`, `30d`,
+and related values). All are capped at 180 days and validated before upstream
+authentication or network work, which keeps malformed input deterministic and
+inexpensive. Routes return inclusive display dates and use `endExclusive`
+internally because Google list/rollup filters use `[start, end)`.
+
 ## Extending the dashboard
 
 When adding a data type or metric:

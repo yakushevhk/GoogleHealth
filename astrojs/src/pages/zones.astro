@@ -31,7 +31,21 @@ import DevicesFooter from '../components/DevicesFooter.astro';
     <TopBar page="zones" />
     <main class="wrap">
       <div class="trends-head reveal" style="--i:0">
-        <span class="card-title dim">30-day heart rate zones</span>
+        <span class="card-title dim" id="zones-title">30-day heart rate zones</span>
+        <div class="tr-actions">
+          <div class="range-toggle" id="zone-range" role="group" aria-label="Zone trend range">
+            <button data-days="7" aria-pressed="false">7</button>
+            <button data-days="14" aria-pressed="false">14</button>
+            <button data-days="30" class="on" aria-pressed="true">30</button>
+            <button data-days="90" aria-pressed="false">90</button>
+          </div>
+          <div class="custom-range" aria-label="Custom zone range">
+            <input type="date" id="zone-start" aria-label="Zone range start" />
+            <span class="faint">—</span>
+            <input type="date" id="zone-end" aria-label="Zone range end" />
+            <button id="zone-apply" type="button">Apply</button>
+          </div>
+        </div>
       </div>
 
       <section class="panel card reveal b-full" style="--i:0" id="zone-today-card" hidden>
@@ -47,7 +61,7 @@ import DevicesFooter from '../components/DevicesFooter.astro';
           <span class="label">minutes by day, stacked by zone</span>
         </div>
         <div class="zone-legend" id="tz-legend"></div>
-        <div class="chart chart-zone-stack" id="chart-time-in-zone" role="img" aria-label="Time spent in each heart rate zone by day, 30 days">
+        <div class="chart chart-zone-stack" id="chart-time-in-zone" role="img" aria-label="Time spent in each heart rate zone by day over the selected period">
           <span class="chart-sr visually-hidden">No time-in-zone data.</span>
         </div>
       </section>
@@ -115,6 +129,13 @@ import DevicesFooter from '../components/DevicesFooter.astro';
         d.setDate(d.getDate() - n);
         return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
       };
+      const shiftDateStr = (date: string, n: number): string => {
+        const d = new Date(`${date}T00:00:00`);
+        d.setDate(d.getDate() + n);
+        return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+      };
+      const dayCount = (start: string, end: string): number =>
+        Math.round((new Date(`${end}T00:00:00`).getTime() - new Date(`${start}T00:00:00`).getTime()) / 86_400_000) + 1;
 
       // ── Fetch helpers ──
       interface ZonePoint { date?: string; zones?: Record<string, number> }
@@ -182,9 +203,9 @@ import DevicesFooter from '../components/DevicesFooter.astro';
         };
       }
 
-      async function loadAll(): Promise<void> {
-        const days = 30;
-        const dateStr = daysAgoStr(0);
+      async function loadAll(days: number, endDate: string): Promise<void> {
+        $('#zones-title')!.textContent = `${days}-day heart rate zones ending ${endDate}`;
+        const dateStr = endDate;
 
         const [timeRes, activeRes, calRes] = await Promise.allSettled([
           fetch(`/api/history?type=time-in-heart-rate-zone&days=${days}&date=${dateStr}`)
@@ -320,10 +341,61 @@ import DevicesFooter from '../components/DevicesFooter.astro';
         }
       }
 
-      void loadAll();
+      let days = 30;
+      let endDate = daysAgoStr(0);
+      const startInput = document.getElementById('zone-start') as HTMLInputElement | null;
+      const endInput = document.getElementById('zone-end') as HTMLInputElement | null;
+      const syncRangeInputs = () => {
+        if (startInput) startInput.value = shiftDateStr(endDate, -(days - 1));
+        if (endInput) endInput.value = endDate;
+      };
+      $('#zone-range')!.addEventListener('click', (e) => {
+        const btn = (e.target as HTMLElement).closest('button');
+        if (!btn) return;
+        days = Number(btn.dataset.days);
+        endDate = daysAgoStr(0);
+        $('#zone-range')!.querySelectorAll('button').forEach((b) => {
+          const on = b === btn;
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-pressed', String(on));
+        });
+        syncRangeInputs();
+        void loadAll(days, endDate);
+      });
+      document.getElementById('zone-apply')?.addEventListener('click', () => {
+        const start = startInput?.value ?? '';
+        const end = endInput?.value ?? '';
+        const count = start && end ? dayCount(start, end) : 0;
+        if (!start || !end || start > end || count > 180) {
+          alert('Choose a valid range between 1 and 180 days.');
+          return;
+        }
+        days = count;
+        endDate = end;
+        $('#zone-range')!.querySelectorAll('button').forEach((b) => {
+          b.classList.remove('on');
+          b.setAttribute('aria-pressed', 'false');
+        });
+        void loadAll(days, endDate);
+      });
+      syncRangeInputs();
+      void loadAll(days, endDate);
     </script>
 
     <style>
+      .tr-actions, .custom-range { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .custom-range input[type="date"] {
+        background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+        padding: 5px 8px; border-radius: 2px; font-family: var(--font-mono); font-size: 11px; max-width: 136px;
+      }
+      .custom-range button {
+        background: var(--text); color: #000; border: 0; border-radius: 2px;
+        padding: 6px 9px; font-family: var(--font-mono); font-size: 10px; cursor: pointer;
+      }
+      @media (max-width: 700px) {
+        .tr-actions, .custom-range { width: 100%; }
+        .custom-range input[type="date"] { flex: 1 1 130px; max-width: none; min-width: 0; }
+      }
       :global(.zone-legend) {
         display: flex;
         gap: 16px;

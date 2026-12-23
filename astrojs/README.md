@@ -41,9 +41,9 @@ Four routes (nav in the top bar), all driven by a date picker (‹ › + date in
 and configurable auto-refresh (off / 60 s via the UI, persisted in settings):
 
 - **`/` Overview** — Vitals feed, Activity, Heart, Sleep, Body, Workouts, Misc cards, devices footer.
-- **`/trends`** — 30/90-day summary strip, steps heatmap, sleep/steps/HRV/RHR/SpO₂ trends, period comparison, expert insights, CSV/JSON export.
-- **`/zones`** — time-in-heart-rate-zone charts, active zone minutes, calories by zone.
-- **`/inspector`** — raw data-point browser for all listable types, with delete.
+- **`/trends`** — flexible 7/14/30/90-day or custom-range summary strip, steps heatmap, sleep/steps/HRV/RHR/SpO₂ trends, period comparison, expert insights, CSV/JSON export.
+- **`/zones`** — time-in-heart-rate-zone charts, active zone minutes, calories by zone over preset or custom date ranges.
+- **`/inspector`** — raw data-point browser for all listable types over a custom date range, with delete.
 
 A **+ Entry** button (QuickWriteModal, available on every page) writes data:
 weight, hydration, sleep sessions, exercise sessions, nutrition logs, or raw JSON.
@@ -88,13 +88,13 @@ Missing metrics for a day show as "—"; empty sections are hidden automatically
 |-------|-----------|-------------|
 | `GET /api/summary` | `date=YYYY-MM-DD` | Daily summary (~33 parallel requests, same shape as MCP `today` tool) |
 | `GET /api/dashboard` | `date=YYYY-MM-DD` | Single summary payload + per-section availability map |
-| `GET /api/history` | `type`, `days=7\|30\|90`, `date` | Daily aggregations (dailyRollUp / daily types) |
+| `GET /api/history` | `type`, range params | Daily aggregations (dailyRollUp / daily types) |
 | `GET /api/intraday` | `type`, `date`, `window=3600s`, `offsetMin` | Intraday aggregations (rollUp) |
-| `GET /api/samples` | `type`, `date`, `days=1\|7\|30` | Raw sample series with context fields |
-| `GET /api/list` | `type`, `date`, `pageSize`, `pageToken` | Raw data points (filter built by type) |
+| `GET /api/samples` | `type`, range params | Raw sample series with context fields |
+| `GET /api/list` | `type`, range params, `pageSize`, `pageToken` | Raw data points (filter built by type) |
 | `GET /api/get` | `type`, `id` | One data point by full resource name |
 | `GET /api/analytics` | `mode=compare\|hrv_trend\|temperature` | Period comparison, HRV/RHR readiness, temperature |
-| `GET /api/insights` | `days=30`, `endDate` | Analytical health observations (severity-ordered) |
+| `GET /api/insights` | range params | Analytical health observations (severity-ordered) |
 | `GET /api/sync` | `type`, `since`, `until` | Delta sync via `:reconcile` |
 | `GET /api/tcx` | `id`, `dataType=exercise` | Export exercise as TCX XML |
 | `GET /api/profile` | — | User profile |
@@ -106,6 +106,24 @@ Missing metrics for a day show as "—"; empty sections are hidden automatically
 | `GET /api/metrics` | — | Cache/upstream runtime counters |
 | `GET /api/healthz` | — | Liveness probe (never touches Google) |
 | `GET /api/readyz` | `probe=1` | Readiness: OAuth configured (+ optional upstream check) |
+
+
+### Flexible date ranges
+
+`history`, `samples`, `list`, `insights`, and the `hrv_trend`/`temperature`
+analytics modes share one range contract. The range is inclusive for clients;
+the proxy converts it to the upstream API's exclusive end boundary.
+
+- `days=N` — trailing N days ending at `date`/`endDate` (or today)
+- `weeks=N` — trailing N×7 days ending at `date`/`endDate` (or today)
+- `startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` — explicit inclusive range
+- `preset=today|yesterday|this-week|last-week|this-month|last-month|7d|14d|30d|90d`
+
+Ranges are limited to 180 days. Invalid calendar dates, reversed ranges,
+non-integer counts, and oversized ranges return HTTP 400 before any Google API
+call. Upstream `dailyRollUp` range limits (14 days for selected types, 90 days
+for the rest) are transparently chunked and reassembled, so long ranges are not
+silently truncated.
 
 ### Writes (no built-in auth — see Security)
 

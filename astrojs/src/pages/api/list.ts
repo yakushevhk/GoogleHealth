@@ -1,11 +1,12 @@
 /**
  * GET /api/list?type=sleep&date=YYYY-MM-DD&pageSize=100
- * Raw data points for a day (filter is built automatically by type).
+ * Raw data points for one day or a flexible range (days/weeks/startDate/endDate/preset).
  */
 import type { APIRoute } from 'astro';
-import { json, jsonError, queryDate } from '@lib/api-utils';
+import { json, jsonError } from '@lib/api-utils';
 import { apiCache, CACHE_PREFIXES } from '@lib/cache';
-import { buildDayFilter, todayLocal } from '@lib/filters';
+import { parseFlexibleRange } from '@lib/date-range';
+import { buildListRangeFilter } from '@lib/filters';
 import { ghList } from '@lib/gh-client';
 import { LISTABLE_TYPES } from '@lib/gh-types';
 
@@ -15,8 +16,9 @@ const SESSION_LIMIT: Record<string, number> = { exercise: 25, sleep: 25 };
 export const GET: APIRoute = async ({ request }) => {
   const url = new URL(request.url);
   const type = url.searchParams.get('type') ?? '';
-  const date = queryDate(url, todayLocal());
-  if (date instanceof Response) return date;
+  const parsed = parseFlexibleRange(url.searchParams, { defaultDays: 1, maxDays: 180 });
+  if (!parsed.range) return json({ error: parsed.error }, 400);
+  const range = parsed.range;
 
   if (!LISTABLE_TYPES.includes(type)) {
     return json(
@@ -32,13 +34,14 @@ export const GET: APIRoute = async ({ request }) => {
 
   try {
     const cacheKey = pageToken
-      ? `${CACHE_PREFIXES.list}${type}:${date}:${pageSize}:${pageToken}`
-      : `${CACHE_PREFIXES.list}${type}:${date}:${pageSize}`;
+      ? `${CACHE_PREFIXES.list}${type}:${range.startDate}:${range.endExclusive}:${pageSize}:${pageToken}`
+      : `${CACHE_PREFIXES.list}${type}:${range.startDate}:${range.endExclusive}:${pageSize}`;
+    const filter = buildListRangeFilter(type, range.startDate, range.endExclusive);
     const data = await apiCache.orFetch(
       cacheKey,
-      () => ghList(type, { filter: buildDayFilter(type, date), pageSize, pageToken }),
+      () => ghList(type, { filter, pageSize, pageToken }),
     );
-    return json(data);
+    return json({ ...data, startDate: range.startDate, endDate: range.endDate, days: range.days });
   } catch (e) {
     return jsonError(e);
   }

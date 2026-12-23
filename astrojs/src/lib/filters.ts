@@ -169,6 +169,43 @@ export function buildSampleRangeFilter(type: DataType | string, start: string, e
   return `${snake}.sample_time.civil_time >= "${start}" AND ${snake}.sample_time.civil_time < "${end}"`;
 }
 
+
+/** Range filter for sample types with physical timestamps (weight, temperature, ...). */
+export function buildSamplePhysicalRangeFilter(type: DataType | string, start: string, end: string): string {
+  if (!isDate(start) || !isDate(end)) throw new Error('Invalid date range');
+  if (!(SAMPLE_PHYSICAL_TYPES as readonly string[]).includes(type)) {
+    throw new Error(`buildSamplePhysicalRangeFilter: ${type} is not a sample-physical type`);
+  }
+  const snake = kebabToSnake(type);
+  return `${snake}.sample_time.physical_time >= "${start}T00:00:00Z" AND ${snake}.sample_time.physical_time < "${end}T00:00:00Z"`;
+}
+
+/**
+ * Generalized inclusive-days list filter [start, endExclusive) for every listable type.
+ * Returns null for catalog types which do not support filters at all.
+ */
+export function buildListRangeFilter(type: DataType | string, start: string, endExclusive: string): string | null {
+  if (!isDate(start) || !isDate(endExclusive)) throw new Error('Invalid date range');
+  if ((NO_FILTER_TYPES as readonly string[]).includes(type)) return null;
+  if ((ROLLUP_ONLY_TYPES as readonly string[]).includes(type)) {
+    throw new Error(`Type ${type} does not support list — use rollUp/dailyRollUp`);
+  }
+  if ((INTERVAL_TYPES as readonly string[]).includes(type)) {
+    if (type === 'electrocardiogram') return `electrocardiogram.interval.start_time >= "${start}T00:00:00Z"`;
+    const snake = kebabToSnake(type);
+    return `${snake}.interval.start_time >= "${start}T00:00:00Z" AND ${snake}.interval.start_time < "${endExclusive}T00:00:00Z"`;
+  }
+  if ((SAMPLE_PHYSICAL_TYPES as readonly string[]).includes(type)) return buildSamplePhysicalRangeFilter(type, start, endExclusive);
+  if ((SAMPLE_CIVIL_TYPES as readonly string[]).includes(type)) return buildSampleRangeFilter(type, start, endExclusive);
+  try {
+    return buildRangeFilter(type, start, endExclusive);
+  } catch {
+    // Preserve the ECG upstream restriction: only a lower bound is supported.
+    if (type === 'electrocardiogram') return `electrocardiogram.interval.start_time >= "${start}T00:00:00Z"`;
+    throw new Error(`Unknown data type: ${type}`);
+  }
+}
+
 /** URL-encode a filter (replicates urlenc from tools.rs + encodeURIComponent). */
 export function encodeFilter(f: string): string {
   return encodeURIComponent(f);

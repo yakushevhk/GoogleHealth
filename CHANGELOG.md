@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+#### Flexible dashboard date ranges
+- Shared dashboard range parser supporting arbitrary `days`, `weeks`, inclusive `startDate`/`endDate`, and calendar presets (`today`, `yesterday`, `this-week`, `last-week`, `this-month`, `last-month`, `7d`–`90d`), capped and validated at 180 days before upstream calls
+- `/api/history`, `/api/samples`, `/api/list`, `/api/insights`, and analytics HRV/temperature modes now accept the same flexible range contract; 14-day-limited rollup types are transparently chunked instead of silently truncated
+- Trends, HR Zones, and RAW Inspector now provide preset plus custom start/end controls on desktop and mobile; physical sample types support multi-day ranges as well as civil sample types
+
 #### Branding and documentation assets
 - Nothing-style dot-matrix heart/pulse logo (`docs/assets/logo.svg`) plus dashboard favicon and apple-touch icon variants
 - README dashboard gallery with desktop/mobile overview, trends, and heart-rate-zone screenshots captured from the built Astro UI (synthetic health data)

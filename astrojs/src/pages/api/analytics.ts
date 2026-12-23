@@ -2,13 +2,14 @@ import type { APIRoute } from 'astro';
 import { json, jsonError } from '@lib/api-utils';
 import { apiCache, CACHE_PREFIXES } from '@lib/cache';
 import { toNumber } from '@lib/extract';
+import { inclusiveDays, isRealDate, parseFlexibleRange } from '@lib/date-range';
 import { addDays, nextDay, todayLocal } from '@lib/filters';
-import { GhError, ghDailyRollUp, ghList, ghListAll } from '@lib/gh-client';
+import { GhError, ghList, ghListAll } from '@lib/gh-client';
+import { ghDailyRollUpRange } from '@lib/rollup';
 import { computeReadiness } from '@lib/stats';
 import type { ListResponse, RollupResponse } from '@lib/gh-types';
 
-const isValidDate = (d: string) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(new Date(d).getTime());
+const isValidDate = isRealDate;
 
 /**
  * Error collector for parallel fetches. Single request failure — "no data",
@@ -65,6 +66,12 @@ export const GET: APIRoute = async ({ request }) => {
       ) {
         return json({ error: 'Invalid date format, use YYYY-MM-DD' }, 400);
       }
+      if (p1Start > p1End || p2Start > p2End) {
+        return json({ error: 'Period start must be on or before period end' }, 400);
+      }
+      if (inclusiveDays(p1Start, p1End) > 180 || inclusiveDays(p2Start, p2End) > 180) {
+        return json({ error: 'Comparison periods must be at most 180 days' }, 400);
+      }
 
       // Both dailyRollUp and the sleep filter treat the end date as exclusive,
       // so pass end+1 day to the APIs while keeping the inclusive dates for display.
@@ -79,8 +86,8 @@ export const GET: APIRoute = async ({ request }) => {
           const errors: unknown[] = [];
           const sink = makeErrorSink(errors);
           const fetches = await Promise.all([
-            ...METRICS.map((m) => ghDailyRollUp(m, { startDate: p1Start, endDate: p1EndNext }).catch(sink)),
-            ...METRICS.map((m) => ghDailyRollUp(m, { startDate: p2Start, endDate: p2EndNext }).catch(sink)),
+            ...METRICS.map((m) => ghDailyRollUpRange(m, p1Start, p1EndNext).then((rollupDataPoints) => ({ rollupDataPoints })).catch(sink)),
+            ...METRICS.map((m) => ghDailyRollUpRange(m, p2Start, p2EndNext).then((rollupDataPoints) => ({ rollupDataPoints })).catch(sink)),
             ghListAll('sleep', `sleep.interval.civil_end_time >= "${p1Start}" AND sleep.interval.civil_end_time < "${p1EndNext}"`, 25).then((dataPoints): ListResponse => ({ dataPoints })).catch(sink),
             ghListAll('sleep', `sleep.interval.civil_end_time >= "${p2Start}" AND sleep.interval.civil_end_time < "${p2EndNext}"`, 25).then((dataPoints): ListResponse => ({ dataPoints })).catch(sink),
           ]);
@@ -131,10 +138,10 @@ export const GET: APIRoute = async ({ request }) => {
           const d2 = Math.max(1, (new Date(p2End).getTime() - new Date(p2Start).getTime()) / 86400000 + 1);
 
           const N = METRICS.length;
-          const p1 = fetches.slice(0, N);
-          const p2 = fetches.slice(N, N * 2);
-          const sleep1 = sumSleep(fetches[N * 2]);
-          const sleep2 = sumSleep(fetches[N * 2 + 1]);
+          const p1 = fetches.slice(0, N) as (RollupResponse | null)[];
+          const p2 = fetches.slice(N, N * 2) as (RollupResponse | null)[];
+          const sleep1 = sumSleep(fetches[N * 2] as ListResponse | null);
+          const sleep2 = sumSleep(fetches[N * 2 + 1] as ListResponse | null);
 
           const m1 = {
             avg_daily_steps: Math.round(sumField(p1[0], ['steps', 'countSum']) / d1),
@@ -179,16 +186,16 @@ export const GET: APIRoute = async ({ request }) => {
     }
 
     if (mode === 'hrv_trend') {
-      const days = Math.min(90, Math.max(1, Number(url.searchParams.get('days') || '14')));
-      if (isNaN(days)) return json({ error: 'Invalid days parameter' }, 400);
-      const endDate = url.searchParams.get('endDate') || todayLocal();
-      if (!isValidDate(endDate)) return json({ error: 'Invalid endDate' }, 400);
+      const parsed = parseFlexibleRange(url.searchParams, { defaultDays: 14, maxDays: 180 });
+      if (!parsed.range) return json({ error: parsed.error }, 400);
+      const range = parsed.range;
+      const days = range.days;
+      const endDate = range.endDate;
+      const startDate = range.startDate;
 
       const payload = await apiCache.orFetch(
-        `${CACHE_PREFIXES.analytics}hrv_trend:${days}:${endDate}`,
+        `${CACHE_PREFIXES.analytics}hrv_trend:${startDate}:${endDate}`,
         async () => {
-          const startDate = new Date(new Date(endDate).getTime() - (days - 1) * 86400000).toISOString().split('T')[0];
-
           const endExclusive = nextDay(endDate);
           const hrvFilter = `daily_heart_rate_variability.date >= "${startDate}" AND daily_heart_rate_variability.date < "${endExclusive}"`;
           const rhrFilter = `daily_resting_heart_rate.date >= "${startDate}" AND daily_resting_heart_rate.date < "${endExclusive}"`;
@@ -273,15 +280,11 @@ export const GET: APIRoute = async ({ request }) => {
     }
 
     if (mode === 'temperature') {
-      // Defaults: last 14 days (inclusive of today)
-      // Local dates (todayLocal), not UTC — otherwise at night "today" shifts to yesterday
-      const today = todayLocal();
-      const endDate = url.searchParams.get('endDate') || today;
-      const startDate = url.searchParams.get('startDate') || addDays(today, -13);
-
-      if (!isValidDate(startDate) || !isValidDate(endDate)) {
-        return json({ error: 'Invalid date format, use YYYY-MM-DD' }, 400);
-      }
+      // Defaults: last 14 days (inclusive of today); explicit ranges are inclusive.
+      const parsed = parseFlexibleRange(url.searchParams, { defaultDays: 14, maxDays: 180 });
+      if (!parsed.range) return json({ error: parsed.error }, 400);
+      const endDate = parsed.range.endDate;
+      const startDate = parsed.range.startDate;
 
       const payload = await apiCache.orFetch(
         `${CACHE_PREFIXES.analytics}temperature:${startDate}:${endDate}`,

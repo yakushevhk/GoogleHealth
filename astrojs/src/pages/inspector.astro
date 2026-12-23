@@ -52,8 +52,12 @@ const DATA_TYPES: string[] = [...LISTABLE_TYPES];
           </select>
         </div>
         <div class="field">
-          <label for="date-filter">Date filter (optional):</label>
-          <input type="date" id="date-filter" />
+          <label for="start-filter">Start date:</label>
+          <input type="date" id="start-filter" />
+        </div>
+        <div class="field">
+          <label for="end-filter">End date:</label>
+          <input type="date" id="end-filter" />
         </div>
         <button id="fetch-btn" class="fetch-btn">Load data points</button>
       </div>
@@ -75,7 +79,8 @@ const DATA_TYPES: string[] = [...LISTABLE_TYPES];
       import { esc } from '@lib/ui';
 
       const typeSelect = document.getElementById('type-select') as HTMLSelectElement;
-      const dateFilter = document.getElementById('date-filter') as HTMLInputElement;
+      const startFilter = document.getElementById('start-filter') as HTMLInputElement;
+      const endFilter = document.getElementById('end-filter') as HTMLInputElement;
       const fetchBtn = document.getElementById('fetch-btn') as HTMLButtonElement;
       const pointsList = document.getElementById('points-list') as HTMLDivElement;
       const countLabel = document.getElementById('count-label') as HTMLSpanElement;
@@ -86,8 +91,13 @@ const DATA_TYPES: string[] = [...LISTABLE_TYPES];
 
       async function loadPoints() {
         const type = typeSelect.value;
-        const date = dateFilter.value;
+        const start = startFilter.value;
+        const end = endFilter.value;
         if (!type) return;
+        if (start && end && start > end) {
+          pointsList.innerHTML = '<p class="error-msg">Start date must not be after end date.</p>';
+          return;
+        }
 
         spinner.hidden = false;
         pointsList.innerHTML = '';
@@ -95,8 +105,8 @@ const DATA_TYPES: string[] = [...LISTABLE_TYPES];
 
         try {
           let url = `/api/list?type=${type}&pageSize=100`;
-          if (date) {
-            url += `&date=${date}`;
+          if (start || end) {
+            url += `&startDate=${start || end}&endDate=${end || start}`;
           }
           const resp = await fetch(url);
           const data = await resp.json();

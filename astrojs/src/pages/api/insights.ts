@@ -1,5 +1,5 @@
 /**
- * GET /api/insights?days=30
+ * GET /api/insights?days=30 (or weeks/startDate/endDate/preset)
  *
  * Runs the pure `insights` rules over real dashboard data for the last N days
  * and returns a normalized, severity-ordered list. Each series degrades
@@ -11,12 +11,11 @@ import { json, jsonError } from '@lib/http';
 import { makeRequestMeta } from '@lib/request-meta';
 import { apiCache, CACHE_PREFIXES } from '@lib/cache';
 import { toNumber } from '@lib/extract';
-import { addDays, buildRangeFilter, nextDay, todayLocal } from '@lib/filters';
-import { ghDailyRollUp, ghListAll, GhError } from '@lib/gh-client';
+import { parseFlexibleRange } from '@lib/date-range';
+import { buildRangeFilter, nextDay } from '@lib/filters';
+import { ghListAll, GhError } from '@lib/gh-client';
+import { ghDailyRollUpRange } from '@lib/rollup';
 import { collectInsights, type Insight } from '@lib/insights';
-
-const DEFAULT_DAYS = 30;
-const MAX_DAYS = 90;
 
 interface Series {
   date: string;
@@ -31,14 +30,10 @@ interface SleepRow {
 }
 interface InsightsPayload {
   days: number;
+  startDate: string;
+  endDate: string;
   insights: Insight[];
 }
-
-const clampDays = (raw: string | null): number => {
-  const n = Number(raw ?? String(DEFAULT_DAYS));
-  if (!Number.isFinite(n)) return DEFAULT_DAYS;
-  return Math.min(MAX_DAYS, Math.max(1, Math.floor(n)));
-};
 
 const civilOf = (d: { year?: number; month?: number; day?: number } | undefined): string => {
   if (!d?.year || !d?.month || !d?.day) return '';
@@ -49,15 +44,16 @@ const civilOf = (d: { year?: number; month?: number; day?: number } | undefined)
 export const GET: APIRoute = async ({ request }) => {
   const meta = makeRequestMeta();
   const url = new URL(request.url);
-  const days = clampDays(url.searchParams.get('days'));
-  const endDateRaw = url.searchParams.get('endDate');
-  const endDate =
-    endDateRaw && /^\d{4}-\d{2}-\d{2}$/.test(endDateRaw) ? endDateRaw : todayLocal();
-  const startDate = addDays(endDate, -(days - 1));
+  const parsed = parseFlexibleRange(url.searchParams, { defaultDays: 30, maxDays: 180 });
+  if (!parsed.range) return json({ error: parsed.error }, 400);
+  const range = parsed.range;
+  const days = range.days;
+  const endDate = range.endDate;
+  const startDate = range.startDate;
 
   try {
     const payload = await apiCache.orFetch(
-      `${CACHE_PREFIXES.analytics}insights:${days}:${endDate}`,
+      `${CACHE_PREFIXES.analytics}insights:${startDate}:${endDate}`,
       async (): Promise<InsightsPayload> => {
         const endEx = nextDay(endDate);
 
@@ -80,8 +76,8 @@ export const GET: APIRoute = async ({ request }) => {
           type: string,
           agg: (p: Record<string, unknown>) => { sum?: number; avg?: number },
         ): Promise<Series[]> => {
-          const resp = await ghDailyRollUp(type, { startDate, endDate, windowSizeDays: 1 });
-          return (resp.rollupDataPoints ?? []).map((p) => ({
+          const rollupPoints = await ghDailyRollUpRange(type, startDate, endEx);
+          return rollupPoints.map((p) => ({
             date: civilOf(
               (p.civilStartTime as { date?: { year?: number; month?: number; day?: number } } | undefined)
                 ?.date,
@@ -214,7 +210,7 @@ export const GET: APIRoute = async ({ request }) => {
           },
         });
 
-        return { days, insights };
+        return { days, startDate, endDate, insights };
       },
     );
 
