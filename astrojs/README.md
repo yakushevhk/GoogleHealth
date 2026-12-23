@@ -16,7 +16,7 @@ Production:
 
 ```bash
 npm run build
-npm run start        # node dist/server/entry.mjs → http://127.0.0.1:4321
+npm run start        # node server.mjs (compressed static + SSR) → http://127.0.0.1:4321
 ```
 
 ## Authorization

@@ -17,7 +17,7 @@ Thank you for your interest in contributing! This project provides MCP (Model Co
 ### Prerequisites
 
 - **Rust 1.80+** — for the reference implementation
-- **Go 1.25+** — for the Go implementation
+- **Go 1.26.12+** — for the Go implementation
 - **Bun** — for the TypeScript implementation
 - **Python 3.11+** — for the Python implementation
 - **C compiler + libcurl-dev** — for the C implementation (`cd c && make`)

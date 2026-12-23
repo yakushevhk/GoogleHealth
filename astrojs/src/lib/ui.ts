@@ -80,9 +80,23 @@ async function doFetch<T>(url: string): Promise<T> {
   }
 }
 
-/** Current dashboard date (YYYY-MM-DD), set by TopBar. */
+/** Current dashboard date (YYYY-MM-DD), set by TopBar or shared through ?date=. */
 export function getDate(): string {
-  return document.documentElement.dataset.ghDate ?? todayLocal();
+  if (document.documentElement.dataset.ghDate) return document.documentElement.dataset.ghDate;
+  // Islands can execute before TopBar. Reading the URL here prevents a burst of
+  // requests for today's date followed immediately by the same requests for the
+  // URL-selected day.
+  const urlDate = new URLSearchParams(window.location.search).get('date');
+  const today = todayLocal();
+  if (urlDate && isRealCivilDate(urlDate)) return urlDate > today ? today : urlDate;
+  return today;
+}
+
+function isRealCivilDate(value: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return false;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return d.toISOString().slice(0, 10) === value;
 }
 
 export function todayLocal(): string {
@@ -174,10 +188,16 @@ export function countUp(
     return;
   }
   el.classList.remove('empty');
+  const hadPriorValue = el.dataset.v !== undefined;
   const from = Number.parseFloat(el.dataset.v ?? '0');
+  // Refrain from touching the text node when a dependent card re-renders the
+  // same summary value (for example after the previous-day comparator loads).
+  if (hadPriorValue && from === to) return;
   el.dataset.v = String(to);
-  // With reduced motion — immediate final value, no rAF animation.
-  if (prefersReducedMotion()) {
+  // The first render has no meaningful prior value. Animating it from zero keeps
+  // changing the largest text node frame-by-frame and can postpone LCP for
+  // seconds on a busy main thread; animate only subsequent value changes.
+  if (prefersReducedMotion() || !hadPriorValue) {
     el.textContent = fmt(to, digits);
     return;
   }

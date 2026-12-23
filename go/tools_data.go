@@ -252,7 +252,7 @@ func rollUpDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp
 		body["dataSourceFamily"] = dataSourceFamily
 	}
 
-	resp, err := auth.APIPost(apiURL, body)
+	resp, err := auth.APIPostIdempotent(apiURL, body)
 	if err != nil {
 		return apiErr(err.Error())
 	}
@@ -320,7 +320,7 @@ func dailyRollUpDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) 
 		body["dataSourceFamily"] = dataSourceFamily
 	}
 
-	resp, err2 := auth.APIPost(apiURL, body)
+	resp, err2 := auth.APIPostIdempotent(apiURL, body)
 	if err2 != nil {
 		return apiErr(err2.Error())
 	}

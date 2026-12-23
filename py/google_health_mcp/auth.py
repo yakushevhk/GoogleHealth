@@ -91,7 +91,7 @@ class AuthState:
             body = {"rawBody": text}
         return resp.status_code, body
 
-    async def _request(self, method: str, url: str, payload=None):
+    async def _request(self, method: str, url: str, payload=None, idempotent: bool = True):
         last_err = ""
         for attempt in range(len(RETRY_DELAYS) + 1):
             try:
@@ -111,7 +111,7 @@ class AuthState:
                 if 200 <= status < 300:
                     return body
                 last_err = _api_error_message(body, status)
-                if status == 429 or status >= 500:
+                if idempotent and (status == 429 or status >= 500):
                     if attempt < len(RETRY_DELAYS):
                         await asyncio.sleep(RETRY_DELAYS[attempt])
                         continue
@@ -120,20 +120,26 @@ class AuthState:
                 raise
             except Exception as e:
                 last_err = f"Google Health API: {e}"
-                if attempt < len(RETRY_DELAYS):
+                if idempotent and attempt < len(RETRY_DELAYS):
                     await asyncio.sleep(RETRY_DELAYS[attempt])
                     continue
                 raise RuntimeError(last_err)
         raise RuntimeError(last_err)
 
     async def api_get(self, url: str):
-        return await self._request("GET", url)
+        return await self._request("GET", url, idempotent=True)
 
     async def api_post(self, url: str, payload):
-        return await self._request("POST", url, payload)
+        # Record creation is not retried after 429/5xx/network failures: the
+        # first request may already have succeeded before its response was lost.
+        return await self._request("POST", url, payload, idempotent=False)
+
+    async def api_post_idempotent(self, url: str, payload):
+        # Rollups and fixed-name batch deletion do not create additional state when repeated.
+        return await self._request("POST", url, payload, idempotent=True)
 
     async def api_patch(self, url: str, payload):
-        return await self._request("PATCH", url, payload)
+        return await self._request("PATCH", url, payload, idempotent=True)
 
 
 def _api_error_message(body: dict, status: int) -> str:

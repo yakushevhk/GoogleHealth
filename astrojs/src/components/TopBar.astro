@@ -11,6 +11,7 @@ const { page = 'day' } = Astro.props;
   <div class="topbar-inner">
   <div class="topbar-left">
     <span class="live"><span class="live-dot"></span>LIVE</span>
+    <img class="brand-logo" src="/assets/logo.svg" width="22" height="22" alt="" />
     <span class="topbar-name" id="gh-profile-name">Google Health</span>
     <span class="topbar-device" id="gh-device-name"></span>
   </div>
@@ -38,7 +39,7 @@ const { page = 'day' } = Astro.props;
       id="gh-lang-btn"
       class="tb-btn ghost-btn lang-btn"
       type="button"
-      aria-label="Switch language"
+      aria-label="Switch language: RU"
       title="Language"
     >RU</button>
     <button
@@ -47,6 +48,7 @@ const { page = 'day' } = Astro.props;
       type="button"
       aria-label="Dashboard settings"
       aria-expanded="false"
+      hidden={page !== 'day'}
       title="Dashboard settings"
     >⚙</button>
     <button id="quick-add-btn" class="quick-add-btn">+ Entry</button>
@@ -54,12 +56,12 @@ const { page = 'day' } = Astro.props;
       id="gh-refresh-btn"
       class="tb-btn ghost-btn"
       type="button"
-      data-i18n="top.refresh"
       title="Refresh data"
       aria-label="Refresh data"
+      hidden={page !== 'day'}
     >⟳</button>
     <span class="conn-error" id="gh-conn-error" data-i18n="error.no_conn" hidden>no connection to Google Health</span>
-    <label class="autorefresh" hidden={page !== 'day'}>
+    <label class="autorefresh" title="Auto-refresh" hidden={page !== 'day'}>
       <input type="checkbox" id="gh-autorefresh" checked /> <span id="gh-auto-label" data-i18n="top.auto" data-i18n-sec="60">auto 60 s</span>
     </label>
   </div>
@@ -116,7 +118,12 @@ const { page = 'day' } = Astro.props;
     document.documentElement.lang = lang;
     applyI18n(lang);
     const btn = $('#gh-lang-btn');
-    if (btn) btn.textContent = lang === 'ru' ? 'EN' : 'RU'; // shows the target
+    const target = lang === 'ru' ? 'EN' : 'RU';
+    if (btn) {
+      btn.textContent = target; // shows the target
+      // Include the visible text in the accessible name (WCAG Label in Name).
+      btn.setAttribute('aria-label', `Switch language: ${target}`);
+    }
     document.dispatchEvent(new CustomEvent('gh:locale', { detail: { lang } }));
   }
   $('#gh-lang-btn')?.addEventListener('click', () => {
@@ -224,18 +231,28 @@ const { page = 'day' } = Astro.props;
     const autoChk = $('#gh-autorefresh') as HTMLInputElement;
 
     const urlDate = new URLSearchParams(location.search).get('date');
-    let date = urlDate && /^\d{4}-\d{2}-\d{2}$/.test(urlDate) ? urlDate : todayLocal();
+    const validCivilDate = (value: string): boolean => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+      if (!m) return false;
+      const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+      return d.toISOString().slice(0, 10) === value;
+    };
+    let date = urlDate && validCivilDate(urlDate) ? urlDate : todayLocal();
     const today = todayLocal();
+    // Future days cannot contain measurements; clamp a manually entered URL to today.
+    if (date > today) date = today;
     input.max = today;
 
-    const setDate = (d: string): void => {
+    const setDate = (d: string, announce = true): void => {
       date = d;
       document.documentElement.dataset.ghDate = d;
       label.textContent = fmtDateDot(d);
       input.value = d;
       nextBtn.disabled = d >= today;
-      window.dispatchEvent(new CustomEvent('gh:date', { detail: { date: d } }));
-      void loadSummary(d);
+      if (announce) {
+        window.dispatchEvent(new CustomEvent('gh:date', { detail: { date: d } }));
+        void loadSummary(d);
+      }
     };
 
     prevBtn.addEventListener('click', () => setDate(addDaysClient(date, -1)));
@@ -310,13 +327,21 @@ const { page = 'day' } = Astro.props;
     // Keyboard shortcuts: ←/→ day, r refresh, t today.
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      // Global hotkeys must not steal typing/navigation from form controls or
+      // intercept keys while the write modal owns interaction.
+      if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (!document.getElementById('quick-write-modal')?.hidden) return;
       if (e.key === 'ArrowLeft') setDate(addDaysClient(date, -1));
       else if (e.key === 'ArrowRight') setDate(addDaysClient(date, 1));
       else if (e.key.toLowerCase() === 'r') {
         if (date >= today) $('#gh-refresh-btn')?.click();
       } else if (e.key.toLowerCase() === 't') setDate(todayLocal());
     });
-    setDate(date);
+    // Islands independently initialize from getDate(). Announcing the unchanged
+    // initial date would make every card render/fetch a second time; only the
+    // shared summary needs an explicit first load here.
+    setDate(date, false);
+    void loadSummary(date);
   } else {
     document.documentElement.dataset.ghDate = todayLocal();
   }

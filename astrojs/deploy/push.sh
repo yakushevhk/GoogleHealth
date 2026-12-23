@@ -13,20 +13,50 @@ npm run build
 echo "→ Preparing .env..."
 if [[ ! -f .env ]]; then
   python3 - <<'EOF'
-import json, re
-py = open('../oauth_health.py').read()
-cid = re.search(r'CLIENT_ID = "(.+?)"', py).group(1)
-csec = re.search(r'CLIENT_SECRET = "(.+?)"', py).group(1)
-rt = json.load(open('../health_token.json'))['refresh_token']
-open('.env', 'w').write(f"GOOGLE_CLIENT_ID={cid}\nGOOGLE_CLIENT_SECRET={csec}\nGOOGLE_REFRESH_TOKEN={rt}\n")
-print("  .env created from oauth_health.py + health_token.json")
+import json
+import os
+from pathlib import Path
+
+values = {}
+env_path = Path('../.env')
+if env_path.exists():
+    for line in env_path.read_text().splitlines():
+        line = line.strip()
+        if line and not line.startswith('#') and '=' in line:
+            key, value = line.split('=', 1)
+            values[key.strip()] = value.strip().strip('"').strip("'")
+
+cid = values.get('GOOGLE_CLIENT_ID') or os.environ.get('GOOGLE_CLIENT_ID')
+csec = values.get('GOOGLE_CLIENT_SECRET') or os.environ.get('GOOGLE_CLIENT_SECRET')
+rt = values.get('GOOGLE_REFRESH_TOKEN') or os.environ.get('GOOGLE_REFRESH_TOKEN')
+if not rt and Path('../health_token.json').exists():
+    rt = json.load(open('../health_token.json'))['refresh_token']
+
+missing = [name for name, value in [
+    ('GOOGLE_CLIENT_ID', cid),
+    ('GOOGLE_CLIENT_SECRET', csec),
+    ('GOOGLE_REFRESH_TOKEN', rt),
+] if not value]
+if missing:
+    raise SystemExit('ERROR: missing ' + ', '.join(missing) + '; create astrojs/.env or ../.env first')
+
+Path('.env').write_text(
+    f"GOOGLE_CLIENT_ID={cid}\nGOOGLE_CLIENT_SECRET={csec}\nGOOGLE_REFRESH_TOKEN={rt}\n"
+)
+os.chmod('.env', 0o600)
+print('  .env created from ../.env/environment + health_token.json fallback')
 EOF
 fi
 
 echo "→ Uploading to $SERVER..."
 ssh "$SERVER" "mkdir -p $APP_DIR"
 rsync -az --delete dist/ "$SERVER:$APP_DIR/dist/"
+rsync -az package.json package-lock.json server.mjs "$SERVER:$APP_DIR/"
 rsync -az .env "$SERVER:$APP_DIR/.env"
+ssh "$SERVER" "cd $APP_DIR && npm ci --omit=dev \
+  && chmod 600 .env \
+  && if id www >/dev/null 2>&1; then chown -R www:www $APP_DIR; fi \
+  && if systemctl cat googlehealth-dashboard.service >/dev/null 2>&1; then systemctl restart googlehealth-dashboard; fi"
 
 echo "
 Done. Now on the server:

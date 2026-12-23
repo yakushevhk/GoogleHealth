@@ -8,7 +8,10 @@
 *.log
 .zcode/
 /go/googlehealth-mcp-go
+/go/go
 /bench/results.txt
+.venv/
+py/.venv/
 /zig/.zig-cache
 /zig/zig-out
 __pycache__/

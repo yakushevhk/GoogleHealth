@@ -30,44 +30,44 @@ typedef struct {
 /* filter_name computed at runtime (id with '-' → '_') */
 static const DataType DATA_TYPES[] = {
     DT("steps","activity","interval_start",1,1,1,0,10000,90,"Step counts over time intervals."),
-    DT("active-energy-burned","activity","interval_start",1,1,1,0,10000,90,"Active calories burned."),
-    DT("distance","activity","interval_start",1,1,1,0,10000,90,"Distance (millimeters)."),
-    DT("active-minutes","activity","interval_start",1,1,1,0,10000,14,"Active minutes."),
-    DT("active-zone-minutes","activity","interval_start",1,1,1,0,10000,90,"Zone minutes."),
-    DT("activity-level","activity","interval_start",1,1,1,0,10000,90,"Activity levels."),
-    DT("altitude","activity","interval_start",1,1,1,0,10000,90,"Altitude (meters)."),
-    DT("sedentary-period","activity","interval_start",1,1,1,0,10000,90,"Sedentary periods."),
-    DT("swim-lengths-data","activity","interval_start",1,1,1,0,10000,90,"Swim lengths."),
-    DT("time-in-heart-rate-zone","activity","interval_start",1,1,1,0,10000,90,"Time in HR zones."),
-    DT("heart-rate","cardiac","sample_physical",1,1,1,0,10000,14,"Heart rate (BPM)."),
-    DT("weight","body","sample_physical",1,1,1,1,10000,90,"Weight (kg)."),
-    DT("height","body","sample_physical",1,0,0,0,10000,90,"Height (meters)."),
-    DT("body-fat","body","sample_physical",1,1,1,0,10000,90,"Body fat %."),
-    DT("blood-glucose","nutrition","sample_physical",1,1,1,0,10000,90,"Blood glucose."),
-    DT("core-body-temperature","temperature","sample_physical",1,1,1,0,10000,90,"Core temp (C)."),
-    DT("heart-rate-variability","cardiac","sample_physical",1,0,0,0,10000,90,"HRV (RMSSD ms)."),
-    DT("oxygen-saturation","oxygen","sample_physical",1,0,0,0,10000,90,"SpO2 %."),
-    DT("respiratory-rate-sleep-summary","respiratory","sample_physical",1,0,0,0,10000,90,"Resp rate sleep."),
-    DT("vo2-max","activity","sample_physical",1,0,0,0,10000,90,"VO2 max."),
-    DT("run-vo2-max","activity","sample_physical",1,1,1,0,10000,90,"Run VO2 max."),
-    DT("daily-resting-heart-rate","cardiac","daily",1,0,0,0,10000,90,"Daily resting HR."),
-    DT("daily-heart-rate-variability","cardiac","daily",1,0,0,0,10000,90,"Daily HRV."),
-    DT("daily-heart-rate-zones","cardiac","daily",1,0,0,0,10000,90,"Daily HR zones."),
-    DT("daily-oxygen-saturation","oxygen","daily",1,0,0,0,10000,90,"Daily SpO2."),
-    DT("daily-respiratory-rate","respiratory","daily",1,0,0,0,10000,90,"Daily resp rate."),
-    DT("daily-sleep-temperature-derivations","sleep","daily",1,0,0,0,10000,90,"Sleep temp."),
-    DT("daily-vo2-max","activity","daily",1,0,0,0,10000,90,"Daily VO2 max."),
-    DT("sleep","sleep","interval_end",1,0,0,1,25,90,"Sleep sessions."),
-    DT("exercise","activity","interval_civil_start",1,0,0,1,25,90,"Exercise sessions."),
-    DT("hydration-log","nutrition","interval_civil_start",1,1,1,1,10000,90,"Hydration events."),
-    DT("nutrition-log","nutrition","interval_civil_start",1,1,1,1,10000,90,"Meal events."),
-    DT("irregular-rhythm-notification","clinical","interval_civil_start",1,0,0,0,10000,90,"AFib notifications."),
-    DT("electrocardiogram","clinical","interval_start",1,0,0,0,10000,90,"ECG recordings."),
-    DT("food","nutrition","none",1,0,0,0,10000,90,"Food catalog."),
-    DT("food-measurement-unit","nutrition","none",1,0,0,0,10000,90,"Food units."),
-    DT("floors","activity","interval_start",0,1,1,0,10000,90,"Floors climbed."),
-    DT("total-calories","nutrition","interval_start",0,1,1,0,10000,14,"Total calories."),
-    DT("calories-in-heart-rate-zone","cardiac","interval_start",0,1,1,0,10000,14,"Calories per zone."),
+    DT("active-energy-burned","activity","interval_start",1,1,1,0,10000,90,"Active (exercise) calories burned over intervals."),
+    DT("distance","activity","interval_start",1,1,1,0,10000,90,"Distance travelled over intervals (millimeters)."),
+    DT("active-minutes","activity","interval_start",1,1,1,0,10000,14,"Active minutes bucketed by activity level."),
+    DT("active-zone-minutes","activity","interval_start",1,1,1,0,10000,90,"Minutes spent in fat-burn / cardio / peak heart-rate zones."),
+    DT("activity-level","activity","interval_start",1,1,1,0,10000,90,"Discrete activity-level segments (still, walking, running, ...)."),
+    DT("altitude","activity","interval_start",1,1,1,0,10000,90,"Altitude readings over intervals (meters)."),
+    DT("sedentary-period","activity","interval_start",1,1,1,0,10000,90,"Continuous sedentary (inactive) periods."),
+    DT("swim-lengths-data","activity","interval_start",1,1,1,0,10000,90,"Swim pool-length counts per interval."),
+    DT("time-in-heart-rate-zone","activity","interval_start",1,1,1,0,10000,90,"Time spent in each heart-rate zone."),
+    DT("heart-rate","cardiac","sample_physical",1,1,1,0,10000,14,"Instantaneous heart-rate samples (BPM)."),
+    DT("weight","body","sample_physical",1,1,1,1,10000,90,"Body weight samples (kilograms)."),
+    DT("height","body","sample_physical",1,0,0,0,10000,90,"Height samples (meters)."),
+    DT("body-fat","body","sample_physical",1,1,1,0,10000,90,"Body fat percentage samples."),
+    DT("blood-glucose","nutrition","sample_physical",1,1,1,0,10000,90,"Blood glucose samples."),
+    DT("core-body-temperature","temperature","sample_physical",1,1,1,0,10000,90,"Core body temperature samples (Celsius)."),
+    DT("heart-rate-variability","cardiac","sample_physical",1,0,0,0,10000,90,"HRV (RMSSD) samples in milliseconds."),
+    DT("oxygen-saturation","oxygen","sample_physical",1,0,0,0,10000,90,"Blood oxygen saturation (SpO2) samples, percentage."),
+    DT("respiratory-rate-sleep-summary","respiratory","sample_physical",1,0,0,0,10000,90,"Per-sleep-stage respiratory rate summary (breaths/min)."),
+    DT("vo2-max","activity","sample_physical",1,0,0,0,10000,90,"VO2 max samples (ml/min/kg)."),
+    DT("run-vo2-max","activity","sample_physical",1,1,1,0,10000,90,"Running-specific VO2 max samples (ml/min/kg)."),
+    DT("daily-resting-heart-rate","cardiac","daily",1,0,0,0,10000,90,"Daily resting heart rate (BPM)."),
+    DT("daily-heart-rate-variability","cardiac","daily",1,0,0,0,10000,90,"Daily HRV aggregate (RMSSD avg, ms)."),
+    DT("daily-heart-rate-zones","cardiac","daily",1,0,0,0,10000,90,"Daily time-in-heart-rate-zone aggregate."),
+    DT("daily-oxygen-saturation","oxygen","daily",1,0,0,0,10000,90,"Daily SpO2 aggregate (percentage avg)."),
+    DT("daily-respiratory-rate","respiratory","daily",1,0,0,0,10000,90,"Daily respiratory rate aggregate (breaths/min)."),
+    DT("daily-sleep-temperature-derivations","sleep","daily",1,0,0,0,10000,90,"Nightly skin/sleep temperature deviation from baseline (Celsius)."),
+    DT("daily-vo2-max","activity","daily",1,0,0,0,10000,90,"Daily VO2 max aggregate (ml/min/kg)."),
+    DT("sleep","sleep","interval_end",1,0,0,1,25,90,"Sleep sessions with stages and summary."),
+    DT("exercise","activity","interval_civil_start",1,0,0,1,25,90,"Exercise sessions with type, duration, and metrics."),
+    DT("hydration-log","nutrition","interval_civil_start",1,1,1,1,10000,90,"Hydration events (time only)."),
+    DT("nutrition-log","nutrition","interval_civil_start",1,1,1,1,10000,90,"Meal events (meal type and time only)."),
+    DT("irregular-rhythm-notification","clinical","interval_civil_start",1,0,0,0,10000,90,"Irregular rhythm (AFib) notification events."),
+    DT("electrocardiogram","clinical","interval_start",1,0,0,0,10000,90,"ECG recordings with classification and signal."),
+    DT("food","nutrition","none",1,0,0,0,10000,90,"Reference catalog of foods."),
+    DT("food-measurement-unit","nutrition","none",1,0,0,0,10000,90,"Reference catalog of food measurement units."),
+    DT("floors","activity","interval_start",0,1,1,0,10000,90,"Floors climbed aggregates."),
+    DT("total-calories","nutrition","interval_start",0,1,1,0,10000,14,"Total (resting + active) calories burned aggregates."),
+    DT("calories-in-heart-rate-zone","cardiac","interval_start",0,1,1,0,10000,14,"Calories burned per heart-rate zone aggregates."),
 };
 #define NUM_TYPES 39
 
@@ -105,6 +105,16 @@ static void filter_name(const char *id, char *out, size_t out_size) {
         out[i] = (id[i] == '-') ? '_' : id[i];
     }
     out[i] = '\0';
+}
+
+static int valid_segment(const char *s) {
+    if (!s || !*s) return 0;
+    for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+        int ok = (*p >= 'A' && *p <= 'Z') || (*p >= 'a' && *p <= 'z') ||
+                 (*p >= '0' && *p <= '9') || *p == '-' || *p == '_';
+        if (!ok) return 0;
+    }
+    return 1;
 }
 
 static void url_encode(const char *src, char *dst, size_t dst_size) {
@@ -198,9 +208,12 @@ static char *handle_describe_data_type(cJSON *args) {
 }
 
 static char *handle_api_get(AuthState *auth, const char *path) {
-    char url[512];
-    snprintf(url, sizeof(url), "%s/%s", BASE_URL, path);
+    size_t len = strlen(BASE_URL) + 1 + strlen(path) + 1;
+    char *url = malloc(len);
+    if (!url) return strdup("{\"error\":\"out of memory\"}");
+    snprintf(url, len, "%s/%s", BASE_URL, path);
     char *resp = auth_api_get(auth, url);
+    free(url);
     if (!resp) return strdup("{\"error\":\"API request failed\"}");
     return resp;
 }
@@ -208,20 +221,29 @@ static char *handle_api_get(AuthState *auth, const char *path) {
 static char *handle_list_data_points(AuthState *auth, cJSON *args) {
     const char *dt = cJSON_GetStringValue(cJSON_GetObjectItem(args, "data_type"));
     if (!dt) return strdup("{\"error\":\"Missing data_type\"}");
-
-    char url[1024];
-    snprintf(url, sizeof(url), "%s/dataTypes/%s/dataPoints", BASE_URL, dt);
+    if (!valid_segment(dt)) return strdup("{\"error\":\"data_type must consist of letters, digits, '-', or '_'\"}");
 
     const char *filter = cJSON_GetStringValue(cJSON_GetObjectItem(args, "filter"));
+    size_t encoded_len = filter ? strlen(filter) * 3 + 1 : 0;
+    size_t len = strlen(BASE_URL) + strlen("/dataTypes//dataPoints") + strlen(dt) + 1;
+    if (filter) len += strlen("?filter=") + encoded_len;
+    char *url = malloc(len);
+    if (!url) return strdup("{\"error\":\"out of memory\"}");
+    snprintf(url, len, "%s/dataTypes/%s/dataPoints", BASE_URL, dt);
     if (filter) {
-        char encoded[2048];
-        url_encode(filter, encoded, sizeof(encoded));
-        char tmp[3072];
-        snprintf(tmp, sizeof(tmp), "%s?filter=%s", url, encoded);
-        strcpy(url, tmp);
+        char *encoded = malloc(encoded_len);
+        if (!encoded) {
+            free(url);
+            return strdup("{\"error\":\"out of memory\"}");
+        }
+        url_encode(filter, encoded, encoded_len);
+        size_t used = strlen(url);
+        snprintf(url + used, len - used, "?filter=%s", encoded);
+        free(encoded);
     }
 
     char *resp = auth_api_get(auth, url);
+    free(url);
     if (!resp) return strdup("{\"error\":\"API request failed\"}");
     return resp;
 }
@@ -259,9 +281,16 @@ static char *dispatch_tool(AuthState *auth, const char *name, cJSON *args) {
     if (strcmp(name, "get_data_point") == 0) {
         const char *dt = cJSON_GetStringValue(cJSON_GetObjectItem(args, "data_type"));
         const char *id = cJSON_GetStringValue(cJSON_GetObjectItem(args, "data_point_id"));
-        char path[512];
-        snprintf(path, sizeof(path), "dataTypes/%s/dataPoints/%s", dt ? dt : "", id ? id : "");
-        return handle_api_get(auth, path);
+        if (!valid_segment(dt) || !valid_segment(id)) {
+            return strdup("{\"error\":\"data_type and data_point_id must be URL path segments\"}");
+        }
+        size_t len = strlen("dataTypes//dataPoints/") + strlen(dt) + strlen(id) + 1;
+        char *path = malloc(len);
+        if (!path) return strdup("{\"error\":\"out of memory\"}");
+        snprintf(path, len, "dataTypes/%s/dataPoints/%s", dt, id);
+        char *out = handle_api_get(auth, path);
+        free(path);
+        return out;
     }
     if (strcmp(name, "get_profile") == 0) return handle_api_get(auth, "profile");
     if (strcmp(name, "get_settings") == 0) return handle_api_get(auth, "settings");
@@ -272,9 +301,14 @@ static char *dispatch_tool(AuthState *auth, const char *name, cJSON *args) {
     if (strcmp(name, "add_weight_sample") == 0) return handle_add_weight_sample(auth, args);
     if (strcmp(name, "export_exercise_tcx") == 0) {
         const char *id = cJSON_GetStringValue(cJSON_GetObjectItem(args, "data_point_id"));
-        char path[512];
-        snprintf(path, sizeof(path), "dataTypes/exercise/dataPoints/%s:exportExerciseTcx?alt=media", id ? id : "");
-        return handle_api_get(auth, path);
+        if (!valid_segment(id)) return strdup("{\"error\":\"data_point_id must be a URL path segment\"}");
+        size_t len = strlen("dataTypes/exercise/dataPoints/:exportExerciseTcx?alt=media") + strlen(id) + 1;
+        char *path = malloc(len);
+        if (!path) return strdup("{\"error\":\"out of memory\"}");
+        snprintf(path, len, "dataTypes/exercise/dataPoints/%s:exportExerciseTcx?alt=media", id);
+        char *out = handle_api_get(auth, path);
+        free(path);
+        return out;
     }
     if (strcmp(name, "today") == 0 || strcmp(name, "yesterday") == 0 || strcmp(name, "summary") == 0) {
         return strdup("{\"info\":\"Daily summary requires multiple parallel API calls. Use Rust/Go/Python for full implementation.\"}");

@@ -22,11 +22,12 @@ const DATA_TYPES: string[] = [...LISTABLE_TYPES];
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
+    <meta name="description" content="Raw Google Health API inspector for data types, filters, payloads, and response debugging." />
     <title>Google Health — RAW Inspector</title>
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='34' fill='%23d71921'/%3E%3C/svg%3E"
-    />
+    <meta name="theme-color" content="#000000" />
+    <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   </head>
   <body>
     <TopBar page="inspector" />
@@ -249,12 +250,12 @@ const DATA_TYPES: string[] = [...LISTABLE_TYPES];
         gap: 12px;
       }
 
-      .point-card {
+      :global(.point-card) {
         padding: 16px;
         border-radius: 2px;
         background: var(--panel-2);
       }
-      .point-header {
+      :global(.point-header) {
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -262,14 +263,14 @@ const DATA_TYPES: string[] = [...LISTABLE_TYPES];
         gap: 8px;
         margin-bottom: 10px;
       }
-      .point-id {
+      :global(.point-id) {
         font-size: 12px;
         color: var(--text-dim);
         margin-right: 8px;
         min-width: 0;
         overflow-wrap: anywhere;
       }
-      .point-type-badge {
+      :global(.point-type-badge) {
         background: transparent;
         border: 1px solid var(--border-hover);
         padding: 2px 8px;
@@ -280,7 +281,7 @@ const DATA_TYPES: string[] = [...LISTABLE_TYPES];
         color: var(--text);
       }
 
-      .delete-btn {
+      :global(.delete-btn) {
         color: var(--accent-text);
         border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
         padding: 4px 10px;
@@ -290,12 +291,12 @@ const DATA_TYPES: string[] = [...LISTABLE_TYPES];
         background: transparent;
         border-radius: 2px;
       }
-      .delete-btn:hover {
+      :global(.delete-btn):hover {
         background: color-mix(in srgb, var(--accent) 12%, transparent);
         color: var(--accent-text);
       }
 
-      .point-json {
+      :global(.point-json) {
         background: var(--bg);
         border: 1px solid var(--border);
         padding: 12px;
@@ -306,11 +307,11 @@ const DATA_TYPES: string[] = [...LISTABLE_TYPES];
         max-height: 240px;
       }
 
-      .empty-msg, .error-msg {
+      :global(.empty-msg), :global(.error-msg) {
         margin: 20px 0;
         text-align: center;
       }
-      .error-msg { color: var(--accent-text); }
+      :global(.error-msg) { color: var(--accent-text); }
     </style>
   </body>
 </html>

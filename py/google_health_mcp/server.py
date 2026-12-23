@@ -596,12 +596,28 @@ def prompt_workout_summary(days: str = "7") -> str:
 
 # ─── Entry point ──────────────────────────────────────────────────────────────
 
+def _host_only(value: str) -> str:
+    v = value.strip().lower()
+    if v.startswith("["):
+        close = v.find("]")
+        return v[1:close] if close != -1 else ""
+    if v.count(":") == 1:
+        return v.split(":", 1)[0]
+    return v
+
+
 class ApiKeyMiddleware(BaseHTTPMiddleware):
-    def __init__(self, app, api_key: str):
+    def __init__(self, app, api_key: str, configured_host: str):
         super().__init__(app)
         self._api_key = api_key.encode()
+        self._allowed_hosts = {"localhost", "127.0.0.1", "::1", _host_only(configured_host)}
+        if public_host := os.environ.get("PUBLIC_HOST"):
+            self._allowed_hosts.add(_host_only(public_host))
 
     async def dispatch(self, request: Request, call_next):
+        host = _host_only(request.headers.get("host", ""))
+        if not host or host not in self._allowed_hosts:
+            return JSONResponse({"error": "Invalid Host header"}, status_code=421)
         if request.url.path == "/health":
             return await call_next(request)
         auth_header = request.headers.get("authorization", "")
@@ -627,7 +643,7 @@ def main():
         port = int(os.environ.get("PORT", "3000"))
         app = server.streamable_http_app(host=host)
         app.add_route("/health", health)
-        app.add_middleware(ApiKeyMiddleware, api_key=api_key)
+        app.add_middleware(ApiKeyMiddleware, api_key=api_key, configured_host=host)
         import uvicorn
         uvicorn.run(app, host=host, port=port, log_level="info")
     else:

@@ -50,14 +50,51 @@ export function buildFilter(dataType: string, since: string, until?: string): st
   return f;
 }
 
-export function dateObj(d: Date) { return { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate() }; }
+export function dateObj(d: Date) { return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() }; }
+
+// Civil dates are represented as UTC-midnight Date objects. Using local midnight
+// plus toISOString() shifts the date in every non-UTC timezone.
 export function parseDate(s: string): Date {
-  const d = new Date(s + "T00:00:00");
-  if (isNaN(d.getTime())) throw new Error(`Invalid date '${s}': expected YYYY-MM-DD`);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) throw new Error(`Invalid date '${s}': expected YYYY-MM-DD`);
+  const year = Number(m[1]), month = Number(m[2]), day = Number(m[3]);
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) {
+    throw new Error(`Invalid date '${s}': expected YYYY-MM-DD`);
+  }
   return d;
 }
-export function addDays(d: Date, n: number) { const r = new Date(d); r.setDate(r.getDate() + n); return r; }
+
+export function todayCivil(): Date {
+  const now = new Date();
+  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+}
+
+export function addDays(d: Date, n: number) {
+  const r = new Date(d);
+  r.setUTCDate(r.getUTCDate() + n);
+  return r;
+}
 export function fmt(d: Date) { return d.toISOString().slice(0, 10); }
+
+const RFC3339_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+export function validRfc3339(value: string): boolean {
+  const m = RFC3339_RE.exec(value);
+  if (!m) return false;
+  const [, ys, ms, ds, hh, mm, ss] = m;
+  if (Number(hh) > 23 || Number(mm) > 59 || Number(ss) > 59) return false;
+  try {
+    parseDate(`${ys}-${ms}-${ds}`);
+  } catch {
+    return false;
+  }
+  return !Number.isNaN(Date.parse(value));
+}
+
+export function validUtcOffset(s: unknown): s is string {
+  return typeof s === "string" && /^[+-]?\d+(?:\.\d{1,9})?s$/.test(s);
+}
+
 function round1(n: number) { return Math.round(n * 10) / 10; }
 function round2(n: number) { return Math.round(n * 100) / 100; }
 export const num = (v: any): number => typeof v === "number" ? v : typeof v === "string" ? parseFloat(v) || 0 : 0;
@@ -236,7 +273,7 @@ reg("rollup_data_points", "Aggregate data points into time buckets. Body: range 
   if (a.page_size) body.pageSize = a.page_size;
   if (a.page_token) body.pageToken = a.page_token;
   if (a.data_source_family) body.dataSourceFamily = a.data_source_family;
-  try { const v = await auth.apiPost(`${BASE}/dataTypes/${a.data_type}/dataPoints:rollUp`, body); paginationHint(v); if (!a.raw) simplify(v); return ok(v); }
+  try { const v = await auth.apiPostIdempotent(`${BASE}/dataTypes/${a.data_type}/dataPoints:rollUp`, body); paginationHint(v); if (!a.raw) simplify(v); return ok(v); }
   catch (e: any) { return apiErr(e.message); }
 });
 
@@ -250,7 +287,7 @@ reg("daily_rollup_data_points", "Aggregate data points into daily buckets using 
     if (a.page_size) body.pageSize = a.page_size;
     if (a.page_token) body.pageToken = a.page_token;
     if (a.data_source_family) body.dataSourceFamily = a.data_source_family;
-    const v = await auth.apiPost(`${BASE}/dataTypes/${a.data_type}/dataPoints:dailyRollUp`, body);
+    const v = await auth.apiPostIdempotent(`${BASE}/dataTypes/${a.data_type}/dataPoints:dailyRollUp`, body);
     paginationHint(v); if (!a.raw) simplify(v);
     return ok(v);
   } catch (e: any) { return e.message.includes("Invalid date") ? err(e.message) : apiErr(e.message); }
@@ -268,8 +305,11 @@ reg("create_data_point", "Create a new data point. Supported types: sleep, exerc
 
 reg("add_weight_sample", "Add a weight measurement in kg.", {"properties": {"dry_run": {"description": "If true, show the API request that would be made without executing it.","type": ["boolean","null"]},"timestamp": {"description": "Timestamp in RFC3339 format (defaults to current time if omitted)","type": ["string","null"]},"utc_offset": {"description": "UTC offset string (e.g. \"0s\", \"3600s\"). Default \"0s\".","type": ["string","null"]},"weight_kg": {"description": "Weight in kilograms (e.g. 70.0)","type": "number"}},"required": ["weight_kg"],"type": "object"}, async (auth, a) => {
   if (a.weight_kg <= 0 || a.weight_kg > 500) return err("weight_kg must be between 0 and 500 kg");
+  if (a.timestamp && !validRfc3339(a.timestamp)) return err("Invalid timestamp RFC3339");
   const ts = a.timestamp || new Date().toISOString();
-  const body = { weight: { sampleTime: { physicalTime: ts, utcOffset: a.utc_offset || "0s" }, weightGrams: Math.round(a.weight_kg * 1000) } };
+  const off = a.utc_offset || "0s";
+  if (!validUtcOffset(off)) return err("utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\"");
+  const body = { weight: { sampleTime: { physicalTime: ts, utcOffset: off }, weightGrams: Math.round(a.weight_kg * 1000) } };
   const url = `${BASE}/dataTypes/weight/dataPoints`;
   if (a.dry_run) return ok({ dry_run: true, method: "POST", url, body });
   try { const v = await auth.apiPost(url, body); auth.cache.clear(); return ok(v); }
@@ -277,10 +317,14 @@ reg("add_weight_sample", "Add a weight measurement in kg.", {"properties": {"dry
 });
 
 reg("add_hydration_log", "Log a hydration event (time of drinking). Note: Google Health API v4 does not support recording volume.", {"properties": {"dry_run": {"description": "If true, show the API request that would be made without executing it.","type": ["boolean","null"]},"end_time": {"description": "End timestamp in RFC3339 format (defaults to start_time)","type": ["string","null"]},"start_time": {"description": "Start timestamp in RFC3339 format (defaults to current time)","type": ["string","null"]},"utc_offset": {"description": "UTC offset string (e.g. \"0s\", \"3600s\"). Default \"0s\".","type": ["string","null"]}},"type": "object"}, async (auth, a) => {
+  if (a.start_time && !validRfc3339(a.start_time)) return err("Invalid start_time RFC3339");
+  if (a.end_time && !validRfc3339(a.end_time)) return err("Invalid end_time RFC3339");
   const start = a.start_time || new Date().toISOString();
   let end = a.end_time || start;
   if (start === end) end = new Date(new Date(start).getTime() + 60000).toISOString();
+  if (new Date(start) >= new Date(end)) return err("end_time must be after start_time");
   const off = a.utc_offset || "0s";
+  if (!validUtcOffset(off)) return err("utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\"");
   const body = { hydrationLog: { interval: { startTime: start, startUtcOffset: off, endTime: end, endUtcOffset: off } } };
   const url = `${BASE}/dataTypes/hydration-log/dataPoints`;
   if (a.dry_run) return ok({ dry_run: true, method: "POST", url, body });
@@ -289,8 +333,11 @@ reg("add_hydration_log", "Log a hydration event (time of drinking). Note: Google
 });
 
 reg("add_sleep_session", "Log a sleep session specifying start and end times. The API does not support titles/notes on sleep sessions.", {"properties": {"dry_run": {"description": "If true, show the API request without executing it.","type": ["boolean","null"]},"end_time": {"description": "End timestamp in RFC3339 format (e.g. 2026-07-26T07:00:00Z)","type": "string"},"start_time": {"description": "Start timestamp in RFC3339 format (e.g. 2026-07-25T23:00:00Z)","type": "string"},"utc_offset": {"description": "UTC offset string (e.g. \"0s\", \"3600s\"). Default \"0s\".","type": ["string","null"]}},"required": ["start_time","end_time"],"type": "object"}, async (auth, a) => {
+  if (!validRfc3339(a.start_time)) return err("Invalid start_time RFC3339");
+  if (!validRfc3339(a.end_time)) return err("Invalid end_time RFC3339");
   if (new Date(a.start_time) >= new Date(a.end_time)) return err("end_time must be after start_time");
   const off = a.utc_offset || "0s";
+  if (!validUtcOffset(off)) return err("utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\"");
   const body = { sleep: { interval: { startTime: a.start_time, startUtcOffset: off, endTime: a.end_time, endUtcOffset: off } } };
   const url = `${BASE}/dataTypes/sleep/dataPoints`;
   if (a.dry_run) return ok({ dry_run: true, method: "POST", url, body });
@@ -299,8 +346,11 @@ reg("add_sleep_session", "Log a sleep session specifying start and end times. Th
 });
 
 reg("add_exercise_session", "Log an exercise session (workout). Exercise types: RUNNING, WALKING, CYCLING, STRENGTH_TRAINING, SWIMMING, YOGA, TREADMILL, HIIT, etc. The API does not support titles/notes on exercise sessions.", {"properties": {"dry_run": {"description": "If true, show the API request without executing it.","type": ["boolean","null"]},"end_time": {"description": "End timestamp in RFC3339 format (e.g. 2026-07-26T10:30:00Z)","type": "string"},"exercise_type": {"description": "Exercise type (e.g. RUNNING, WALKING, CYCLING, STRENGTH_TRAINING, SWIMMING)","type": "string"},"start_time": {"description": "Start timestamp in RFC3339 format (e.g. 2026-07-26T10:00:00Z)","type": "string"},"utc_offset": {"description": "UTC offset string (e.g. \"0s\", \"3600s\"). Default \"0s\".","type": ["string","null"]}},"required": ["exercise_type","start_time","end_time"],"type": "object"}, async (auth, a) => {
+  if (!validRfc3339(a.start_time)) return err("Invalid start_time RFC3339");
+  if (!validRfc3339(a.end_time)) return err("Invalid end_time RFC3339");
   if (new Date(a.start_time) >= new Date(a.end_time)) return err("end_time must be after start_time");
   const off = a.utc_offset || "0s";
+  if (!validUtcOffset(off)) return err("utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\"");
   const body = { exercise: { exerciseType: a.exercise_type.toUpperCase(), interval: { startTime: a.start_time, startUtcOffset: off, endTime: a.end_time, endUtcOffset: off } } };
   const url = `${BASE}/dataTypes/exercise/dataPoints`;
   if (a.dry_run) return ok({ dry_run: true, method: "POST", url, body });
@@ -311,10 +361,14 @@ reg("add_exercise_session", "Log an exercise session (workout). Exercise types: 
 reg("add_nutrition_log", "Log a meal by type and time. The API only supports mealType and interval; nutrient details and food names are not supported.", {"properties": {"dry_run": {"description": "If true, show the API request without executing it.","type": ["boolean","null"]},"end_time": {"description": "End timestamp in RFC3339 format (defaults to start_time + 30min)","type": ["string","null"]},"meal_type": {"description": "Meal type: BREAKFAST, LUNCH, DINNER, SNACK","type": "string"},"start_time": {"description": "Start timestamp in RFC3339 format (defaults to current time)","type": ["string","null"]},"utc_offset": {"description": "UTC offset string (e.g. \"0s\", \"3600s\"). Default \"0s\".","type": ["string","null"]}},"required": ["meal_type"],"type": "object"}, async (auth, a) => {
   const valid = ["BREAKFAST","LUNCH","DINNER","SNACK"];
   if (!valid.includes(a.meal_type?.toUpperCase())) return err("meal_type must be one of: BREAKFAST, LUNCH, DINNER, SNACK");
+  if (a.start_time && !validRfc3339(a.start_time)) return err("Invalid start_time RFC3339");
+  if (a.end_time && !validRfc3339(a.end_time)) return err("Invalid end_time RFC3339");
   const start = a.start_time || new Date().toISOString();
   let end = a.end_time || start;
   if (start === end) end = new Date(new Date(start).getTime() + 1800000).toISOString();
+  if (new Date(start) >= new Date(end)) return err("end_time must be after start_time");
   const off = a.utc_offset || "0s";
+  if (!validUtcOffset(off)) return err("utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\"");
   const body = { nutritionLog: { mealType: a.meal_type.toUpperCase(), interval: { startTime: start, startUtcOffset: off, endTime: end, endUtcOffset: off } } };
   const url = `${BASE}/dataTypes/nutrition-log/dataPoints`;
   if (a.dry_run) return ok({ dry_run: true, method: "POST", url, body });
@@ -337,7 +391,7 @@ reg("delete_data_point", "Delete a single data point by its data type and data p
   const bad = segErr(a.data_type, "data_type") || pointIdErr(a.data_point_id);
   if (bad) return bad;
   const name = a.data_point_id.startsWith("users/") ? a.data_point_id : `users/me/dataTypes/${a.data_type}/dataPoints/${a.data_point_id}`;
-  try { const v = await auth.apiPost(`${BASE}/dataTypes/${a.data_type}/dataPoints:batchDelete`, { names: [name] }); auth.cache.clear(); return ok(v); }
+  try { const v = await auth.apiPostIdempotent(`${BASE}/dataTypes/${a.data_type}/dataPoints:batchDelete`, { names: [name] }); auth.cache.clear(); return ok(v); }
   catch (e: any) { return apiErr(e.message); }
 });
 
@@ -347,7 +401,7 @@ reg("batch_delete_data_points", "Delete multiple data points by their full resou
   for (const n of a.names || []) {
     if (!RESOURCE_NAME_RE.test(n)) return err(`names must have the form users/{user}/dataTypes/{type}/dataPoints/{id}: ${JSON.stringify(n)}`);
   }
-  try { const v = await auth.apiPost(`${BASE}/dataTypes/${a.data_type}/dataPoints:batchDelete`, { names: a.names }); auth.cache.clear(); return ok(v); }
+  try { const v = await auth.apiPostIdempotent(`${BASE}/dataTypes/${a.data_type}/dataPoints:batchDelete`, { names: a.names }); auth.cache.clear(); return ok(v); }
   catch (e: any) { return apiErr(e.message); }
 });
 
@@ -371,7 +425,7 @@ reg("delete_by_filter", "Delete all data points matching a filter. Use with caut
   let deleted = 0;
   for (let i = 0; i < names.length; i += 10000) {
     const chunk = names.slice(i, i + 10000);
-    try { await auth.apiPost(`${BASE}/dataTypes/${a.data_type}/dataPoints:batchDelete`, { names: chunk }); deleted += chunk.length; }
+    try { await auth.apiPostIdempotent(`${BASE}/dataTypes/${a.data_type}/dataPoints:batchDelete`, { names: chunk }); deleted += chunk.length; }
     catch (e: any) { return ok({ deleted_count: deleted, error: `Batch delete failed after ${deleted}: ${e.message}` }); }
   }
   auth.cache.clear();
@@ -427,7 +481,7 @@ reg("get_temperature_summary", "Get core body temperature and daily sleep temper
       auth.apiGet(`${BASE}/dataTypes/core-body-temperature/dataPoints?filter=${enc(`core_body_temperature.sample_time.physical_time >= "${a.start_date}T00:00:00Z" AND core_body_temperature.sample_time.physical_time < "${endExcl}T00:00:00Z"`)}&pageSize=100`).catch(() => null),
       auth.apiGet(`${BASE}/dataTypes/daily-sleep-temperature-derivations/dataPoints?filter=${enc(`daily_sleep_temperature_derivations.date >= "${a.start_date}" AND daily_sleep_temperature_derivations.date < "${endExcl}"`)}&pageSize=100`).catch(() => null),
     ]);
-    return ok({ period: { start_date: a.start_date, end_date: a.end_date }, core_body_temperature: core, daily_sleep_temperature_derivations: sleepTemp });
+    return ok({ period: { start_date: a.start_date, end_date: a.end_date }, core_body_temperature: core, daily_sleep_temperature_derivations: sleepTemp, note: "Google Health API v4 core-body-temperature is read-only; entries are synced automatically from connected wearables." });
   } catch (e: any) { return e.message.includes("Invalid date") ? err(e.message) : apiErr(e.message); }
 });
 
@@ -438,7 +492,7 @@ reg("get_trends", "Get daily time series for a health metric over a date range. 
     const start = parseDate(a.start_date), end = parseDate(a.end_date);
     if (start > end) return err("end_date must be on or after start_date");
     const body = { range: { start: { date: dateObj(start) }, end: { date: dateObj(addDays(end, 1)) } }, windowSizeDays: 1 };
-    const v = await auth.apiPost(`${BASE}/dataTypes/${a.data_type}/dataPoints:dailyRollUp`, body);
+    const v = await auth.apiPostIdempotent(`${BASE}/dataTypes/${a.data_type}/dataPoints:dailyRollUp`, body);
     const camel = a.data_type.replace(/-/g, "_").replace(/_([a-z])/g, (_: any, c: string) => c.toUpperCase());
     const series = (v.rollupDataPoints || []).map((p: any) => ({
       date: p.civilStartTime?.date ? `${p.civilStartTime.date.year}-${String(p.civilStartTime.date.month).padStart(2,"0")}-${String(p.civilStartTime.date.day).padStart(2,"0")}` : "",
@@ -469,7 +523,7 @@ async function periodSummary(auth: AuthState, start: Date, end: Date): Promise<a
   const days = Math.round((end.getTime() - start.getTime()) / 86400000) + 1;
   const metrics = [["steps","countSum"],["active-energy-burned","kcalSum"],["total-calories","kcalSum"],["distance","millimetersSum"],["floors","countSum"],["heart-rate","beatsPerMinuteAvg"]];
   const rollups = await Promise.all(metrics.map(([dt]) =>
-    auth.apiPost(`${BASE}/dataTypes/${dt}/dataPoints:dailyRollUp`, { range: { start: { date: dateObj(start) }, end: { date: dateObj(addDays(end, 1)) } } }).catch(() => null)
+    auth.apiPostIdempotent(`${BASE}/dataTypes/${dt}/dataPoints:dailyRollUp`, { range: { start: { date: dateObj(start) }, end: { date: dateObj(addDays(end, 1)) } } }).catch(() => null)
   ));
   const sum = (i: number, path: string) => (rollups[i]?.rollupDataPoints || []).reduce((s: number, p: any) => s + num(getPath(p, path)), 0);
   const avg = (i: number, path: string) => { const pts = rollups[i]?.rollupDataPoints || []; const vals = pts.map((p: any) => num(getPath(p, path))).filter((v: number) => v > 0); return vals.length ? vals.reduce((a: number, b: number) => a + b, 0) / vals.length : 0; };
@@ -532,7 +586,7 @@ function getPath(obj: any, path: string): any {
 
 reg("get_hrv_recovery_trend", "Analyze HRV (Heart Rate Variability) and resting heart rate trends over past N days to evaluate physical recovery status.", {"properties": {"days": {"description": "Number of past days to analyze (default 14, max 90)","type": ["integer","null"]},"end_date": {"description": "End date (YYYY-MM-DD, defaults to today)","type": ["string","null"]}},"type": "object"}, async (auth, a) => {
   const daysCount = Math.min(Math.max(a.days || 14, 1), 90);
-  const end = a.end_date ? parseDate(a.end_date) : new Date();
+  const end = a.end_date ? parseDate(a.end_date) : todayCivil();
   const start = addDays(end, -(daysCount - 1));
   const endExcl = fmt(addDays(end, 1));
   const [hrvResp, rhrResp] = await Promise.all([
@@ -624,7 +678,7 @@ async function buildDailySummary(auth: AuthState, date: Date): Promise<any> {
 
   for (const [dt, field, key] of ROLLUP_SPECS) {
     allTasks.push(async () => {
-      try { const v = await auth.apiPost(`${BASE}/dataTypes/${dt}/dataPoints:dailyRollUp`, body); summary[key] = v.rollupDataPoints?.[0]?.[field] ?? null; }
+      try { const v = await auth.apiPostIdempotent(`${BASE}/dataTypes/${dt}/dataPoints:dailyRollUp`, body); summary[key] = v.rollupDataPoints?.[0]?.[field] ?? null; }
       catch (e: any) { errors.push(`${dt}: ${e.message}`); }
     });
   }
@@ -644,7 +698,7 @@ async function buildDailySummary(auth: AuthState, date: Date): Promise<any> {
   allTasks.push(async () => {
     try {
       const v = await auth.apiGet(`${BASE}/dataTypes/sleep/dataPoints?filter=${enc(`sleep.interval.civil_end_time >= "${ds}" AND sleep.interval.civil_end_time < "${ns}"`)}&pageSize=5`);
-      const sleeps = (v.dataPoints || []).map((p: any) => p.sleep).filter(Boolean).map((s: any) => ({ start: s.interval?.startTime, end: s.interval?.endTime, type: s.type, stages: s.stages, summary: s.summary, metadata: s.metadata }));
+      const sleeps = (v.dataPoints || []).map((p: any) => p.sleep).filter(Boolean).map((s: any) => ({ start: s.interval?.startTime, end: s.interval?.endTime, startUtcOffset: s.interval?.startUtcOffset, endUtcOffset: s.interval?.endUtcOffset, type: s.type, stages: s.stages, summary: s.summary, metadata: s.metadata }));
       if (sleeps.length) summary.sleep = sleeps;
     } catch (e: any) { errors.push(`sleep: ${e.message}`); }
   });
@@ -652,7 +706,7 @@ async function buildDailySummary(auth: AuthState, date: Date): Promise<any> {
   allTasks.push(async () => {
     try {
       const v = await auth.apiGet(`${BASE}/dataTypes/exercise/dataPoints?filter=${enc(`exercise.interval.civil_start_time >= "${ds}" AND exercise.interval.civil_start_time < "${ns}"`)}&pageSize=25`);
-      const ex = (v.dataPoints || []).map((p: any) => p.exercise).filter(Boolean).map((e: any) => ({ type: e.exerciseType, name: e.displayName, start: e.interval?.startTime, end: e.interval?.endTime, duration: e.activeDuration, metrics: e.metricsSummary }));
+      const ex = (v.dataPoints || []).map((p: any) => p.exercise).filter(Boolean).map((e: any) => ({ type: e.exerciseType, name: e.displayName, start: e.interval?.startTime, end: e.interval?.endTime, startUtcOffset: e.interval?.startUtcOffset, endUtcOffset: e.interval?.endUtcOffset, duration: e.activeDuration, metrics: e.metricsSummary, metadata: e.exerciseMetadata }));
       if (ex.length) summary.exercise = ex;
     } catch (e: any) { errors.push(`exercise: ${e.message}`); }
   });
@@ -686,9 +740,9 @@ async function dailySummary(auth: AuthState, date: Date): Promise<ToolResult> {
 }
 
 reg("summary", "Full health summary for any date: steps, heart rate (avg/min/max/resting), calories (active/total), distance, active minutes, active zone minutes, floors, sleep (stages + summary), exercises, HRV, SpO2, respiratory rate, sleep temperature, weight, VO2max, nutrition, hydration, sedentary periods, activity levels. `today` and `yesterday` are shortcuts for this tool. Per-metric fetch failures, if any, are listed in `_errors`.", {"properties": {"date": {"description": "Date in YYYY-MM-DD format. Defaults to today (server local time) if omitted.","type": ["string","null"]}},"type": "object"}, async (auth, a) => {
-  const date = a.date ? parseDate(a.date) : new Date();
+  const date = a.date ? parseDate(a.date) : todayCivil();
   return dailySummary(auth, date);
 });
 
-reg("today", "Get a full health summary for today: steps, heart rate (avg/min/max/resting), calories (active/total), distance, active minutes, active zone minutes, floors, sleep (stages + summary), exercises, HRV, SpO2, respiratory rate, sleep temperature, weight, sedentary periods.", {"properties": {},"type": "object"}, async (auth) => dailySummary(auth, new Date()));
-reg("yesterday", "Get a full health summary for yesterday: steps, heart rate (avg/min/max/resting), calories (active/total), distance, active minutes, active zone minutes, floors, sleep (stages + summary), exercises, HRV, SpO2, respiratory rate, sleep temperature, weight, sedentary periods.", {"properties": {},"type": "object"}, async (auth) => dailySummary(auth, addDays(new Date(), -1)));
+reg("today", "Get a full health summary for today: steps, heart rate (avg/min/max/resting), calories (active/total), distance, active minutes, active zone minutes, floors, sleep (stages + summary), exercises, HRV, SpO2, respiratory rate, sleep temperature, weight, sedentary periods.", {"properties": {},"type": "object"}, async (auth) => dailySummary(auth, todayCivil()));
+reg("yesterday", "Get a full health summary for yesterday: steps, heart rate (avg/min/max/resting), calories (active/total), distance, active minutes, active zone minutes, floors, sleep (stages + summary), exercises, HRV, SpO2, respiratory rate, sleep temperature, weight, sedentary periods.", {"properties": {},"type": "object"}, async (auth) => dailySummary(auth, addDays(todayCivil(), -1)));

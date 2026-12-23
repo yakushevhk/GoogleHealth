@@ -9,7 +9,10 @@ use rust_mcp_sdk::{
     auth::{AuthInfo, AuthProvider, AuthenticationError},
     error::SdkResult,
     event_store::InMemoryEventStore,
-    mcp_http::{DnsRebindingOptions, GenericBody, McpAppState, McpHttpError},
+    mcp_http::{
+        DnsRebindingOptions, GenericBody, GenericBodyExt, HealthHandler as SdkHealthHandler,
+        McpAppState, McpHttpError,
+    },
     mcp_server::{server_runtime, McpServerOptions, ServerHandler, ServerRuntime},
     schema::{
         schema_utils::CallToolError, CallToolRequestParams, CallToolResult, GetPromptRequestParams,
@@ -27,6 +30,34 @@ use tools::*;
 
 struct StaticTokenAuth {
     token: String,
+}
+
+struct HostCheckedHealthHandler {
+    allowed_hosts: Vec<String>,
+}
+
+impl SdkHealthHandler for HostCheckedHealthHandler {
+    fn call(&self, req: http::Request<&str>) -> http::Response<GenericBody> {
+        let host = req
+            .headers()
+            .get(http::header::HOST)
+            .and_then(|value| value.to_str().ok());
+        let allowed = host.is_some_and(|host| {
+            self.allowed_hosts
+                .iter()
+                .any(|allowed| allowed.eq_ignore_ascii_case(host))
+        });
+        if !allowed {
+            return GenericBody::from_value(&serde_json::json!({"error": "Invalid Host header"}))
+                .into_json_response(http::StatusCode::MISDIRECTED_REQUEST, None);
+        }
+        GenericBody::from_value(&serde_json::json!({
+            "status": "ok",
+            "server": env!("CARGO_PKG_NAME"),
+            "version": env!("CARGO_PKG_VERSION"),
+        }))
+        .into_json_response(http::StatusCode::OK, None)
+    }
 }
 
 fn constant_time_eq(a: &str, b: &str) -> bool {
@@ -446,6 +477,9 @@ async fn main() -> SdkResult<()> {
         if let Ok(public_host) = std::env::var("PUBLIC_HOST") {
             allowed_hosts.push(public_host);
         }
+        let health_handler = HostCheckedHealthHandler {
+            allowed_hosts: allowed_hosts.clone(),
+        };
         let server = create_axum_server(
             server_details(),
             handler.to_mcp_server_handler(),
@@ -455,6 +489,7 @@ async fn main() -> SdkResult<()> {
                 auth: Some(auth_provider),
                 event_store: Some(Arc::new(InMemoryEventStore::default())),
                 health_endpoint: Some("/health".into()),
+                health_handler: Some(Arc::new(health_handler)),
                 dns_rebinding: DnsRebindingOptions {
                     dns_rebinding_protection: true,
                     allowed_hosts: Some(allowed_hosts),

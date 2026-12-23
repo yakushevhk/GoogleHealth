@@ -11,6 +11,8 @@ import {
   looksLikeCredential,
   hasGoogleUserId,
 } from './lib/privacy';
+import { isBrowserCrossSiteMutation } from './lib/csrf';
+
 
 /** Security headers hardening every response (pages and API alike). */
 const SECURITY_HEADERS: Record<string, string> = {
@@ -49,7 +51,14 @@ function safeSearch(search: string): string {
 export const onRequest = defineMiddleware(async (context, next) => {
   const meta = makeRequestMeta();
 
-  const response = await next();
+  const rejectMutation =
+    context.url.pathname.startsWith('/api/') && isBrowserCrossSiteMutation(context.request);
+  const response = rejectMutation
+    ? new Response(JSON.stringify({ error: 'Cross-origin mutation rejected' }), {
+        status: 403,
+        headers: { 'content-type': 'application/json' },
+      })
+    : await next();
   const headers = new Headers(response.headers);
 
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) {

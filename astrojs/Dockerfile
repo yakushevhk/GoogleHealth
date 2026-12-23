@@ -7,7 +7,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run check && npm test && npm run build
+RUN npm run check && npm test && npm run build && npm prune --omit=dev
 
 # 2) minimal runtime with a non-root user
 FROM node:26-slim AS runtime
@@ -16,6 +16,7 @@ WORKDIR /app
 COPY --from=build /app/package.json /app/package-lock.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+COPY --from=build /app/server.mjs ./
 COPY .env.example ./
 
 # Chrome/Playwright not needed; just the standalone Node server.
@@ -26,4 +27,4 @@ EXPOSE 4321
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:4321/api/healthz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
 
-CMD ["node", "dist/server/entry.mjs"]
+CMD ["node", "server.mjs"]

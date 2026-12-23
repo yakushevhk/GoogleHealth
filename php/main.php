@@ -19,45 +19,45 @@ const VERSION = '0.2.0';
 
 /** [id, category, time_field, listable, rollup, daily_rollup, writable, page_cap, rollup_range_days, description] */
 const DATA_TYPES = [
-    ['steps', 'activity', 'interval_start', true, true, true, false, 10000, 90, 'Step counts over time intervals.'],
-    ['active-energy-burned', 'activity', 'interval_start', true, true, true, false, 10000, 90, 'Active calories burned.'],
-    ['distance', 'activity', 'interval_start', true, true, true, false, 10000, 90, 'Distance (millimeters).'],
-    ['active-minutes', 'activity', 'interval_start', true, true, true, false, 10000, 14, 'Active minutes.'],
-    ['active-zone-minutes', 'activity', 'interval_start', true, true, true, false, 10000, 90, 'Zone minutes.'],
-    ['activity-level', 'activity', 'interval_start', true, true, true, false, 10000, 90, 'Activity levels.'],
-    ['altitude', 'activity', 'interval_start', true, true, true, false, 10000, 90, 'Altitude (meters).'],
-    ['sedentary-period', 'activity', 'interval_start', true, true, true, false, 10000, 90, 'Sedentary periods.'],
-    ['swim-lengths-data', 'activity', 'interval_start', true, true, true, false, 10000, 90, 'Swim lengths.'],
-    ['time-in-heart-rate-zone', 'activity', 'interval_start', true, true, true, false, 10000, 90, 'Time in HR zones.'],
-    ['heart-rate', 'cardiac', 'sample_physical', true, true, true, false, 10000, 14, 'Heart rate (BPM).'],
-    ['weight', 'body', 'sample_physical', true, true, true, true, 10000, 90, 'Weight (kg).'],
-    ['height', 'body', 'sample_physical', true, false, false, false, 10000, 90, 'Height (meters).'],
-    ['body-fat', 'body', 'sample_physical', true, true, true, false, 10000, 90, 'Body fat %.'],
-    ['blood-glucose', 'nutrition', 'sample_physical', true, true, true, false, 10000, 90, 'Blood glucose.'],
-    ['core-body-temperature', 'temperature', 'sample_physical', true, true, true, false, 10000, 90, 'Core temp (C).'],
-    ['heart-rate-variability', 'cardiac', 'sample_physical', true, false, false, false, 10000, 90, 'HRV (RMSSD ms).'],
-    ['oxygen-saturation', 'oxygen', 'sample_physical', true, false, false, false, 10000, 90, 'SpO2 %.'],
-    ['respiratory-rate-sleep-summary', 'respiratory', 'sample_physical', true, false, false, false, 10000, 90, 'Resp rate sleep.'],
-    ['vo2-max', 'activity', 'sample_physical', true, false, false, false, 10000, 90, 'VO2 max.'],
-    ['run-vo2-max', 'activity', 'sample_physical', true, true, true, false, 10000, 90, 'Run VO2 max.'],
-    ['daily-resting-heart-rate', 'cardiac', 'daily', true, false, false, false, 10000, 90, 'Daily resting HR.'],
-    ['daily-heart-rate-variability', 'cardiac', 'daily', true, false, false, false, 10000, 90, 'Daily HRV.'],
-    ['daily-heart-rate-zones', 'cardiac', 'daily', true, false, false, false, 10000, 90, 'Daily HR zones.'],
-    ['daily-oxygen-saturation', 'oxygen', 'daily', true, false, false, false, 10000, 90, 'Daily SpO2.'],
-    ['daily-respiratory-rate', 'respiratory', 'daily', true, false, false, false, 10000, 90, 'Daily resp rate.'],
-    ['daily-sleep-temperature-derivations', 'sleep', 'daily', true, false, false, false, 10000, 90, 'Sleep temp.'],
-    ['daily-vo2-max', 'activity', 'daily', true, false, false, false, 10000, 90, 'Daily VO2 max.'],
-    ['sleep', 'sleep', 'interval_end', true, false, false, true, 25, 90, 'Sleep sessions.'],
-    ['exercise', 'activity', 'interval_civil_start', true, false, false, true, 25, 90, 'Exercise sessions.'],
-    ['hydration-log', 'nutrition', 'interval_civil_start', true, true, true, true, 10000, 90, 'Hydration events.'],
-    ['nutrition-log', 'nutrition', 'interval_civil_start', true, true, true, true, 10000, 90, 'Meal events.'],
-    ['irregular-rhythm-notification', 'clinical', 'interval_civil_start', true, false, false, false, 10000, 90, 'AFib notifications.'],
-    ['electrocardiogram', 'clinical', 'interval_start', true, false, false, false, 10000, 90, 'ECG recordings.'],
-    ['food', 'nutrition', 'none', true, false, false, false, 10000, 90, 'Food catalog.'],
-    ['food-measurement-unit', 'nutrition', 'none', true, false, false, false, 10000, 90, 'Food units.'],
-    ['floors', 'activity', 'interval_start', false, true, true, false, 10000, 90, 'Floors climbed.'],
-    ['total-calories', 'nutrition', 'interval_start', false, true, true, false, 10000, 14, 'Total calories.'],
-    ['calories-in-heart-rate-zone', 'cardiac', 'interval_start', false, true, true, false, 10000, 14, 'Calories per zone.'],
+    ['steps', 'activity', 'interval_start', true, true, true, false, 10000, 90,'Step counts over time intervals.'],
+    ['active-energy-burned', 'activity', 'interval_start', true, true, true, false, 10000, 90,'Active (exercise) calories burned over intervals.'],
+    ['distance', 'activity', 'interval_start', true, true, true, false, 10000, 90,'Distance travelled over intervals (millimeters).'],
+    ['active-minutes', 'activity', 'interval_start', true, true, true, false, 10000, 14,'Active minutes bucketed by activity level.'],
+    ['active-zone-minutes', 'activity', 'interval_start', true, true, true, false, 10000, 90,'Minutes spent in fat-burn / cardio / peak heart-rate zones.'],
+    ['activity-level', 'activity', 'interval_start', true, true, true, false, 10000, 90,'Discrete activity-level segments (still, walking, running, ...).'],
+    ['altitude', 'activity', 'interval_start', true, true, true, false, 10000, 90,'Altitude readings over intervals (meters).'],
+    ['sedentary-period', 'activity', 'interval_start', true, true, true, false, 10000, 90,'Continuous sedentary (inactive) periods.'],
+    ['swim-lengths-data', 'activity', 'interval_start', true, true, true, false, 10000, 90,'Swim pool-length counts per interval.'],
+    ['time-in-heart-rate-zone', 'activity', 'interval_start', true, true, true, false, 10000, 90,'Time spent in each heart-rate zone.'],
+    ['heart-rate', 'cardiac', 'sample_physical', true, true, true, false, 10000, 14,'Instantaneous heart-rate samples (BPM).'],
+    ['weight', 'body', 'sample_physical', true, true, true, true, 10000, 90,'Body weight samples (kilograms).'],
+    ['height', 'body', 'sample_physical', true, false, false, false, 10000, 90,'Height samples (meters).'],
+    ['body-fat', 'body', 'sample_physical', true, true, true, false, 10000, 90,'Body fat percentage samples.'],
+    ['blood-glucose', 'nutrition', 'sample_physical', true, true, true, false, 10000, 90,'Blood glucose samples.'],
+    ['core-body-temperature', 'temperature', 'sample_physical', true, true, true, false, 10000, 90,'Core body temperature samples (Celsius).'],
+    ['heart-rate-variability', 'cardiac', 'sample_physical', true, false, false, false, 10000, 90,'HRV (RMSSD) samples in milliseconds.'],
+    ['oxygen-saturation', 'oxygen', 'sample_physical', true, false, false, false, 10000, 90,'Blood oxygen saturation (SpO2) samples, percentage.'],
+    ['respiratory-rate-sleep-summary', 'respiratory', 'sample_physical', true, false, false, false, 10000, 90,'Per-sleep-stage respiratory rate summary (breaths/min).'],
+    ['vo2-max', 'activity', 'sample_physical', true, false, false, false, 10000, 90,'VO2 max samples (ml/min/kg).'],
+    ['run-vo2-max', 'activity', 'sample_physical', true, true, true, false, 10000, 90,'Running-specific VO2 max samples (ml/min/kg).'],
+    ['daily-resting-heart-rate', 'cardiac', 'daily', true, false, false, false, 10000, 90,'Daily resting heart rate (BPM).'],
+    ['daily-heart-rate-variability', 'cardiac', 'daily', true, false, false, false, 10000, 90,'Daily HRV aggregate (RMSSD avg, ms).'],
+    ['daily-heart-rate-zones', 'cardiac', 'daily', true, false, false, false, 10000, 90,'Daily time-in-heart-rate-zone aggregate.'],
+    ['daily-oxygen-saturation', 'oxygen', 'daily', true, false, false, false, 10000, 90,'Daily SpO2 aggregate (percentage avg).'],
+    ['daily-respiratory-rate', 'respiratory', 'daily', true, false, false, false, 10000, 90,'Daily respiratory rate aggregate (breaths/min).'],
+    ['daily-sleep-temperature-derivations', 'sleep', 'daily', true, false, false, false, 10000, 90,'Nightly skin/sleep temperature deviation from baseline (Celsius).'],
+    ['daily-vo2-max', 'activity', 'daily', true, false, false, false, 10000, 90,'Daily VO2 max aggregate (ml/min/kg).'],
+    ['sleep', 'sleep', 'interval_end', true, false, false, true, 25, 90,'Sleep sessions with stages and summary.'],
+    ['exercise', 'activity', 'interval_civil_start', true, false, false, true, 25, 90,'Exercise sessions with type, duration, and metrics.'],
+    ['hydration-log', 'nutrition', 'interval_civil_start', true, true, true, true, 10000, 90,'Hydration events (time only).'],
+    ['nutrition-log', 'nutrition', 'interval_civil_start', true, true, true, true, 10000, 90,'Meal events (meal type and time only).'],
+    ['irregular-rhythm-notification', 'clinical', 'interval_civil_start', true, false, false, false, 10000, 90,'Irregular rhythm (AFib) notification events.'],
+    ['electrocardiogram', 'clinical', 'interval_start', true, false, false, false, 10000, 90,'ECG recordings with classification and signal.'],
+    ['food', 'nutrition', 'none', true, false, false, false, 10000, 90,'Reference catalog of foods.'],
+    ['food-measurement-unit', 'nutrition', 'none', true, false, false, false, 10000, 90,'Reference catalog of food measurement units.'],
+    ['floors', 'activity', 'interval_start', false, true, true, false, 10000, 90,'Floors climbed aggregates.'],
+    ['total-calories', 'nutrition', 'interval_start', false, true, true, false, 10000, 14,'Total (resting + active) calories burned aggregates.'],
+    ['calories-in-heart-rate-zone', 'cardiac', 'interval_start', false, true, true, false, 10000, 14,'Calories burned per heart-rate zone aggregates.'],
 ];
 
 const TOOLS = [
@@ -461,6 +461,42 @@ function httpReply($conn, int $code, string $status, string $body = ''): void
         'Content-Length: ' . strlen($body) . "\r\nConnection: close\r\n\r\n" . $body);
 }
 
+function hostOnly(string $value): string
+{
+    $value = trim($value);
+    if ($value === '') {
+        return '';
+    }
+    if ($value[0] === '[') {
+        $close = strpos($value, ']');
+        if ($close === false) {
+            return '';
+        }
+        return substr($value, 1, $close - 1);
+    }
+    if (substr_count($value, ':') === 1) {
+        return substr($value, 0, strpos($value, ':'));
+    }
+    return $value;
+}
+
+function hostAllowed(string $req, string $configuredHost): bool
+{
+    if (!preg_match('/\nHost:\s*([^\r\n]+)/i', $req, $m)) {
+        return false;
+    }
+    $host = strtolower(hostOnly($m[1]));
+    if ($host === '') {
+        return false;
+    }
+    $allowed = $host === strtolower(hostOnly($configuredHost)) || $host === 'localhost' || $host === '127.0.0.1' || $host === '::1';
+    $publicHost = getenv('PUBLIC_HOST');
+    if (!$allowed && is_string($publicHost) && $publicHost !== '') {
+        $allowed = $host === strtolower(hostOnly($publicHost));
+    }
+    return $allowed;
+}
+
 function serveHttp(?Auth $auth, string $host, int $port, string $apiKey): int
 {
     $srv = @stream_socket_server("tcp://$host:$port", $errno, $errstr);
@@ -498,6 +534,20 @@ function serveHttp(?Auth $auth, string $host, int $port, string $apiKey): int
             continue;
         }
         [, $method, $path] = $m;
+        if (!hostAllowed($req, $host)) {
+            httpReply($conn, 421, 'Misdirected Request', '{"error":"Invalid Host header"}');
+            fclose($conn);
+            continue;
+        }
+        if ($path === '/health') {
+            if ($method === 'GET') {
+                httpReply($conn, 200, 'OK', '{"status":"ok"}');
+            } else {
+                httpReply($conn, 405, 'Method Not Allowed', '{"error":"GET only"}');
+            }
+            fclose($conn);
+            continue;
+        }
         if ($method !== 'POST') {
             httpReply($conn, 405, 'Method Not Allowed', '{"error":"POST only"}');
             fclose($conn);

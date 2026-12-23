@@ -89,7 +89,7 @@ func buildPeriodSummary(ctx context.Context, auth *AuthState, start, end time.Ti
 					"end":   map[string]interface{}{"date": dateObj(end.AddDate(0, 0, 1))},
 				},
 			}
-			resp, err := auth.APIPost(apiURL, body)
+			resp, err := auth.APIPostIdempotent(apiURL, body)
 			if err != nil {
 				return
 			}
@@ -749,7 +749,7 @@ func getTrendsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallTo
 		"windowSizeDays": 1,
 	}
 
-	resp, err2 := auth.APIPost(apiURL, body)
+	resp, err2 := auth.APIPostIdempotent(apiURL, body)
 	if err2 != nil {
 		return apiErr(err2.Error())
 	}

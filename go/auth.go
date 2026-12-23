@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"sync"
 	"time"
 )
@@ -159,10 +160,12 @@ func (a *AuthState) refreshIfStale(stale string) (string, error) {
 
 // refreshInner performs the actual OAuth token refresh. Caller must hold refreshGate.
 func (a *AuthState) refreshInner() (string, error) {
-	data := fmt.Sprintf(
-		"client_id=%s&client_secret=%s&refresh_token=%s&grant_type=refresh_token",
-		a.clientID, a.clientSecret, a.refreshToken,
-	)
+	form := url.Values{}
+	form.Set("client_id", a.clientID)
+	form.Set("client_secret", a.clientSecret)
+	form.Set("refresh_token", a.refreshToken)
+	form.Set("grant_type", "refresh_token")
+	data := form.Encode()
 
 	resp, err := a.http.Post(
 		"https://oauth2.googleapis.com/token",
@@ -253,9 +256,10 @@ func (a *AuthState) doRequest(method, url, token string, payload []byte) (int, j
 	return resp.StatusCode, body, nil
 }
 
-// request performs an authenticated request with retry logic:
-// 401 → refresh once → retry; 429/5xx/network → retries with backoff.
-func (a *AuthState) request(method, url string, payload []byte) (json.RawMessage, error) {
+// request performs an authenticated request. 401 → refresh once → retry.
+// 429/5xx/network retries are limited to idempotent requests: re-sending a
+// create after a lost response can duplicate health records.
+func (a *AuthState) request(method, url string, payload []byte, idempotent bool) (json.RawMessage, error) {
 	var lastErr string
 
 	for attempt := 0; attempt <= len(retryDelaysMs); attempt++ {
@@ -272,7 +276,7 @@ func (a *AuthState) request(method, url string, payload []byte) (json.RawMessage
 		status, body, err := a.doRequest(method, url, token, payload)
 		if err != nil {
 			lastErr = fmt.Sprintf("Google Health API: %v", err)
-			if attempt < len(retryDelaysMs) {
+			if idempotent && attempt < len(retryDelaysMs) {
 				time.Sleep(time.Duration(retryDelaysMs[attempt]) * time.Millisecond)
 				continue
 			}
@@ -296,7 +300,7 @@ func (a *AuthState) request(method, url string, payload []byte) (json.RawMessage
 		}
 
 		lastErr = apiErrorMessage(body, status)
-		if status == 429 || status >= 500 {
+		if idempotent && (status == 429 || status >= 500) {
 			if attempt < len(retryDelaysMs) {
 				time.Sleep(time.Duration(retryDelaysMs[attempt]) * time.Millisecond)
 				continue
@@ -311,16 +315,27 @@ func (a *AuthState) request(method, url string, payload []byte) (json.RawMessage
 
 // APIGet performs an authenticated GET request.
 func (a *AuthState) APIGet(url string) (json.RawMessage, error) {
-	return a.request(http.MethodGet, url, nil)
+	return a.request(http.MethodGet, url, nil, true)
 }
 
-// APIPost performs an authenticated POST request.
+// APIPost performs an authenticated POST request without idempotency retries.
+// Use it for record creation.
 func (a *AuthState) APIPost(url string, payload interface{}) (json.RawMessage, error) {
+	return a.post(url, payload, false)
+}
+
+// APIPostIdempotent performs an authenticated POST whose repeated execution does
+// not create additional state (rollups, batch deletion of fixed resource names).
+func (a *AuthState) APIPostIdempotent(url string, payload interface{}) (json.RawMessage, error) {
+	return a.post(url, payload, true)
+}
+
+func (a *AuthState) post(url string, payload interface{}, idempotent bool) (json.RawMessage, error) {
 	data, err := json.Marshal(payload)
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal payload: %w", err)
 	}
-	return a.request(http.MethodPost, url, data)
+	return a.request(http.MethodPost, url, data, idempotent)
 }
 
 // APIPatch performs an authenticated PATCH request.
@@ -329,7 +344,7 @@ func (a *AuthState) APIPatch(url string, payload interface{}) (json.RawMessage, 
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal payload: %w", err)
 	}
-	return a.request(http.MethodPatch, url, data)
+	return a.request(http.MethodPatch, url, data, true)
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────

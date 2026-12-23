@@ -56,6 +56,25 @@ def _pagination_hint(v: dict):
         v["_hint"] = "More data available. Pass nextPageToken to fetch the next page."
 
 
+_RFC3339_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$")
+
+
+_UTC_OFFSET_RE = re.compile(r"^[+-]?\d+(?:\.\d{1,9})?s$")
+
+
+def _valid_utc_offset(value: object) -> bool:
+    return isinstance(value, str) and bool(_UTC_OFFSET_RE.fullmatch(value))
+
+
+def _parse_rfc3339(value: str, field: str) -> datetime:
+    if not isinstance(value, str) or not _RFC3339_RE.match(value):
+        raise ValueError(f"Invalid {field} RFC3339")
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError as e:
+        raise ValueError(f"Invalid {field} RFC3339: {e}") from e
+
+
 # ─── Path safety ──────────────────────────────────────────────────────────────
 # dataType/dataPointId/deviceId are interpolated into the Google API URL path.
 # Without validation, %2F decodes to / and dot-segments get normalized,
@@ -245,7 +264,7 @@ async def rollup_data_points(auth: AuthState, args: dict) -> dict:
         body["pageToken"] = args["page_token"]
     if args.get("data_source_family"):
         body["dataSourceFamily"] = args["data_source_family"]
-    v = await auth.api_post(url, body)
+    v = await auth.api_post_idempotent(url, body)
     _pagination_hint(v)
     if not args.get("raw"):
         _simplify(v)
@@ -267,7 +286,7 @@ async def daily_rollup_data_points(auth: AuthState, args: dict) -> dict:
         body["pageToken"] = args["page_token"]
     if args.get("data_source_family"):
         body["dataSourceFamily"] = args["data_source_family"]
-    v = await auth.api_post(url, body)
+    v = await auth.api_post_idempotent(url, body)
     _pagination_hint(v)
     if not args.get("raw"):
         _simplify(v)
@@ -289,38 +308,68 @@ async def add_weight_sample(auth: AuthState, args: dict) -> dict:
     kg = args["weight_kg"]
     if kg <= 0 or kg > 500:
         return {"error": "weight_kg must be between 0 and 500 kg"}
+    if args.get("timestamp"):
+        try:
+            _parse_rfc3339(args["timestamp"], "timestamp")
+        except ValueError as e:
+            return {"error": str(e)}
     ts = args.get("timestamp") or datetime.now(UTC).isoformat()
     off = args.get("utc_offset") or "0s"
+    if not _valid_utc_offset(off):
+        return {"error": "utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\""}
     body = {"weight": {"sampleTime": {"physicalTime": ts, "utcOffset": off}, "weightGrams": round(kg * 1000)}}
     return await create_data_point(auth, {"data_type": "weight", "body": body, "dry_run": args.get("dry_run")})
 
 
 async def add_hydration_log(auth: AuthState, args: dict) -> dict:
-    start = args.get("start_time") or datetime.now(UTC).isoformat()
-    end = args.get("end_time") or start
-    if start == end:
-        end = (datetime.fromisoformat(start) + timedelta(seconds=60)).isoformat()
+    try:
+        if args.get("start_time"):
+            _parse_rfc3339(args["start_time"], "start_time")
+        if args.get("end_time"):
+            _parse_rfc3339(args["end_time"], "end_time")
+        start = args.get("start_time") or datetime.now(UTC).isoformat()
+        end = args.get("end_time") or start
+        if start == end:
+            end = (_parse_rfc3339(start, "start_time") + timedelta(seconds=60)).isoformat()
+        start_dt = _parse_rfc3339(start, "start_time")
+        end_dt = _parse_rfc3339(end, "end_time")
+    except ValueError as e:
+        return {"error": str(e)}
+    if start_dt >= end_dt:
+        return {"error": "end_time must be after start_time"}
     off = args.get("utc_offset") or "0s"
+    if not _valid_utc_offset(off):
+        return {"error": "utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\""}
     body = {"hydrationLog": {"interval": {"startTime": start, "startUtcOffset": off, "endTime": end, "endUtcOffset": off}}}
     return await create_data_point(auth, {"data_type": "hydration-log", "body": body, "dry_run": args.get("dry_run")})
 
 
 async def add_sleep_session(auth: AuthState, args: dict) -> dict:
-    start_dt = datetime.fromisoformat(args["start_time"])
-    end_dt = datetime.fromisoformat(args["end_time"])
+    try:
+        start_dt = _parse_rfc3339(args["start_time"], "start_time")
+        end_dt = _parse_rfc3339(args["end_time"], "end_time")
+    except ValueError as e:
+        return {"error": str(e)}
     if start_dt >= end_dt:
         return {"error": "end_time must be after start_time"}
     off = args.get("utc_offset") or "0s"
+    if not _valid_utc_offset(off):
+        return {"error": "utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\""}
     body = {"sleep": {"interval": {"startTime": args["start_time"], "startUtcOffset": off, "endTime": args["end_time"], "endUtcOffset": off}}}
     return await create_data_point(auth, {"data_type": "sleep", "body": body, "dry_run": args.get("dry_run")})
 
 
 async def add_exercise_session(auth: AuthState, args: dict) -> dict:
-    start_dt = datetime.fromisoformat(args["start_time"])
-    end_dt = datetime.fromisoformat(args["end_time"])
+    try:
+        start_dt = _parse_rfc3339(args["start_time"], "start_time")
+        end_dt = _parse_rfc3339(args["end_time"], "end_time")
+    except ValueError as e:
+        return {"error": str(e)}
     if start_dt >= end_dt:
         return {"error": "end_time must be after start_time"}
     off = args.get("utc_offset") or "0s"
+    if not _valid_utc_offset(off):
+        return {"error": "utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\""}
     body = {"exercise": {"exerciseType": args["exercise_type"].upper(), "interval": {"startTime": args["start_time"], "startUtcOffset": off, "endTime": args["end_time"], "endUtcOffset": off}}}
     return await create_data_point(auth, {"data_type": "exercise", "body": body, "dry_run": args.get("dry_run")})
 
@@ -330,11 +379,24 @@ async def add_nutrition_log(auth: AuthState, args: dict) -> dict:
     meal = args["meal_type"].upper()
     if meal not in valid:
         return {"error": "meal_type must be one of: BREAKFAST, LUNCH, DINNER, SNACK"}
-    start = args.get("start_time") or datetime.now(UTC).isoformat()
-    end = args.get("end_time") or start
-    if start == end:
-        end = (datetime.fromisoformat(start) + timedelta(minutes=30)).isoformat()
+    try:
+        if args.get("start_time"):
+            _parse_rfc3339(args["start_time"], "start_time")
+        if args.get("end_time"):
+            _parse_rfc3339(args["end_time"], "end_time")
+        start = args.get("start_time") or datetime.now(UTC).isoformat()
+        end = args.get("end_time") or start
+        if start == end:
+            end = (_parse_rfc3339(start, "start_time") + timedelta(minutes=30)).isoformat()
+        start_dt = _parse_rfc3339(start, "start_time")
+        end_dt = _parse_rfc3339(end, "end_time")
+    except ValueError as e:
+        return {"error": str(e)}
+    if start_dt >= end_dt:
+        return {"error": "end_time must be after start_time"}
     off = args.get("utc_offset") or "0s"
+    if not _valid_utc_offset(off):
+        return {"error": "utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\""}
     body = {"nutritionLog": {"mealType": meal, "interval": {"startTime": start, "startUtcOffset": off, "endTime": end, "endUtcOffset": off}}}
     return await create_data_point(auth, {"data_type": "nutrition-log", "body": body, "dry_run": args.get("dry_run")})
 
@@ -364,7 +426,7 @@ async def batch_delete_data_points(auth: AuthState, args: dict) -> dict:
         if not _RESOURCE_NAME_RE.match(n):
             return {"error": f"names must have the form users/{{user}}/dataTypes/{{type}}/dataPoints/{{id}}: {n!r}"}
     url = f"{BASE}/dataTypes/{args['data_type']}/dataPoints:batchDelete"
-    v = await auth.api_post(url, {"names": args["names"]})
+    v = await auth.api_post_idempotent(url, {"names": args["names"]})
     auth.cache.clear()
     return v
 
@@ -399,7 +461,7 @@ async def delete_by_filter(auth: AuthState, args: dict) -> dict:
     for i in range(0, len(names), 10000):
         chunk = names[i:i + 10000]
         try:
-            await auth.api_post(f"{BASE}/dataTypes/{dt}/dataPoints:batchDelete", {"names": chunk})
+            await auth.api_post_idempotent(f"{BASE}/dataTypes/{dt}/dataPoints:batchDelete", {"names": chunk})
             deleted += len(chunk)
         except Exception as e:
             auth.cache.clear()  # successful chunks already deleted data
@@ -481,7 +543,7 @@ async def _period_summary(auth: AuthState, start: date, end: date) -> dict:
 
     async def fetch_rollup(dt):
         try:
-            return await auth.api_post(f"{BASE}/dataTypes/{dt}/dataPoints:dailyRollUp", {"range": {"start": {"date": _date_obj(start)}, "end": {"date": _date_obj(end + timedelta(days=1))}}})
+            return await auth.api_post_idempotent(f"{BASE}/dataTypes/{dt}/dataPoints:dailyRollUp", {"range": {"start": {"date": _date_obj(start)}, "end": {"date": _date_obj(end + timedelta(days=1))}}})
         except Exception:
             return None
 
@@ -646,7 +708,7 @@ async def get_trends(auth: AuthState, args: dict) -> dict:
     if start > end:
         return {"error": "end_date must be on or after start_date"}
     body = {"range": {"start": {"date": _date_obj(start)}, "end": {"date": _date_obj(end + timedelta(days=1))}}, "windowSizeDays": 1}
-    v = await auth.api_post(f"{BASE}/dataTypes/{args['data_type']}/dataPoints:dailyRollUp", body)
+    v = await auth.api_post_idempotent(f"{BASE}/dataTypes/{args['data_type']}/dataPoints:dailyRollUp", body)
     camel = _snake_to_camel(args["data_type"].replace("-", "_"))
     series = [{"date": _date_obj_to_str(_json_pointer(p, "civilStartTime/date")), "value": p.get(camel)} for p in v.get("rollupDataPoints", [])]
     return {"data_type": args["data_type"], "start_date": args["start_date"], "end_date": args["end_date"], "days": len(series), "series": series}
@@ -670,7 +732,7 @@ async def build_daily_summary(auth: AuthState, d: date) -> dict:
     async def task_rollup(dt, field, key):
         async with sem:
             try:
-                v = await auth.api_post(f"{BASE}/dataTypes/{dt}/dataPoints:dailyRollUp", rollup_body)
+                v = await auth.api_post_idempotent(f"{BASE}/dataTypes/{dt}/dataPoints:dailyRollUp", rollup_body)
                 pts = v.get("rollupDataPoints", [])
                 summary[key] = pts[0].get(field) if pts else None
             except Exception as e:

@@ -1,4 +1,8 @@
-# Google Health MCP Server
+<p align="center">
+  <img src="docs/assets/logo.svg" alt="Google Health MCP logo" width="96" height="96" />
+</p>
+
+<h1 align="center">Google Health MCP Server</h1>
 
 [![CI](https://github.com/yakushevhk/GoogleHealth/actions/workflows/ci.yml/badge.svg)](https://github.com/yakushevhk/GoogleHealth/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -16,6 +20,7 @@ Full access to the **Google Health API v4** via MCP. **35 tools**, 4 resources, 
 - [Implementations](#implementations)
 - [Quick Start](#quick-start)
 - [Environment Variables](#environment-variables)
+- [Web Dashboard](#web-dashboard)
 - [MCP Client Configuration](#mcp-client-configuration)
 - [Tools (35)](#tools-35)
 - [Data Types (39)](#data-types-39)
@@ -29,15 +34,15 @@ Full access to the **Google Health API v4** via MCP. **35 tools**, 4 resources, 
 
 ## Implementations
 
-| Language | Folder | Lines | Binary | Idle RAM | Status |
-|----------|--------|-------|--------|----------|--------|
-| **Rust** | `src/` | ~4187 | 14 MB | 7.8 MB | production (reference) |
-| **Go** | `go/` | ~4929 | 7 MB | 10.5 MB | production |
-| **TypeScript (Bun)** | `ts/` | ~1485 | — | ~35 MB | production |
-| **Python** | `py/` | ~2291 | — | ~45 MB | production |
-| **C** | `c/` | ~800 | ~100 KB | <5 MB | 15 tools |
-| **Zig** | `zig/` | ~705 | ~640 KB | <2 MB | 15 tools |
-| **PHP** | `php/` | ~560 | — | ~25 MB | 15 tools |
+| Language | Folder | Binary | Idle RAM | Status |
+|----------|--------|--------|----------|--------|
+| **Rust** | `src/` | 14 MB | 7.8 MB | production (reference) |
+| **Go** | `go/` | 7 MB | 10.5 MB | production |
+| **TypeScript (Bun)** | `ts/` | — | ~35 MB | production |
+| **Python** | `py/` | — | ~45 MB | production |
+| **C** | `c/` | ~100 KB | <5 MB | 15 tools |
+| **Zig** | `zig/` | ~640 KB | <2 MB | 15 tools |
+| **PHP** | `php/` | — | ~25 MB | 15 tools |
 
 Rust, Go, TypeScript, and Python implementations have full parity: 35 tools, 39 data types, auth logic, and critical algorithms. C, Zig, and PHP are partial implementations (same 15-tool core set).
 
@@ -90,7 +95,34 @@ MCP_API_KEY="your-secret-key" ./target/release/google-health-mcp --http
 | `MCP_API_KEY` | — | API key for HTTP mode authentication (required for `--http`) |
 | `HOST` | — | Bind address (default: `127.0.0.1`) |
 | `PORT` | — | Bind port (default: `3000`) |
-| `PUBLIC_HOST` | — | Additional allowed Host header for reverse proxy setups (Rust only) |
+| `PUBLIC_HOST` | — | Additional allowed Host header for reverse-proxy setups in HTTP mode |
+
+## Web Dashboard
+
+Astro 7 dashboard in [`astrojs/`](astrojs/) with daily vitals, activity, heart-rate zones, sleep, body metrics, long-term trends, raw API inspection, manual write entry, i18n, privacy mode, keyboard shortcuts, and mobile layouts.
+
+<p align="center">
+  <img src="docs/assets/dashboard-overview-desktop.png" alt="Google Health dashboard overview" width="88%" />
+</p>
+
+| Trends | HR zones | Raw inspector |
+|--------|----------|---------------|
+| <img src="docs/assets/dashboard-trends-desktop.png" alt="Trends dashboard" width="100%" /> | <img src="docs/assets/dashboard-zones-desktop.png" alt="Heart-rate zones dashboard" width="100%" /> | <img src="docs/assets/dashboard-inspector-desktop.png" alt="Raw API inspector dashboard" width="100%" /> |
+
+<p align="center">
+  <img src="docs/assets/dashboard-overview-mobile.png" alt="Mobile dashboard" width="320" />
+</p>
+
+Documentation screenshots use synthetic health data.
+
+```bash
+cd astrojs
+npm ci
+npm run check
+npm test
+npm run build
+PORT=4321 node server.mjs
+```
 
 ## MCP Client Configuration
 
@@ -344,11 +376,11 @@ Google refresh tokens expire if unused for 6 months. Use `refresh_token.sh` to k
 
 ### Rust (reference)
 - Rust, tokio, reqwest (30s/10s timeouts, retry on 429/5xx with backoff, single-flight OAuth refresh)
-- rust-mcp-sdk 1.0 (MCP protocol 2025-11-25)
+- rust-mcp-sdk 1.1 (MCP protocol 2025-11-25)
 - rust-mcp-axum (Streamable HTTP + SSE)
 
 ### Go
-- Go 1.25, net/http, sync.Mutex (single-flight gate)
+- Go 1.26, net/http, sync.Mutex (single-flight gate)
 - mcp-go (MCP SDK, stdio + StreamableHTTP)
 - godotenv
 

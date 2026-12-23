@@ -556,6 +556,21 @@ func TestJsonPointerUint(t *testing.T) {
 	}
 }
 
+func TestValidUtcOffset(t *testing.T) {
+	valid := []string{"0s", "3600s", "-10800s", "+3600s", "1.5s"}
+	for _, v := range valid {
+		if !validUtcOffset(v) {
+			t.Errorf("validUtcOffset(%q) = false, want true", v)
+		}
+	}
+	invalid := []string{"", "3600", "abc", "1..2s", "1.1234567890s"}
+	for _, v := range invalid {
+		if validUtcOffset(v) {
+			t.Errorf("validUtcOffset(%q) = true, want false", v)
+		}
+	}
+}
+
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
 func strPtr(s string) *string {

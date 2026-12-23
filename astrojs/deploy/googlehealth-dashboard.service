@@ -6,7 +6,7 @@ After=network.target
 [Service]
 Type=simple
 WorkingDirectory=/opt/googlehealth-dashboard
-ExecStart=/usr/bin/node /opt/googlehealth-dashboard/dist/server/entry.mjs
+ExecStart=/usr/bin/node /opt/googlehealth-dashboard/server.mjs
 EnvironmentFile=/opt/googlehealth-dashboard/.env
 # Listen on loopback only: accessible from outside exclusively through nginx (Basic Auth).
 # Without this line the binding depends on server.host in astro.config — we do not rely on it.

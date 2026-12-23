@@ -131,9 +131,18 @@ if (process.argv.includes("--http")) {
   if (!apiKey) { console.error("MCP_API_KEY env var required for HTTP mode"); process.exit(1); }
   const apiBuf = Buffer.from(apiKey);
 
-  // DNS-rebinding protection: only loopback hosts plus an explicit PUBLIC_HOST.
-  const allowedHosts = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
-  if (process.env.PUBLIC_HOST) allowedHosts.add(process.env.PUBLIC_HOST);
+  // DNS-rebinding protection: only loopback/configured hosts plus explicit PUBLIC_HOST.
+  const hostOnly = (value: string): string => {
+    const v = value.trim().toLowerCase();
+    if (v.startsWith("[")) {
+      const close = v.indexOf("]");
+      return close === -1 ? "" : v.slice(1, close);
+    }
+    const first = v.indexOf(":"), last = v.lastIndexOf(":");
+    return first !== -1 && first === last ? v.slice(0, first) : v;
+  };
+  const allowedHosts = new Set(["localhost", "127.0.0.1", "::1", hostOnly(host)]);
+  if (process.env.PUBLIC_HOST) allowedHosts.add(hostOnly(process.env.PUBLIC_HOST));
 
   const json = (res: import("node:http").ServerResponse, status: number, body: any) => {
     res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
@@ -141,10 +150,9 @@ if (process.argv.includes("--http")) {
 
   createHttpServer(async (req, res) => {
     const url = new URL(req.url || "/", "http://localhost");
+    const hostName = hostOnly(req.headers.host || "");
+    if (!hostName || !allowedHosts.has(hostName)) return json(res, 421, { error: "Invalid Host header" });
     if (url.pathname === "/health") return json(res, 200, { status: "ok" });
-
-    const hostName = (req.headers.host || "").split(":")[0].replace(/^\[|\]$/g, "");
-    if (!allowedHosts.has(hostName)) return json(res, 403, { error: "Forbidden host" });
 
     const rawAuth = req.headers.authorization ?? "";
     const token = rawAuth.length > 7 && rawAuth.slice(0, 7).toLowerCase() === "bearer " ? rawAuth.slice(7) : rawAuth;

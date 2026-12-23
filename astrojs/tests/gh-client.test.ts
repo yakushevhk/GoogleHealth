@@ -150,3 +150,45 @@ describe('ghRollUpAll', () => {
     }
   });
 });
+
+describe('mutation retry policy', () => {
+  it('retries idempotent patch/delete operations but never blind-retries create', async () => {
+    process.env.GOOGLE_CLIENT_ID = 'test-id';
+    process.env.GOOGLE_CLIENT_SECRET = 'test-secret';
+    process.env.GOOGLE_REFRESH_TOKEN = 'test-refresh';
+
+    const patchUrls: string[] = [];
+    const createUrls: string[] = [];
+    let patchAttempts = 0;
+    const fetchMock = vi.fn(async (url: string | URL) => {
+      const u = String(url);
+      if (u.startsWith('https://oauth2.googleapis.com/token')) {
+        return new Response(JSON.stringify({ access_token: 'retry-token', expires_in: 3600 }), { status: 200 });
+      }
+      if (u.includes('/dataPoints/point-1') && u.includes('/dataTypes/weight/')) {
+        patchUrls.push(u);
+        patchAttempts += 1;
+        return new Response(JSON.stringify(patchAttempts === 1 ? { error: { message: 'temporary' } } : { ok: true }), {
+          status: patchAttempts === 1 ? 500 : 200,
+        });
+      }
+      if (u.endsWith('/dataTypes/weight/dataPoints')) {
+        createUrls.push(u);
+        return new Response(JSON.stringify({ error: { message: 'temporary' } }), { status: 500 });
+      }
+      return new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      const { ghPatch, ghCreate } = await import('@lib/gh-client');
+      await expect(ghPatch('weight', 'point-1', { weight: {} })).resolves.toEqual({ ok: true });
+      expect(patchUrls).toHaveLength(2);
+
+      await expect(ghCreate('weight', { weight: {} })).rejects.toThrow('temporary');
+      expect(createUrls).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

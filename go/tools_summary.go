@@ -116,7 +116,7 @@ func buildDailySummary(ctx context.Context, auth *AuthState, date time.Time) map
 			defer wg.Done()
 			defer func() { <-sem }()
 			apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints:dailyRollUp", base, s.dataType)
-			resp, err := auth.APIPost(apiURL, rollupBody)
+			resp, err := auth.APIPostIdempotent(apiURL, rollupBody)
 			if err != nil {
 				results <- taskResult{key: s.key, err: fmt.Sprintf("%s: %v", s.dataType, err)}
 				return

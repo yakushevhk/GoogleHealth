@@ -19,6 +19,7 @@ from google_health_mcp.tools import (
     _num,
     _pagination_hint,
     _simplify,
+    _valid_utc_offset,
 )
 from google_health_mcp.types import DATA_TYPES, categories, find_type
 
@@ -132,6 +133,12 @@ class TestHelpers(unittest.TestCase):
             _build_filter("electrocardiogram", since, until),
             f'electrocardiogram.interval.start_time >= "{since}"',
         )
+
+    def test_valid_utc_offset(self):
+        for value in ("0s", "3600s", "-10800s", "+3600s", "1.5s"):
+            self.assertTrue(_valid_utc_offset(value))
+        for value in ("", "3600", "abc", "1..2s", "1.1234567890s", None):
+            self.assertFalse(_valid_utc_offset(value))
 
     def test_num(self):
         self.assertEqual(_num(42), 42.0)

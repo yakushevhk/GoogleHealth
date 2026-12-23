@@ -160,6 +160,13 @@ body {
   50% { opacity: 0.25; }
 }
 
+.brand-logo {
+  display: block;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+}
+
 .topbar-name {
   /* Previously Space Grotesk — the font loaded on all 5 pages for a single
      element; mono-600 fits the system and removes ~22 KB woff2. */
@@ -1371,13 +1378,64 @@ body {
      tap, and bloated 16px breaks the tight date navigation row. */
   input, select, textarea { font-size: 16px !important; }
   #gh-date-input { font-size: 11px !important; }
+  /* WCAG/Lighthouse mobile legibility: dense Nothing-style microcopy still has
+     to stay at least 12px on phones. The desktop information density is unchanged. */
+  .label,
+  .live,
+  .topbar-device,
+  .conn-error,
+  .vital-label,
+  .vital-unit,
+  .vital-delta,
+  .tl-meal,
+  .tl-axis span,
+  .tl-legend,
+  .tl-sw-meal,
+  .card-title,
+  .range-toggle button,
+  .ring-goal,
+  .stat-val small,
+  .zones-legend,
+  .sedentary-warn,
+  .irn-note,
+  .readiness,
+  .sleep-range,
+  .phase-row,
+  .metric-tag,
+  .metric-range,
+  .body-val small,
+  .body-trend,
+  .ex-icon,
+  .ex-time,
+  .tcx-link,
+  .misc-val small,
+  .ecg-last,
+  .device-name,
+  .device-sync,
+  .retry-btn,
+  .hm-legend,
+  .heatmap-hint,
+  .sum-delta,
+  .streak-note,
+  .rhythm-note,
+  .rec-icon,
+  .rec-label,
+  .rec-date,
+  .desat-note,
+  .view-switch a {
+    font-size: 12px !important;
+  }
+
+  /* A bare checkbox is ambiguous and the full label overflows the first
+     topbar row on phones; auto-refresh remains configurable on wider layouts. */
+  .autorefresh { display: none; }
 }
 
 @media (max-width: 480px) {
   /* First topbar row is dense — we remove the LIVE label, dot is not needed. */
   .live { display: none; }
   /* Sleep stages: narrow fixed columns eat the track at 320px — we compress. */
-  .phase-row { grid-template-columns: 72px 1fr auto; gap: 8px; font-size: 10px; }
+  .phase-row { grid-template-columns: 72px 1fr auto; gap: 8px; }
 }
 
 @media (max-width: 420px) {
@@ -1443,7 +1501,7 @@ body.compact .chart { min-height: 60px; }
 }
 
 @media (max-width: 380px) {
-  .view-switch a { padding: 9px 8px; font-size: 9px; }
+  .view-switch a { padding: 9px 8px; }
   .topbar-inner { gap: 8px; }
 }
 

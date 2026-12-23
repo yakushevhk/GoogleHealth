@@ -2,27 +2,45 @@
  * Selective ECharts build + common options for Nothing OS palette:
  * black background, graphite axes, white/gray series, red — heart only.
  */
-import * as echarts from 'echarts/core';
-import { LineChart, BarChart } from 'echarts/charts';
-import {
-  GridComponent,
-  TooltipComponent,
-  MarkLineComponent,
-  GraphicComponent,
-} from 'echarts/components';
-import { CanvasRenderer } from 'echarts/renderers';
+import type { ECharts } from 'echarts/core';
 
-echarts.use([
-  LineChart,
-  BarChart,
-  GridComponent,
-  TooltipComponent,
-  MarkLineComponent,
-  GraphicComponent,
-  CanvasRenderer,
-]);
+type EChartsCore = typeof import('echarts/core');
+let echartsPromise: Promise<EChartsCore> | null = null;
 
-export { echarts };
+/**
+ * ECharts is ~0.5 MB even in the selective build. Load it lazily on the first
+ * non-empty chart render so trend charts never compete with the critical vitals
+ * requests; type-only imports above are erased from the initial module graph.
+ */
+function loadEcharts(): Promise<EChartsCore> {
+  echartsPromise ??= import('./echarts-bundle').then((m) => m.echarts as EChartsCore);
+  return echartsPromise;
+}
+
+function afterPaint(): Promise<void> {
+  // Defer the heavy chart bundle until the browser has had a real opportunity
+  // to paint critical data that arrived before it. The timeout keeps hidden or
+  // background tabs (where rAF may be suspended) from never initializing.
+  const frames = new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  });
+  const fallback = new Promise<void>((resolve) => setTimeout(resolve, 250));
+  return Promise.race([frames, fallback]);
+}
+
+async function afterCriticalPaint(): Promise<void> {
+  // Overview's largest content is a vital number driven by /api/summary. Chart
+  // responses often arrive immediately afterwards; without this ordering the
+  // 545 kB chart bundle evaluates before the first vital ever paints.
+  if (!document.getElementById('vitals')) return afterPaint();
+  if (document.documentElement.dataset.ghSummarySettled) return afterPaint();
+  const settled = new Promise<void>((resolve) => {
+    window.addEventListener('gh:summary-settled', () => resolve(), { once: true });
+  });
+  const fallback = new Promise<void>((resolve) => setTimeout(resolve, 3000));
+  await Promise.race([settled, fallback]);
+  return afterPaint();
+}
 
 // ─── Nothing OS Palette ─────────────────────────────────────────────────────
 export const RED = '#d71921';    // single accent — heart
@@ -72,20 +90,79 @@ export function valueAxis(unit = ''): Record<string, unknown> {
   };
 }
 
-/** Initialize chart in container + resize. */
-export function initChart(el: HTMLElement): echarts.ECharts {
-  const chart = echarts.init(el);
-  const ro = new ResizeObserver(() => chart.resize());
-  ro.observe(el);
-  // dispose must remove the observer: SleepCard recreates DOM every 60 s,
-  // and without this each cycle left a ResizeObserver with a closure on a dead
-  // chart (leak of ECharts instances + canvases).
-  const origDispose = chart.dispose.bind(chart);
-  chart.dispose = (): void => {
-    ro.disconnect();
-    origDispose();
+/**
+ * Initialize a lazily backed chart in container + resize.
+ *
+ * The object has the small ECharts surface used by the dashboard, but the real
+ * library is not requested until the first setOption/paintEmpty call. Empty
+ * sections therefore cost no chart payload at all, and vitals/API requests win
+ * the initial bandwidth on slow connections.
+ */
+export function initChart(el: HTMLElement): ECharts {
+  let real: ECharts | null = null;
+  let realPromise: Promise<ECharts | null> | null = null;
+  let ro: ResizeObserver | null = null;
+  let disposed = false;
+  const queued: Parameters<ECharts['setOption']>[] = [];
+
+  const attach = (chart: ECharts): void => {
+    ro = new ResizeObserver(() => chart.resize());
+    ro.observe(el);
   };
-  return chart;
+
+  const ensureReal = (): Promise<ECharts | null> => {
+    if (disposed) return Promise.resolve(null);
+    if (real) return Promise.resolve(real);
+    realPromise ??= afterCriticalPaint().then(loadEcharts)
+      .then((echarts) => {
+        if (disposed) return null;
+        real = echarts.init(el);
+        attach(real);
+        for (const args of queued.splice(0)) real.setOption(...args);
+        return real;
+      })
+      .catch(() => {
+        realPromise = null;
+        el.textContent = 'chart unavailable';
+        return null;
+      });
+    return realPromise;
+  };
+
+  const lazy = {
+    setOption(...args: Parameters<ECharts['setOption']>): void {
+      if (disposed) return;
+      // Remove a cheap empty-state label when real series arrive.
+      el.textContent = '';
+      if (real) {
+        real.setOption(...args);
+        return;
+      }
+      queued.push(args);
+      void ensureReal();
+    },
+    resize(): void {
+      real?.resize();
+    },
+    dispose(): void {
+      if (disposed) return;
+      disposed = true;
+      queued.length = 0;
+      ro?.disconnect();
+      real?.dispose();
+      real = null;
+    },
+    getDataURL(...args: Parameters<ECharts['getDataURL']>): string {
+      return real ? real.getDataURL(...args) : '';
+    },
+  };
+
+  Object.assign(lazy, {
+    __ghIsReal: () => real !== null,
+    __ghHost: el,
+  });
+
+  return lazy as unknown as ECharts;
 }
 
 /**
@@ -93,7 +170,13 @@ export function initChart(el: HTMLElement): echarts.ECharts {
  * a hanging label. notMerge=true — the next setOption with data (also with
  * notMerge) will erase this graphic automatically.
  */
-export function paintEmpty(chart: echarts.ECharts, label = 'no data'): void {
+export function paintEmpty(chart: ECharts, label = 'no data'): void {
+  const lazyProbe = chart as ECharts & { __ghIsReal?: () => boolean; __ghHost?: HTMLElement };
+  if (lazyProbe.__ghIsReal && !lazyProbe.__ghIsReal() && lazyProbe.__ghHost) {
+    // Do not download the whole chart library only to render a text empty state.
+    lazyProbe.__ghHost.textContent = label;
+    return;
+  }
   chart.setOption(
     {
       backgroundColor: 'transparent',
@@ -125,7 +208,7 @@ export function paintEmpty(chart: echarts.ECharts, label = 'no data'): void {
  * Returns `null` on error / no instance.
  */
 export function chartDataUrl(
-  chart: echarts.ECharts | undefined | null,
+  chart: ECharts | undefined | null,
   format: 'png' | 'svg' = 'png',
 ): string | null {
   if (!chart) return null;
@@ -146,7 +229,7 @@ export function chartDataUrl(
 
 /** Trigger a download of a data URL (PNG) with the configured stem + date. */
 export function downloadChartPng(
-  chart: echarts.ECharts | undefined | null,
+  chart: ECharts | undefined | null,
   stem: string,
 ): boolean {
   const url = chartDataUrl(chart, 'png');

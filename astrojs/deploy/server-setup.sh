@@ -7,8 +7,8 @@ APP_DIR=/opt/googlehealth-dashboard
 DOMAIN=your-domain.com
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
-[[ -f "$APP_DIR/dist/server/entry.mjs" ]] || {
-  echo "ERROR: $APP_DIR/dist not found. Run deploy/push.sh locally first."; exit 1;
+[[ -f "$APP_DIR/dist/server/entry.mjs" && -f "$APP_DIR/server.mjs" ]] || {
+  echo "ERROR: $APP_DIR/dist or server.mjs not found. Run deploy/push.sh locally first."; exit 1;
 }
 
 # ── 1. Node.js ──

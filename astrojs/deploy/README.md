@@ -8,6 +8,7 @@ to it under **Basic Auth**; `/mcp` and `/health` remain with the MCP server.
 
 - **Node.js 22+** (Astro 7 requires ≥ 22.12; in aaPanel: App Store -> PM2 Manager installs Node)
 - `htpasswd` (installed automatically: apache2-utils / httpd-tools)
+- The Rust MCP service must allow the public proxy host, because nginx forwards `Host: your-domain.com`: set `PUBLIC_HOST=your-domain.com` in the MCP service environment (or keep the service bound to localhost and adjust the nginx `proxy_set_header Host` deliberately). Without this, `/health` and `/mcp` correctly return `421` against DNS-rebinding/host mismatch.
 
 ## Automatic (2 commands)
 

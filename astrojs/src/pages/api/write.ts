@@ -3,9 +3,20 @@ import { invalidateReadCache, json, jsonError, readJson } from '@lib/api-utils';
 import { ghCreate } from '@lib/gh-client';
 import { isDataType } from '@lib/gh-types';
 
-/** Valid RFC3339 date (client sends the result of toISOString). */
-const validIso = (v: unknown): v is string =>
-  typeof v === 'string' && v !== '' && !Number.isNaN(new Date(v).getTime());
+/** Valid RFC3339 timestamp (client normally sends the result of toISOString). */
+const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+const validIso = (v: unknown): v is string => {
+  if (typeof v !== 'string') return false;
+  const m = ISO_RE.exec(v);
+  if (!m) return false;
+  const [, ys, ms, ds, hh, mm, ss] = m;
+  if (Number(hh) > 23 || Number(mm) > 59 || Number(ss) > 59) return false;
+  const year = Number(ys), month = Number(ms), day = Number(ds);
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return day >= 1 && day <= daysInMonth && !Number.isNaN(Date.parse(v));
+};
+
+const UTC_OFFSET_RE = /^[+-]?\d+(?:\.\d{1,9})?s$/;
 
 export const POST: APIRoute = async ({ request }) => {
   try {
@@ -24,6 +35,9 @@ export const POST: APIRoute = async ({ request }) => {
     const { action, dataType, body, weightKg, startTime, endTime, exerciseType, mealType, timestamp, utcOffset } = payload;
 
     const offset = utcOffset || '0s';
+    if (!UTC_OFFSET_RE.test(offset)) {
+      return json({ error: 'utcOffset must be a duration string like "0s", "3600s", or "-10800s"' }, 400);
+    }
 
     if (action === 'raw_create') {
       if (!dataType || !body) {
@@ -68,7 +82,7 @@ export const POST: APIRoute = async ({ request }) => {
       const start = startTime || new Date().toISOString();
       let end = endTime || start;
       if (start === end) {
-        end = new Date(new Date(start).getTime() + 300000).toISOString();
+        end = new Date(new Date(start).getTime() + 60000).toISOString();
       }
       if (new Date(start) >= new Date(end)) {
         return json({ error: 'endTime must be after startTime' }, 400);
@@ -134,7 +148,7 @@ export const POST: APIRoute = async ({ request }) => {
       const start = startTime || new Date().toISOString();
       let end = endTime || start;
       if (start === end) {
-        end = new Date(new Date(start).getTime() + 300000).toISOString();
+        end = new Date(new Date(start).getTime() + 1800000).toISOString();
       }
       if (new Date(start) >= new Date(end)) {
         return json({ error: 'endTime must be after startTime' }, 400);

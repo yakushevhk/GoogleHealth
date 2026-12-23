@@ -2,7 +2,7 @@ import { test, expect } from "bun:test";
 import { DATA_TYPES, findType, categories } from "./types.ts";
 import {
   tools, toolMeta, enc, buildFilter, parseDate, dateObj, addDays, fmt, num,
-  simplify, paginationHint, SEGMENT_RE, RESOURCE_NAME_RE, segErr, pointIdErr, ok,
+  simplify, paginationHint, validRfc3339, validUtcOffset, SEGMENT_RE, RESOURCE_NAME_RE, segErr, pointIdErr, ok,
 } from "./tools.ts";
 
 // ─── Registry (port of go/types_test.go) ─────────────────────────────────────
@@ -136,7 +136,27 @@ test("buildFilter with until", () => {
 
 test("parseDate rejects invalid dates", () => {
   expect(() => parseDate("not-a-date")).toThrow("Invalid date");
-  expect(parseDate("2026-02-30")).toBeInstanceOf(Date); // JS normalizes; parity with Go's civil check is in-server
+  expect(() => parseDate("2026-02-30")).toThrow("Invalid date");
+  expect(() => parseDate("2025-02-29")).toThrow("Invalid date");
+  expect(parseDate("2024-02-29")).toBeInstanceOf(Date);
+});
+
+test("validRfc3339 validates format and calendar values", () => {
+  expect(validRfc3339("2026-07-26T10:00:00Z")).toBe(true);
+  expect(validRfc3339("2026-07-26T10:00:00.123+10:00")).toBe(true);
+  expect(validRfc3339("2026-02-30T10:00:00Z")).toBe(false);
+  expect(validRfc3339("2026-07-26 10:00:00Z")).toBe(false);
+  expect(validRfc3339("2026-07-26T25:00:00Z")).toBe(false);
+});
+
+test("validUtcOffset accepts duration strings and rejects malformed values", () => {
+  expect(validUtcOffset("0s")).toBe(true);
+  expect(validUtcOffset("3600s")).toBe(true);
+  expect(validUtcOffset("-10800s")).toBe(true);
+  expect(validUtcOffset("1.5s")).toBe(true);
+  expect(validUtcOffset("3600")).toBe(false);
+  expect(validUtcOffset("abc")).toBe(false);
+  expect(validUtcOffset("1..2s")).toBe(false);
 });
 
 test("dateObj / addDays / fmt round-trip", () => {

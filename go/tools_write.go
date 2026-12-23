@@ -11,6 +11,37 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 )
 
+func validUtcOffset(value string) bool {
+	if value == "" || !strings.HasSuffix(value, "s") {
+		return false
+	}
+	unsigned := strings.TrimSuffix(value, "s")
+	unsigned = strings.TrimPrefix(strings.TrimPrefix(unsigned, "+"), "-")
+	if unsigned == "" {
+		return false
+	}
+	parts := strings.Split(unsigned, ".")
+	if len(parts) > 2 || parts[0] == "" {
+		return false
+	}
+	for _, r := range parts[0] {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	if len(parts) == 2 {
+		if parts[1] == "" || len(parts[1]) > 9 {
+			return false
+		}
+		for _, r := range parts[1] {
+			if r < '0' || r > '9' {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // ─── Tool: create_data_point ─────────────────────────────────────────────────
 
 func createDataPointHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -57,11 +88,18 @@ func addWeightSampleHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 	if weightKg <= 0 || weightKg > 500 {
 		return errResult("weight_kg must be between 0 and 500 kg")
 	}
-	if timestamp == "" {
+	if timestamp != "" {
+		if _, err := time.Parse(time.RFC3339, timestamp); err != nil {
+			return errResult(fmt.Sprintf("Invalid timestamp RFC3339: %v", err))
+		}
+	} else {
 		timestamp = time.Now().UTC().Format(time.RFC3339)
 	}
 	if utcOffset == "" {
 		utcOffset = "0s"
+	}
+	if !validUtcOffset(utcOffset) {
+		return errResult("utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\"")
 	}
 	grams := int64(math.Round(weightKg * 1000))
 
@@ -99,10 +137,18 @@ func addHydrationLogHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 	utcOffset, _ := args["utc_offset"].(string)
 	dryRun, _ := args["dry_run"].(bool)
 
-	if startTime == "" {
+	if startTime != "" {
+		if _, err := time.Parse(time.RFC3339, startTime); err != nil {
+			return errResult(fmt.Sprintf("Invalid start_time RFC3339: %v", err))
+		}
+	} else {
 		startTime = time.Now().UTC().Format(time.RFC3339)
 	}
-	if endTime == "" {
+	if endTime != "" {
+		if _, err := time.Parse(time.RFC3339, endTime); err != nil {
+			return errResult(fmt.Sprintf("Invalid end_time RFC3339: %v", err))
+		}
+	} else {
 		endTime = startTime
 	}
 	if startTime == endTime {
@@ -110,8 +156,22 @@ func addHydrationLogHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 			endTime = t.Add(60 * time.Second).Format(time.RFC3339)
 		}
 	}
+	startDt, err := time.Parse(time.RFC3339, startTime)
+	if err != nil {
+		return errResult(fmt.Sprintf("Invalid start_time RFC3339: %v", err))
+	}
+	endDt, err := time.Parse(time.RFC3339, endTime)
+	if err != nil {
+		return errResult(fmt.Sprintf("Invalid end_time RFC3339: %v", err))
+	}
+	if !startDt.Before(endDt) {
+		return errResult("end_time must be after start_time")
+	}
 	if utcOffset == "" {
 		utcOffset = "0s"
+	}
+	if !validUtcOffset(utcOffset) {
+		return errResult("utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\"")
 	}
 
 	body := map[string]interface{}{
@@ -162,6 +222,9 @@ func addSleepSessionHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 	}
 	if utcOffset == "" {
 		utcOffset = "0s"
+	}
+	if !validUtcOffset(utcOffset) {
+		return errResult("utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\"")
 	}
 
 	body := map[string]interface{}{
@@ -214,6 +277,9 @@ func addExerciseSessionHandler(ctx context.Context, req mcp.CallToolRequest) (*m
 	if utcOffset == "" {
 		utcOffset = "0s"
 	}
+	if !validUtcOffset(utcOffset) {
+		return errResult("utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\"")
+	}
 
 	body := map[string]interface{}{
 		"exercise": map[string]interface{}{
@@ -256,10 +322,18 @@ func addNutritionLogHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 	if !validMeals[strings.ToUpper(mealType)] {
 		return errResult("meal_type must be one of: BREAKFAST, LUNCH, DINNER, SNACK")
 	}
-	if startTime == "" {
+	if startTime != "" {
+		if _, err := time.Parse(time.RFC3339, startTime); err != nil {
+			return errResult(fmt.Sprintf("Invalid start_time RFC3339: %v", err))
+		}
+	} else {
 		startTime = time.Now().UTC().Format(time.RFC3339)
 	}
-	if endTime == "" {
+	if endTime != "" {
+		if _, err := time.Parse(time.RFC3339, endTime); err != nil {
+			return errResult(fmt.Sprintf("Invalid end_time RFC3339: %v", err))
+		}
+	} else {
 		endTime = startTime
 	}
 	if startTime == endTime {
@@ -267,8 +341,22 @@ func addNutritionLogHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 			endTime = t.Add(30 * time.Minute).Format(time.RFC3339)
 		}
 	}
+	startDt, err := time.Parse(time.RFC3339, startTime)
+	if err != nil {
+		return errResult(fmt.Sprintf("Invalid start_time RFC3339: %v", err))
+	}
+	endDt, err := time.Parse(time.RFC3339, endTime)
+	if err != nil {
+		return errResult(fmt.Sprintf("Invalid end_time RFC3339: %v", err))
+	}
+	if !startDt.Before(endDt) {
+		return errResult("end_time must be after start_time")
+	}
 	if utcOffset == "" {
 		utcOffset = "0s"
+	}
+	if !validUtcOffset(utcOffset) {
+		return errResult("utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\"")
 	}
 
 	body := map[string]interface{}{

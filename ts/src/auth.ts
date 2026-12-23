@@ -41,7 +41,13 @@ export class AuthState {
 
   async getToken(): Promise<string> {
     if (this.isValid()) return this.accessToken;
-    // Single-flight: reuse in-progress refresh.
+    return this.forceRefresh();
+  }
+
+  private forceRefresh(): Promise<string> {
+    // Single-flight: reuse in-progress refresh. Unlike getToken(), this path
+    // never returns the currently cached token — a 401 means that token may be
+    // revoked even when its local expiry time still looks valid.
     if (!this.refreshPromise) {
       this.refreshPromise = this.refreshInner().finally(() => {
         this.refreshPromise = null;
@@ -52,7 +58,7 @@ export class AuthState {
 
   private async refreshIfStale(stale: string): Promise<string> {
     if (this.accessToken && this.accessToken !== stale) return this.accessToken;
-    return this.getToken();
+    return this.forceRefresh();
   }
 
   private async refreshInner(): Promise<string> {
@@ -94,7 +100,7 @@ export class AuthState {
     return { status: resp.status, body };
   }
 
-  private async request(method: string, url: string, payload?: any): Promise<any> {
+  private async request(method: string, url: string, payload: any = undefined, idempotent = true): Promise<any> {
     let lastErr = "";
     for (let attempt = 0; attempt <= RETRY_DELAYS.length; attempt++) {
       let token: string;
@@ -117,14 +123,14 @@ export class AuthState {
         if (status >= 200 && status < 300) return body;
 
         lastErr = apiErrorMessage(body, status);
-        if (status === 429 || status >= 500) {
+        if (idempotent && (status === 429 || status >= 500)) {
           if (attempt < RETRY_DELAYS.length) { await sleep(RETRY_DELAYS[attempt]); continue; }
         }
         throw new Error(lastErr);
       } catch (e: any) {
         if (e.message === lastErr) throw e;
         lastErr = `Google Health API: ${e.message}`;
-        if (attempt < RETRY_DELAYS.length) { await sleep(RETRY_DELAYS[attempt]); continue; }
+        if (idempotent && attempt < RETRY_DELAYS.length) { await sleep(RETRY_DELAYS[attempt]); continue; }
         throw new Error(lastErr);
       }
     }
@@ -132,8 +138,12 @@ export class AuthState {
   }
 
   apiGet(url: string) { return this.request("GET", url); }
-  apiPost(url: string, payload: any) { return this.request("POST", url, payload); }
-  apiPatch(url: string, payload: any) { return this.request("PATCH", url, payload); }
+  // Record creation must not be retried after 429/5xx/network failures: the
+  // first request may already have succeeded before its response was lost.
+  apiPost(url: string, payload: any) { return this.request("POST", url, payload, false); }
+  // Rollups and fixed-name batch deletion do not create additional state when repeated.
+  apiPostIdempotent(url: string, payload: any) { return this.request("POST", url, payload, true); }
+  apiPatch(url: string, payload: any) { return this.request("PATCH", url, payload, true); }
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────

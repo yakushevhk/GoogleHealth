@@ -185,12 +185,15 @@ impl AuthState {
         Ok((status, body))
     }
 
-    /// 401 → refresh once → retry; 429/5xx/network → retry with backoff.
+    /// 401 → refresh once → retry. 429/5xx/network retries are limited to
+    /// idempotent requests: re-sending a create after a lost response can
+    /// duplicate health records.
     async fn request(
         &self,
         method: Method,
         url: &str,
         payload: Option<&Value>,
+        idempotent: bool,
     ) -> Result<Value, String> {
         let mut last_err = String::new();
         for attempt in 0..=RETRY_DELAYS_MS.len() {
@@ -218,7 +221,7 @@ impl AuthState {
                         return Ok(body);
                     }
                     last_err = api_error_message(&body, status);
-                    if status == 429 || status >= 500 {
+                    if idempotent && (status == 429 || status >= 500) {
                         if let Some(&ms) = RETRY_DELAYS_MS.get(attempt) {
                             tokio::time::sleep(Duration::from_millis(ms)).await;
                             continue;
@@ -228,9 +231,11 @@ impl AuthState {
                 }
                 Err(e) => {
                     last_err = format!("Google Health API: {e}");
-                    if let Some(&ms) = RETRY_DELAYS_MS.get(attempt) {
-                        tokio::time::sleep(Duration::from_millis(ms)).await;
-                        continue;
+                    if idempotent {
+                        if let Some(&ms) = RETRY_DELAYS_MS.get(attempt) {
+                            tokio::time::sleep(Duration::from_millis(ms)).await;
+                            continue;
+                        }
                     }
                     return Err(last_err);
                 }
@@ -239,18 +244,25 @@ impl AuthState {
         Err(last_err)
     }
 
-    // ── Public API (signatures unchanged — tools.rs not affected) ──────────
+    // ── Public API ─────────────────────────────────────────────────────────
 
     pub async fn api_get(&self, url: &str) -> Result<Value, String> {
-        self.request(Method::GET, url, None).await
+        self.request(Method::GET, url, None, true).await
     }
 
+    /// POST without idempotency retries. Use for record creation.
     pub async fn api_post(&self, url: &str, payload: &Value) -> Result<Value, String> {
-        self.request(Method::POST, url, Some(payload)).await
+        self.request(Method::POST, url, Some(payload), false).await
+    }
+
+    /// POST whose repeated execution does not create additional state
+    /// (rollups, batch deletion of fixed resource names).
+    pub async fn api_post_idempotent(&self, url: &str, payload: &Value) -> Result<Value, String> {
+        self.request(Method::POST, url, Some(payload), true).await
     }
 
     pub async fn api_patch(&self, url: &str, payload: &Value) -> Result<Value, String> {
-        self.request(Method::PATCH, url, Some(payload)).await
+        self.request(Method::PATCH, url, Some(payload), true).await
     }
 }
 

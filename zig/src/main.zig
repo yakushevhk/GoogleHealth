@@ -80,45 +80,45 @@ fn mkType(comptime id: []const u8, cat: []const u8, tf: []const u8, listable: bo
 }
 
 const DATA_TYPES = [_]DataType{
-    mkType("steps", "activity", "interval_start", true, true, true, false, 10000, 90, "Step counts over time intervals."),
-    mkType("active-energy-burned", "activity", "interval_start", true, true, true, false, 10000, 90, "Active calories burned."),
-    mkType("distance", "activity", "interval_start", true, true, true, false, 10000, 90, "Distance (millimeters)."),
-    mkType("active-minutes", "activity", "interval_start", true, true, true, false, 10000, 14, "Active minutes."),
-    mkType("active-zone-minutes", "activity", "interval_start", true, true, true, false, 10000, 90, "Zone minutes."),
-    mkType("activity-level", "activity", "interval_start", true, true, true, false, 10000, 90, "Activity levels."),
-    mkType("altitude", "activity", "interval_start", true, true, true, false, 10000, 90, "Altitude (meters)."),
-    mkType("sedentary-period", "activity", "interval_start", true, true, true, false, 10000, 90, "Sedentary periods."),
-    mkType("swim-lengths-data", "activity", "interval_start", true, true, true, false, 10000, 90, "Swim lengths."),
-    mkType("time-in-heart-rate-zone", "activity", "interval_start", true, true, true, false, 10000, 90, "Time in HR zones."),
-    mkType("heart-rate", "cardiac", "sample_physical", true, true, true, false, 10000, 14, "Heart rate (BPM)."),
-    mkType("weight", "body", "sample_physical", true, true, true, true, 10000, 90, "Weight (kg)."),
-    mkType("height", "body", "sample_physical", true, false, false, false, 10000, 90, "Height (meters)."),
-    mkType("body-fat", "body", "sample_physical", true, true, true, false, 10000, 90, "Body fat %."),
-    mkType("blood-glucose", "nutrition", "sample_physical", true, true, true, false, 10000, 90, "Blood glucose."),
-    mkType("core-body-temperature", "temperature", "sample_physical", true, true, true, false, 10000, 90, "Core temp (C)."),
-    mkType("heart-rate-variability", "cardiac", "sample_physical", true, false, false, false, 10000, 90, "HRV (RMSSD ms)."),
-    mkType("oxygen-saturation", "oxygen", "sample_physical", true, false, false, false, 10000, 90, "SpO2 %."),
-    mkType("respiratory-rate-sleep-summary", "respiratory", "sample_physical", true, false, false, false, 10000, 90, "Resp rate sleep."),
-    mkType("vo2-max", "activity", "sample_physical", true, false, false, false, 10000, 90, "VO2 max."),
-    mkType("run-vo2-max", "activity", "sample_physical", true, true, true, false, 10000, 90, "Run VO2 max."),
-    mkType("daily-resting-heart-rate", "cardiac", "daily", true, false, false, false, 10000, 90, "Daily resting HR."),
-    mkType("daily-heart-rate-variability", "cardiac", "daily", true, false, false, false, 10000, 90, "Daily HRV."),
-    mkType("daily-heart-rate-zones", "cardiac", "daily", true, false, false, false, 10000, 90, "Daily HR zones."),
-    mkType("daily-oxygen-saturation", "oxygen", "daily", true, false, false, false, 10000, 90, "Daily SpO2."),
-    mkType("daily-respiratory-rate", "respiratory", "daily", true, false, false, false, 10000, 90, "Daily resp rate."),
-    mkType("daily-sleep-temperature-derivations", "sleep", "daily", true, false, false, false, 10000, 90, "Sleep temp."),
-    mkType("daily-vo2-max", "activity", "daily", true, false, false, false, 10000, 90, "Daily VO2 max."),
-    mkType("sleep", "sleep", "interval_end", true, false, false, true, 25, 90, "Sleep sessions."),
-    mkType("exercise", "activity", "interval_civil_start", true, false, false, true, 25, 90, "Exercise sessions."),
-    mkType("hydration-log", "nutrition", "interval_civil_start", true, true, true, true, 10000, 90, "Hydration events."),
-    mkType("nutrition-log", "nutrition", "interval_civil_start", true, true, true, true, 10000, 90, "Meal events."),
-    mkType("irregular-rhythm-notification", "clinical", "interval_civil_start", true, false, false, false, 10000, 90, "AFib notifications."),
-    mkType("electrocardiogram", "clinical", "interval_start", true, false, false, false, 10000, 90, "ECG recordings."),
-    mkType("food", "nutrition", "none", true, false, false, false, 10000, 90, "Food catalog."),
-    mkType("food-measurement-unit", "nutrition", "none", true, false, false, false, 10000, 90, "Food units."),
-    mkType("floors", "activity", "interval_start", false, true, true, false, 10000, 90, "Floors climbed."),
-    mkType("total-calories", "nutrition", "interval_start", false, true, true, false, 10000, 14, "Total calories."),
-    mkType("calories-in-heart-rate-zone", "cardiac", "interval_start", false, true, true, false, 10000, 14, "Calories per zone."),
+    mkType("steps", "activity", "interval_start", true, true, true, false, 10000, 90,"Step counts over time intervals."),
+    mkType("active-energy-burned", "activity", "interval_start", true, true, true, false, 10000, 90,"Active (exercise) calories burned over intervals."),
+    mkType("distance", "activity", "interval_start", true, true, true, false, 10000, 90,"Distance travelled over intervals (millimeters)."),
+    mkType("active-minutes", "activity", "interval_start", true, true, true, false, 10000, 14,"Active minutes bucketed by activity level."),
+    mkType("active-zone-minutes", "activity", "interval_start", true, true, true, false, 10000, 90,"Minutes spent in fat-burn / cardio / peak heart-rate zones."),
+    mkType("activity-level", "activity", "interval_start", true, true, true, false, 10000, 90,"Discrete activity-level segments (still, walking, running, ...)."),
+    mkType("altitude", "activity", "interval_start", true, true, true, false, 10000, 90,"Altitude readings over intervals (meters)."),
+    mkType("sedentary-period", "activity", "interval_start", true, true, true, false, 10000, 90,"Continuous sedentary (inactive) periods."),
+    mkType("swim-lengths-data", "activity", "interval_start", true, true, true, false, 10000, 90,"Swim pool-length counts per interval."),
+    mkType("time-in-heart-rate-zone", "activity", "interval_start", true, true, true, false, 10000, 90,"Time spent in each heart-rate zone."),
+    mkType("heart-rate", "cardiac", "sample_physical", true, true, true, false, 10000, 14,"Instantaneous heart-rate samples (BPM)."),
+    mkType("weight", "body", "sample_physical", true, true, true, true, 10000, 90,"Body weight samples (kilograms)."),
+    mkType("height", "body", "sample_physical", true, false, false, false, 10000, 90,"Height samples (meters)."),
+    mkType("body-fat", "body", "sample_physical", true, true, true, false, 10000, 90,"Body fat percentage samples."),
+    mkType("blood-glucose", "nutrition", "sample_physical", true, true, true, false, 10000, 90,"Blood glucose samples."),
+    mkType("core-body-temperature", "temperature", "sample_physical", true, true, true, false, 10000, 90,"Core body temperature samples (Celsius)."),
+    mkType("heart-rate-variability", "cardiac", "sample_physical", true, false, false, false, 10000, 90,"HRV (RMSSD) samples in milliseconds."),
+    mkType("oxygen-saturation", "oxygen", "sample_physical", true, false, false, false, 10000, 90,"Blood oxygen saturation (SpO2) samples, percentage."),
+    mkType("respiratory-rate-sleep-summary", "respiratory", "sample_physical", true, false, false, false, 10000, 90,"Per-sleep-stage respiratory rate summary (breaths/min)."),
+    mkType("vo2-max", "activity", "sample_physical", true, false, false, false, 10000, 90,"VO2 max samples (ml/min/kg)."),
+    mkType("run-vo2-max", "activity", "sample_physical", true, true, true, false, 10000, 90,"Running-specific VO2 max samples (ml/min/kg)."),
+    mkType("daily-resting-heart-rate", "cardiac", "daily", true, false, false, false, 10000, 90,"Daily resting heart rate (BPM)."),
+    mkType("daily-heart-rate-variability", "cardiac", "daily", true, false, false, false, 10000, 90,"Daily HRV aggregate (RMSSD avg, ms)."),
+    mkType("daily-heart-rate-zones", "cardiac", "daily", true, false, false, false, 10000, 90,"Daily time-in-heart-rate-zone aggregate."),
+    mkType("daily-oxygen-saturation", "oxygen", "daily", true, false, false, false, 10000, 90,"Daily SpO2 aggregate (percentage avg)."),
+    mkType("daily-respiratory-rate", "respiratory", "daily", true, false, false, false, 10000, 90,"Daily respiratory rate aggregate (breaths/min)."),
+    mkType("daily-sleep-temperature-derivations", "sleep", "daily", true, false, false, false, 10000, 90,"Nightly skin/sleep temperature deviation from baseline (Celsius)."),
+    mkType("daily-vo2-max", "activity", "daily", true, false, false, false, 10000, 90,"Daily VO2 max aggregate (ml/min/kg)."),
+    mkType("sleep", "sleep", "interval_end", true, false, false, true, 25, 90,"Sleep sessions with stages and summary."),
+    mkType("exercise", "activity", "interval_civil_start", true, false, false, true, 25, 90,"Exercise sessions with type, duration, and metrics."),
+    mkType("hydration-log", "nutrition", "interval_civil_start", true, true, true, true, 10000, 90,"Hydration events (time only)."),
+    mkType("nutrition-log", "nutrition", "interval_civil_start", true, true, true, true, 10000, 90,"Meal events (meal type and time only)."),
+    mkType("irregular-rhythm-notification", "clinical", "interval_civil_start", true, false, false, false, 10000, 90,"Irregular rhythm (AFib) notification events."),
+    mkType("electrocardiogram", "clinical", "interval_start", true, false, false, false, 10000, 90,"ECG recordings with classification and signal."),
+    mkType("food", "nutrition", "none", true, false, false, false, 10000, 90,"Reference catalog of foods."),
+    mkType("food-measurement-unit", "nutrition", "none", true, false, false, false, 10000, 90,"Reference catalog of food measurement units."),
+    mkType("floors", "activity", "interval_start", false, true, true, false, 10000, 90,"Floors climbed aggregates."),
+    mkType("total-calories", "nutrition", "interval_start", false, true, true, false, 10000, 14,"Total (resting + active) calories burned aggregates."),
+    mkType("calories-in-heart-rate-zone", "cardiac", "interval_start", false, true, true, false, 10000, 14,"Calories burned per heart-rate zone aggregates."),
 };
 
 // ─── Tool registry ───────────────────────────────────────────────────────────
@@ -538,7 +538,44 @@ fn findHeaderCase(req: []const u8, name: []const u8) ?[]const u8 {
     return null;
 }
 
-fn httpHandleConn(auth: ?*Auth, api_key: []const u8, fd: c_int) void {
+fn hostOnly(value: []const u8) []const u8 {
+    const v = std.mem.trim(u8, value, " \t\r\n");
+    if (v.len == 0) return "";
+    if (v[0] == '[') {
+        const close_pos = std.mem.indexOfScalar(u8, v, ']') orelse return "";
+        return v[1..close_pos];
+    }
+    if (std.mem.indexOfScalar(u8, v, ':')) |first_colon| {
+        if (std.mem.indexOfScalarPos(u8, v, first_colon + 1, ':') == null) {
+            return v[0..first_colon];
+        }
+    }
+    return v;
+}
+
+fn hostMatches(host: []const u8, candidate: []const u8) bool {
+    const normalized = hostOnly(candidate);
+    return normalized.len > 0 and std.ascii.eqlIgnoreCase(host, normalized);
+}
+
+fn hostAllowed(req: []const u8, configured_host: []const u8) bool {
+    const raw = findHeaderCase(req, "host") orelse return false;
+    const host = hostOnly(raw);
+    if (host.len == 0) return false;
+
+    var allowed = hostMatches(host, configured_host) or
+        std.ascii.eqlIgnoreCase(host, "localhost") or
+        std.mem.eql(u8, host, "127.0.0.1") or
+        std.mem.eql(u8, host, "::1");
+    if (!allowed) {
+        if (getEnv("PUBLIC_HOST")) |public_host| {
+            allowed = hostMatches(host, public_host);
+        }
+    }
+    return allowed;
+}
+
+fn httpHandleConn(auth: ?*Auth, api_key: []const u8, configured_host: []const u8, fd: c_int) void {
     defer _ = close(fd);
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
@@ -571,6 +608,13 @@ fn httpHandleConn(auth: ?*Auth, api_key: []const u8, fd: c_int) void {
     const method = req[0..sp1];
     const sp2 = std.mem.indexOfScalarPos(u8, req, sp1 + 1, ' ') orelse return;
     const path = req[sp1 + 1 .. sp2];
+    if (!hostAllowed(req, configured_host)) {
+        return httpReply(fd, 421, "Misdirected Request", "{\"error\":\"Invalid Host header\"}");
+    }
+    if (std.mem.eql(u8, path, "/health")) {
+        if (std.mem.eql(u8, method, "GET")) return httpReply(fd, 200, "OK", "{\"status\":\"ok\"}");
+        return httpReply(fd, 405, "Method Not Allowed", "{\"error\":\"GET only\"}");
+    }
     if (!std.mem.eql(u8, method, "POST")) {
         return httpReply(fd, 405, "Method Not Allowed", "{\"error\":\"POST only\"}");
     }
@@ -617,7 +661,7 @@ fn serveHttp(auth: ?*Auth, host: [:0]const u8, port: u16, api_key: []const u8) u
     while (true) {
         const fd = accept(srv, null, null);
         if (fd < 0) continue;
-        httpHandleConn(auth, api_key, fd);
+        httpHandleConn(auth, api_key, host, fd);
     }
 }
 

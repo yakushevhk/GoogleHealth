@@ -436,7 +436,7 @@ export async function ghUpdateSettings(body: unknown): Promise<unknown> {
   return apiFetch(`${GH_BASE}/settings`, {
     method: 'PATCH',
     body: JSON.stringify(body),
-  });
+  }, { idempotent: true });
 }
 
 export async function ghPairedDevices(): Promise<unknown> {
@@ -466,7 +466,7 @@ export async function ghDelete(dataType: string, dataPointId: string): Promise<u
   return apiFetch(url, {
     method: 'POST',
     body: JSON.stringify({ names: [name] }),
-  });
+  }, { idempotent: true });
 }
 
 /** Delete several data points in one call (full resource names). */
@@ -477,7 +477,7 @@ export async function ghBatchDelete(dataType: string, names: string[]): Promise<
   return apiFetch(url, {
     method: 'POST',
     body: JSON.stringify({ names }),
-  });
+  }, { idempotent: true });
 }
 
 /** Read a single data point. */
@@ -506,7 +506,7 @@ export async function ghPatch(dataType: string, dataPointId: string, body: unkno
   return apiFetch(url, {
     method: 'PATCH',
     body: JSON.stringify(body),
-  });
+  }, { idempotent: true });
 }
 
 /**

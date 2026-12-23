@@ -36,6 +36,62 @@ static void send_all(int fd, const char *buf, size_t len) {
     }
 }
 
+static void host_only(const char *value, char *out, size_t cap) {
+    while (*value == ' ' || *value == '\t') value++;
+    size_t len = strlen(value);
+    while (len > 0 && (value[len - 1] == ' ' || value[len - 1] == '\t' ||
+                       value[len - 1] == '\r' || value[len - 1] == '\n')) len--;
+
+    const char *start = value;
+    size_t n = len;
+    if (n > 0 && start[0] == '[') {
+        const char *closebr = memchr(start, ']', n);
+        if (!closebr) { out[0] = '\0'; return; }
+        n = (size_t)(closebr - start - 1);
+        start++;
+    } else {
+        const char *first_colon = memchr(start, ':', n);
+        if (first_colon && memchr(first_colon + 1, ':', n - (size_t)(first_colon + 1 - start)) == NULL) {
+            n = (size_t)(first_colon - start);
+        }
+    }
+    if (n >= cap) { out[0] = '\0'; return; }
+    memcpy(out, start, n);
+    out[n] = '\0';
+}
+
+/* DNS-rebinding defense: require a loopback/configured Host header. */
+static int host_allowed(const char *req, const char *configured_host) {
+    const char *h = strcasestr(req, "\nHost:");
+    if (!h) return 0;
+    h += strlen("\nHost:");
+
+    char value[256];
+    size_t len = 0;
+    while (h[len] && h[len] != '\r' && h[len] != '\n' && len < sizeof(value) - 1) {
+        value[len] = h[len];
+        len++;
+    }
+    value[len] = '\0';
+
+    char host[256], configured[256];
+    host_only(value, host, sizeof(host));
+    host_only(configured_host, configured, sizeof(configured));
+    if (!host[0]) return 0;
+
+    int allowed = strcasecmp(host, configured) == 0 ||
+                  strcasecmp(host, "localhost") == 0 ||
+                  strcmp(host, "127.0.0.1") == 0 ||
+                  strcmp(host, "::1") == 0;
+    const char *public_host = getenv("PUBLIC_HOST");
+    if (!allowed && public_host && *public_host) {
+        char public_only[256];
+        host_only(public_host, public_only, sizeof(public_only));
+        allowed = public_only[0] && strcasecmp(host, public_only) == 0;
+    }
+    return allowed;
+}
+
 static void reply(int fd, int code, const char *status, const char *body) {
     char head[256];
     size_t blen = body ? strlen(body) : 0;
@@ -68,7 +124,7 @@ static ssize_t read_request(int fd, char *buf, size_t cap) {
     return (ssize_t)total;
 }
 
-static void handle_conn(int fd, AuthState *auth, const char *api_key) {
+static void handle_conn(int fd, AuthState *auth, const char *api_key, const char *configured_host) {
     char *buf = malloc(MAX_REQ);
     if (!buf) return;
     ssize_t n = read_request(fd, buf, MAX_REQ);
@@ -77,6 +133,17 @@ static void handle_conn(int fd, AuthState *auth, const char *api_key) {
     /* Method + path */
     char method[8] = {0}, path[128] = {0};
     sscanf(buf, "%7s %127s", method, path);
+    if (!host_allowed(buf, configured_host)) {
+        reply(fd, 421, "Misdirected Request", "{\"error\":\"Invalid Host header\"}");
+        free(buf);
+        return;
+    }
+    if (strcmp(path, "/health") == 0) {
+        if (strcmp(method, "GET") == 0) reply(fd, 200, "OK", "{\"status\":\"ok\"}");
+        else reply(fd, 405, "Method Not Allowed", "{\"error\":\"GET only\"}");
+        free(buf);
+        return;
+    }
     if (strcmp(method, "POST") != 0) {
         reply(fd, 405, "Method Not Allowed", "{\"error\":\"POST only\"}");
         free(buf);
@@ -163,7 +230,7 @@ int http_serve(AuthState *auth, const char *host, int port, const char *api_key)
     for (;;) {
         int fd = accept(srv, NULL, NULL);
         if (fd < 0) continue;
-        handle_conn(fd, auth, api_key);
+        handle_conn(fd, auth, api_key, host);
         close(fd);
     }
 }

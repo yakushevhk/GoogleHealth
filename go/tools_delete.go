@@ -33,7 +33,7 @@ func deleteDataPointHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 
 	apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints:batchDelete", base, dataType)
 	body := map[string]interface{}{"names": []string{name}}
-	resp, err := auth.APIPost(apiURL, body)
+	resp, err := auth.APIPostIdempotent(apiURL, body)
 	if err != nil {
 		return apiErr(err.Error())
 	}
@@ -69,7 +69,7 @@ func batchDeleteDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) 
 
 	apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints:batchDelete", base, dataType)
 	body := map[string]interface{}{"names": names}
-	resp, err := auth.APIPost(apiURL, body)
+	resp, err := auth.APIPostIdempotent(apiURL, body)
 	if err != nil {
 		return apiErr(err.Error())
 	}
@@ -166,7 +166,7 @@ func deleteByFilterHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.C
 
 		apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints:batchDelete", base, dataType)
 		body := map[string]interface{}{"names": chunk}
-		_, err := auth.APIPost(apiURL, body)
+		_, err := auth.APIPostIdempotent(apiURL, body)
 		if err != nil {
 			return okResult(map[string]interface{}{
 				"deleted_count": totalDeleted,

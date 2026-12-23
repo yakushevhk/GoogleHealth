@@ -28,6 +28,12 @@ function notify(err: string | null = null): void {
   for (const fn of listeners) fn(current, prev, err);
 }
 
+function markSummarySettled(): void {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  document.documentElement.dataset.ghSummarySettled = '1';
+  window.dispatchEvent(new CustomEvent('gh:summary-settled'));
+}
+
 export function subscribeSummary(fn: Listener): () => void {
   listeners.add(fn);
   // Give new subscribers the current state immediately
@@ -68,6 +74,7 @@ export function loadSummary(date: string): Promise<void> {
       current = fresh;
       currentDate = date;
       notify();
+      markSummarySettled();
     } catch (e) {
       // A failed switch to a DIFFERENT date must not leave the old
       // summary: cards would render the previous day's data under the new date.
@@ -76,6 +83,7 @@ export function loadSummary(date: string): Promise<void> {
         prev = null;
       }
       notify(e instanceof Error ? e.message : String(e));
+      markSummarySettled();
     } finally {
       inflight = null;
       const next = queuedDate;

@@ -78,7 +78,7 @@ func main() {
 
 		// Wrap with API key auth middleware.
 		httpServer := server.NewStreamableHTTPServer(s)
-		handler := apiKeyMiddleware(httpServer, apiKey)
+		handler := apiKeyMiddleware(httpServer, apiKey, host)
 
 		addr := fmt.Sprintf("%s:%s", host, port)
 		if err := http.ListenAndServe(addr, handler); err != nil {
@@ -112,23 +112,83 @@ func withAny(name string, opts ...mcp.PropertyOption) mcp.ToolOption {
 	}
 }
 
+type exactToolMeta struct {
+	title       string
+	readOnly    bool
+	destructive *bool
+}
+
+func boolPtr(v bool) *bool { return &v }
+
+// exactToolMetadata mirrors the Rust reference tool metadata. mcp-go otherwise
+// fills in zero-value hints (idempotent/openWorld) that the reference does not emit.
+var exactToolMetadata = map[string]exactToolMeta{
+	"list_data_points":         {title: "List Data Points", readOnly: true, destructive: nil},
+	"get_data_point":           {title: "Get Data Point", readOnly: true, destructive: nil},
+	"reconcile_data_points":    {title: "Reconcile Data Points", readOnly: true, destructive: nil},
+	"sync_data_points":         {title: "Sync Data Points (Incremental Sync)", readOnly: true, destructive: nil},
+	"rollup_data_points":       {title: "RollUp Data Points", readOnly: true, destructive: nil},
+	"daily_rollup_data_points": {title: "Daily RollUp Data Points", readOnly: true, destructive: nil},
+	"create_data_point":        {title: "Create Data Point", readOnly: false, destructive: boolPtr(false)},
+	"add_weight_sample":        {title: "Add Weight Sample", readOnly: false, destructive: nil},
+	"add_hydration_log":        {title: "Add Hydration Log", readOnly: false, destructive: nil},
+	"add_sleep_session":        {title: "Add Sleep Session", readOnly: false, destructive: nil},
+	"add_exercise_session":     {title: "Add Exercise Session", readOnly: false, destructive: nil},
+	"add_nutrition_log":        {title: "Add Nutrition Log", readOnly: false, destructive: nil},
+	"compare_health_periods":   {title: "Compare Health Periods", readOnly: true, destructive: nil},
+	"get_hrv_recovery_trend":   {title: "Get HRV & Recovery Trend", readOnly: true, destructive: nil},
+	"get_temperature_summary":  {title: "Get Temperature Summary", readOnly: true, destructive: nil},
+	"clear_cache":              {title: "Clear Response Cache", readOnly: false, destructive: nil},
+	"patch_data_point":         {title: "Patch Data Point", readOnly: false, destructive: boolPtr(false)},
+	"delete_data_point":        {title: "Delete Data Point", readOnly: false, destructive: boolPtr(true)},
+	"batch_delete_data_points": {title: "Batch Delete Data Points", readOnly: false, destructive: boolPtr(true)},
+	"export_exercise_tcx":      {title: "Export Exercise TCX", readOnly: true, destructive: nil},
+	"get_profile":              {title: "Get Profile", readOnly: true, destructive: nil},
+	"update_profile":           {title: "Update Profile", readOnly: false, destructive: nil},
+	"get_settings":             {title: "Get Settings", readOnly: true, destructive: nil},
+	"update_settings":          {title: "Update Settings", readOnly: false, destructive: nil},
+	"get_identity":             {title: "Get Identity", readOnly: true, destructive: nil},
+	"get_irn_profile":          {title: "Get IRN Profile", readOnly: true, destructive: nil},
+	"list_paired_devices":      {title: "List Paired Devices", readOnly: true, destructive: nil},
+	"get_paired_device":        {title: "Get Paired Device", readOnly: true, destructive: nil},
+	"today":                    {title: "Today Summary", readOnly: true, destructive: nil},
+	"yesterday":                {title: "Yesterday Summary", readOnly: true, destructive: nil},
+	"summary":                  {title: "Daily Summary", readOnly: true, destructive: nil},
+	"get_trends":               {title: "Get Health Trends", readOnly: true, destructive: nil},
+	"delete_by_filter":         {title: "Delete Data Points by Filter", readOnly: false, destructive: boolPtr(true)},
+	"list_data_types":          {title: "List Data Types", readOnly: true, destructive: nil},
+	"describe_data_type":       {title: "Describe Data Type", readOnly: true, destructive: nil},
+}
+
+func newTool(name string, opts ...mcp.ToolOption) mcp.Tool {
+	tool := mcp.NewTool(name, opts...)
+	if meta, ok := exactToolMetadata[name]; ok {
+		tool.Title = meta.title
+		tool.Annotations = mcp.ToolAnnotation{
+			ReadOnlyHint:    mcp.ToBoolPtr(meta.readOnly),
+			DestructiveHint: meta.destructive,
+		}
+	}
+	return tool
+}
+
 func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error)) func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error)) {
 
 	// Discovery / registry
-	s.AddTool(mcp.NewTool("list_data_types",
+	s.AddTool(newTool("list_data_types",
 		mcp.WithDescription("List all 39 supported Google Health API v4 data types with their categories, supported operations, and key fields. Use this to discover what data is available before calling other tools."),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithString("category", mcp.Description("Optional category filter (activity, cardiac, body, sleep, nutrition, respiratory, oxygen, temperature, clinical)")),
 	), withAuth(listDataTypesHandler))
 
-	s.AddTool(mcp.NewTool("describe_data_type",
+	s.AddTool(newTool("describe_data_type",
 		mcp.WithDescription("Get detailed information about a specific data type: supported operations, filter syntax, page limits, rollup range, key response fields, and gotchas."),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithString("data_type", mcp.Required(), mcp.Description("Data type ID (kebab-case, e.g. \"heart-rate\", \"daily-resting-heart-rate\")")),
 	), withAuth(describeDataTypeHandler))
 
 	// Data & sync
-	s.AddTool(mcp.NewTool("list_data_points",
+	s.AddTool(newTool("list_data_points",
 		mcp.WithDescription("List data points for any Google Health data type. Filter syntax depends on record type: Interval types use '{type}.interval.start_time >= \"RFC3339\" AND {type}.interval.start_time < \"RFC3339\"'; Sample types use '{type}.sample_time.physical_time >= \"RFC3339\"'; Daily types use '{type}.date >= \"YYYY-MM-DD\"'; Sleep uses 'sleep.interval.end_time'; Exercise/hydration-log/nutrition-log/irregular-rhythm-notification use '{type}.interval.civil_start_time >= \"YYYY-MM-DD\"'; ECG uses 'electrocardiogram.interval.start_time >= \"RFC3339\"' (only >=). In filters use snake_case (heart_rate), in data_type use kebab-case (heart-rate). Types without list support: floors, calories-in-heart-rate-zone, total-calories (use rollup instead). food and food-measurement-unit do not support filters. TIP: Use list_data_types to discover available types. Use dailyRollUp for steps/distance/floors totals (list returns intervals without values)."),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithString("data_type", mcp.Required(), mcp.Description("Data type ID (kebab-case): steps, sleep, heart-rate, active-energy-burned, oxygen-saturation, distance, exercise, weight, height, body-fat, blood-glucose, core-body-temperature, heart-rate-variability, daily-resting-heart-rate, daily-heart-rate-variability, daily-heart-rate-zones, daily-oxygen-saturation, daily-respiratory-rate, daily-sleep-temperature-derivations, daily-vo2-max, vo2-max, run-vo2-max, active-minutes, active-zone-minutes, activity-level, altitude, electrocardiogram, food, food-measurement-unit, hydration-log, irregular-rhythm-notification, nutrition-log, respiratory-rate-sleep-summary, sedentary-period, swim-lengths-data, time-in-heart-rate-zone")),
@@ -140,7 +200,7 @@ func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, 
 		mcp.WithBoolean("raw", mcp.Description("If true, return the full raw API response. Default false returns simplified output (strips dataSource/createTime/updateTime and empty objects from each point).")),
 	), withAuth(listDataPointsHandler))
 
-	s.AddTool(mcp.NewTool("get_data_point",
+	s.AddTool(newTool("get_data_point",
 		mcp.WithDescription("Get a single data point by its ID."),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithString("data_type", mcp.Required(), mcp.Description("Data type ID (kebab-case)")),
@@ -148,7 +208,7 @@ func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, 
 		mcp.WithBoolean("raw", mcp.Description("If true, return the full raw API response. Default false returns simplified output.")),
 	), withAuth(getDataPointHandler))
 
-	s.AddTool(mcp.NewTool("reconcile_data_points",
+	s.AddTool(newTool("reconcile_data_points",
 		mcp.WithDescription("Reconcile (deduplicate/merge) data points for a data type. Same filter syntax as list. Supports dataSourceFamily filter. This is a read-only operation (GET request)."),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithString("data_type", mcp.Required(), mcp.Description("Data type ID (kebab-case)")),
@@ -159,7 +219,7 @@ func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, 
 		mcp.WithBoolean("raw", mcp.Description("If true, return the full raw API response. Default false returns simplified output.")),
 	), withAuth(reconcileDataPointsHandler))
 
-	s.AddTool(mcp.NewTool("sync_data_points",
+	s.AddTool(newTool("sync_data_points",
 		mcp.WithDescription("Perform incremental synchronization (Delta Sync) for a data type using the reconcile endpoint. Automatically builds time filter for data created or updated after `since_time`. This is a read-only operation."),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithString("data_type", mcp.Required(), mcp.Description("Data type ID (kebab-case), e.g. steps, heart-rate, sleep, weight")),
@@ -171,7 +231,7 @@ func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, 
 		mcp.WithBoolean("raw", mcp.Description("If true, return the full raw API response. Default false returns simplified output.")),
 	), withAuth(syncDataPointsHandler))
 
-	s.AddTool(mcp.NewTool("rollup_data_points",
+	s.AddTool(newTool("rollup_data_points",
 		mcp.WithDescription("Aggregate data points into time buckets. Body: range (Interval with startTime/endTime RFC3339), windowSize (duration e.g. '3600s', '86400s'). Max range: 14 days for heart-rate/active-minutes/total-calories/calories-in-heart-rate-zone, 90 days for others. Response field: rollupDataPoints. Note: heart-rate, active-minutes, total-calories, calories-in-heart-rate-zone have a 14-day range limit."),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithString("data_type", mcp.Required(), mcp.Description("Data type ID (kebab-case): steps, heart-rate, active-energy-burned, distance, weight, altitude, body-fat, floors, total-calories, active-zone-minutes, sedentary-period, run-vo2-max, calories-in-heart-rate-zone, activity-level, nutrition-log, hydration-log, time-in-heart-rate-zone, active-minutes, swim-lengths-data, core-body-temperature, blood-glucose")),
@@ -184,7 +244,7 @@ func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, 
 		mcp.WithBoolean("raw", mcp.Description("If true, return the full raw API response. Default false returns simplified output.")),
 	), withAuth(rollUpDataPointsHandler))
 
-	s.AddTool(mcp.NewTool("daily_rollup_data_points",
+	s.AddTool(newTool("daily_rollup_data_points",
 		mcp.WithDescription("Aggregate data points into daily buckets using civil (local) time. Range uses date objects: start/end with year/month/day. Response field: rollupDataPoints with civilStartTime/civilEndTime. Note: heart-rate, active-minutes, total-calories, calories-in-heart-rate-zone have a 14-day range limit."),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithString("data_type", mcp.Required(), mcp.Description("Data type ID (kebab-case): same as rollup")),
@@ -198,7 +258,7 @@ func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, 
 	), withAuth(dailyRollUpDataPointsHandler))
 
 	// Write & delete
-	s.AddTool(mcp.NewTool("create_data_point",
+	s.AddTool(newTool("create_data_point",
 		mcp.WithDescription("Create a new data point. Supported types: sleep, exercise, weight, height, body-fat, hydration-log, nutrition-log. Provide the DataPoint body as a JSON object. Example for weight: {\"weight\":{\"sampleTime\":{\"physicalTime\":\"2026-07-22T08:00:00Z\",\"utcOffset\":\"0s\"},\"weightGrams\":70000}}"),
 		mcp.WithReadOnlyHintAnnotation(false),
 		mcp.WithDestructiveHintAnnotation(false),
@@ -207,7 +267,7 @@ func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, 
 		mcp.WithBoolean("dry_run", mcp.Description("If true, show the API request that would be made without executing it.")),
 	), withAuth(createDataPointHandler))
 
-	s.AddTool(mcp.NewTool("add_weight_sample",
+	s.AddTool(newTool("add_weight_sample",
 		mcp.WithDescription("Add a weight measurement in kg."),
 		mcp.WithReadOnlyHintAnnotation(false),
 		mcp.WithNumber("weight_kg", mcp.Required(), mcp.Description("Weight in kilograms (e.g. 70.0)")),
@@ -216,7 +276,7 @@ func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, 
 		mcp.WithBoolean("dry_run", mcp.Description("If true, show the API request that would be made without executing it.")),
 	), withAuth(addWeightSampleHandler))
 
-	s.AddTool(mcp.NewTool("add_hydration_log",
+	s.AddTool(newTool("add_hydration_log",
 		mcp.WithDescription("Log a hydration event (time of drinking). Note: Google Health API v4 does not support recording volume."),
 		mcp.WithReadOnlyHintAnnotation(false),
 		mcp.WithString("start_time", mcp.Description("Start timestamp in RFC3339 format (defaults to current time)")),
@@ -225,7 +285,7 @@ func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, 
 		mcp.WithBoolean("dry_run", mcp.Description("If true, show the API request that would be made without executing it.")),
 	), withAuth(addHydrationLogHandler))
 
-	s.AddTool(mcp.NewTool("add_sleep_session",
+	s.AddTool(newTool("add_sleep_session",
 		mcp.WithDescription("Log a sleep session specifying start and end times. The API does not support titles/notes on sleep sessions."),
 		mcp.WithReadOnlyHintAnnotation(false),
 		mcp.WithString("start_time", mcp.Required(), mcp.Description("Start timestamp in RFC3339 format (e.g. 2026-07-25T23:00:00Z)")),
@@ -234,7 +294,7 @@ func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, 
 		mcp.WithBoolean("dry_run", mcp.Description("If true, show the API request without executing it.")),
 	), withAuth(addSleepSessionHandler))
 
-	s.AddTool(mcp.NewTool("add_exercise_session",
+	s.AddTool(newTool("add_exercise_session",
 		mcp.WithDescription("Log an exercise session (workout). Exercise types: RUNNING, WALKING, CYCLING, STRENGTH_TRAINING, SWIMMING, YOGA, TREADMILL, HIIT, etc. The API does not support titles/notes on exercise sessions."),
 		mcp.WithReadOnlyHintAnnotation(false),
 		mcp.WithString("exercise_type", mcp.Required(), mcp.Description("Exercise type (e.g. RUNNING, WALKING, CYCLING, STRENGTH_TRAINING, SWIMMING)")),
@@ -244,7 +304,7 @@ func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, 
 		mcp.WithBoolean("dry_run", mcp.Description("If true, show the API request without executing it.")),
 	), withAuth(addExerciseSessionHandler))
 
-	s.AddTool(mcp.NewTool("add_nutrition_log",
+	s.AddTool(newTool("add_nutrition_log",
 		mcp.WithDescription("Log a meal by type and time. The API only supports mealType and interval; nutrient details and food names are not supported."),
 		mcp.WithReadOnlyHintAnnotation(false),
 		mcp.WithString("meal_type", mcp.Required(), mcp.Description("Meal type: BREAKFAST, LUNCH, DINNER, SNACK")),
@@ -254,7 +314,7 @@ func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, 
 		mcp.WithBoolean("dry_run", mcp.Description("If true, show the API request without executing it.")),
 	), withAuth(addNutritionLogHandler))
 
-	s.AddTool(mcp.NewTool("patch_data_point",
+	s.AddTool(newTool("patch_data_point",
 		mcp.WithDescription("Update an existing data point. Provide data type, data point ID, and the fields to update as a JSON object."),
 		mcp.WithReadOnlyHintAnnotation(false),
 		mcp.WithDestructiveHintAnnotation(false),
@@ -263,7 +323,7 @@ func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, 
 		withAny("body", mcp.Required(), mcp.Description("Fields to update as JSON (DataPoint structure)")),
 	), withAuth(patchDataPointHandler))
 
-	s.AddTool(mcp.NewTool("delete_data_point",
+	s.AddTool(newTool("delete_data_point",
 		mcp.WithDescription("Delete a single data point by its data type and data point ID."),
 		mcp.WithReadOnlyHintAnnotation(false),
 		mcp.WithDestructiveHintAnnotation(true),
@@ -271,7 +331,7 @@ func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, 
 		mcp.WithString("data_point_id", mcp.Required(), mcp.Description("Data point ID (from listed data point name or ID)")),
 	), withAuth(deleteDataPointHandler))
 
-	s.AddTool(mcp.NewTool("batch_delete_data_points",
+	s.AddTool(newTool("batch_delete_data_points",
 		mcp.WithDescription("Delete multiple data points by their full resource names. Max 10000 per request. Supported types: sleep, exercise, weight, height, body-fat, hydration-log, nutrition-log."),
 		mcp.WithReadOnlyHintAnnotation(false),
 		mcp.WithDestructiveHintAnnotation(true),
@@ -279,7 +339,7 @@ func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, 
 		mcp.WithArray("names", mcp.Required(), mcp.Description("List of full resource names to delete (e.g. [\"users/me/dataTypes/weight/dataPoints/123456\"])"), mcp.WithStringItems()),
 	), withAuth(batchDeleteDataPointsHandler))
 
-	s.AddTool(mcp.NewTool("delete_by_filter",
+	s.AddTool(newTool("delete_by_filter",
 		mcp.WithDescription("Delete all data points matching a filter. Use with caution - this is destructive."),
 		mcp.WithReadOnlyHintAnnotation(false),
 		mcp.WithDestructiveHintAnnotation(true),
@@ -289,7 +349,7 @@ func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, 
 	), withAuth(deleteByFilterHandler))
 
 	// Export
-	s.AddTool(mcp.NewTool("export_exercise_tcx",
+	s.AddTool(newTool("export_exercise_tcx",
 		mcp.WithDescription("Export an exercise data point as TCX (Training Center XML). Requires both activity_and_fitness.readonly and location.readonly scopes. Add ?alt=media for raw TCX download."),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithString("data_point_id", mcp.Required(), mcp.Description("Data point ID of the exercise (numeric)")),
@@ -297,7 +357,7 @@ func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, 
 	), withAuth(exportExerciseTcxHandler))
 
 	// Summaries & analytics
-	s.AddTool(mcp.NewTool("compare_health_periods",
+	s.AddTool(newTool("compare_health_periods",
 		mcp.WithDescription("Compare health metrics (steps, active calories, etc.) between two date ranges (Period A vs Period B)."),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithString("period_a_start", mcp.Required(), mcp.Description("Start date for Period A (YYYY-MM-DD)")),
@@ -306,42 +366,42 @@ func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, 
 		mcp.WithString("period_b_end", mcp.Required(), mcp.Description("End date for Period B (YYYY-MM-DD)")),
 	), withAuth(compareHealthPeriodsHandler))
 
-	s.AddTool(mcp.NewTool("get_hrv_recovery_trend",
+	s.AddTool(newTool("get_hrv_recovery_trend",
 		mcp.WithDescription("Analyze HRV (Heart Rate Variability) and resting heart rate trends over past N days to evaluate physical recovery status."),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithInteger("days", mcp.Description("Number of past days to analyze (default 14, max 90)")),
 		mcp.WithString("end_date", mcp.Description("End date (YYYY-MM-DD, defaults to today)")),
 	), withAuth(getHrvRecoveryTrendHandler))
 
-	s.AddTool(mcp.NewTool("get_temperature_summary",
+	s.AddTool(newTool("get_temperature_summary",
 		mcp.WithDescription("Get core body temperature and daily sleep temperature derivations for a period."),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithString("start_date", mcp.Required(), mcp.Description("Start date (YYYY-MM-DD)")),
 		mcp.WithString("end_date", mcp.Required(), mcp.Description("End date (YYYY-MM-DD)")),
 	), withAuth(getTemperatureSummaryHandler))
 
-	s.AddTool(mcp.NewTool("clear_cache",
+	s.AddTool(newTool("clear_cache",
 		mcp.WithDescription("Clear in-memory response cache to force fresh live API fetches on subsequent queries."),
 		mcp.WithReadOnlyHintAnnotation(false),
 	), withAuth(clearCacheHandler))
 
-	s.AddTool(mcp.NewTool("summary",
+	s.AddTool(newTool("summary",
 		mcp.WithDescription("Full health summary for any date: steps, heart rate (avg/min/max/resting), calories (active/total), distance, active minutes, active zone minutes, floors, sleep (stages + summary), exercises, HRV, SpO2, respiratory rate, sleep temperature, weight, VO2max, nutrition, hydration, sedentary periods, activity levels. `today` and `yesterday` are shortcuts for this tool. Per-metric fetch failures, if any, are listed in `_errors`."),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithString("date", mcp.Description("Date in YYYY-MM-DD format. Defaults to today (server local time) if omitted.")),
 	), withAuth(summaryHandler))
 
-	s.AddTool(mcp.NewTool("today",
+	s.AddTool(newTool("today",
 		mcp.WithDescription("Get a full health summary for today: steps, heart rate (avg/min/max/resting), calories (active/total), distance, active minutes, active zone minutes, floors, sleep (stages + summary), exercises, HRV, SpO2, respiratory rate, sleep temperature, weight, sedentary periods."),
 		mcp.WithReadOnlyHintAnnotation(true),
 	), withAuth(todayHandler))
 
-	s.AddTool(mcp.NewTool("yesterday",
+	s.AddTool(newTool("yesterday",
 		mcp.WithDescription("Get a full health summary for yesterday: steps, heart rate (avg/min/max/resting), calories (active/total), distance, active minutes, active zone minutes, floors, sleep (stages + summary), exercises, HRV, SpO2, respiratory rate, sleep temperature, weight, sedentary periods."),
 		mcp.WithReadOnlyHintAnnotation(true),
 	), withAuth(yesterdayHandler))
 
-	s.AddTool(mcp.NewTool("get_trends",
+	s.AddTool(newTool("get_trends",
 		mcp.WithDescription("Get daily time series for a health metric over a date range. Returns per-day aggregated values. Only works with dailyRollUp-compatible types. Use list_data_types to check."),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithString("data_type", mcp.Required(), mcp.Description("Data type (e.g. steps, heart-rate, active-energy-burned, distance, floors)")),
@@ -350,44 +410,44 @@ func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, 
 	), withAuth(getTrendsHandler))
 
 	// Profile & devices
-	s.AddTool(mcp.NewTool("get_profile",
+	s.AddTool(newTool("get_profile",
 		mcp.WithDescription("Get the user's Google Health profile (name, birthdate, gender, etc)."),
 		mcp.WithReadOnlyHintAnnotation(true),
 	), withAuth(getProfileHandler))
 
-	s.AddTool(mcp.NewTool("update_profile",
+	s.AddTool(newTool("update_profile",
 		mcp.WithDescription("Update the user's Google Health profile fields. Provide fields as a JSON object."),
 		mcp.WithReadOnlyHintAnnotation(false),
 		withAny("body", mcp.Required(), mcp.Description("Profile fields to update as JSON")),
 	), withAuth(updateProfileHandler))
 
-	s.AddTool(mcp.NewTool("get_settings",
+	s.AddTool(newTool("get_settings",
 		mcp.WithDescription("Get the user's Google Health settings (units, preferences)."),
 		mcp.WithReadOnlyHintAnnotation(true),
 	), withAuth(getSettingsHandler))
 
-	s.AddTool(mcp.NewTool("update_settings",
+	s.AddTool(newTool("update_settings",
 		mcp.WithDescription("Update the user's Google Health settings. Provide fields as a JSON object."),
 		mcp.WithReadOnlyHintAnnotation(false),
 		withAny("body", mcp.Required(), mcp.Description("Settings fields to update as JSON")),
 	), withAuth(updateSettingsHandler))
 
-	s.AddTool(mcp.NewTool("get_identity",
+	s.AddTool(newTool("get_identity",
 		mcp.WithDescription("Get the user's Google Health identity information."),
 		mcp.WithReadOnlyHintAnnotation(true),
 	), withAuth(getIdentityHandler))
 
-	s.AddTool(mcp.NewTool("get_irn_profile",
+	s.AddTool(newTool("get_irn_profile",
 		mcp.WithDescription("Get the user's Irregular Rhythm Notification profile."),
 		mcp.WithReadOnlyHintAnnotation(true),
 	), withAuth(getIrnProfileHandler))
 
-	s.AddTool(mcp.NewTool("list_paired_devices",
+	s.AddTool(newTool("list_paired_devices",
 		mcp.WithDescription("List all devices paired with the user's Google Health account."),
 		mcp.WithReadOnlyHintAnnotation(true),
 	), withAuth(listPairedDevicesHandler))
 
-	s.AddTool(mcp.NewTool("get_paired_device",
+	s.AddTool(newTool("get_paired_device",
 		mcp.WithDescription("Get details of a specific paired device."),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithString("device_id", mcp.Required(), mcp.Description("Device ID")),
@@ -560,8 +620,39 @@ func registerPrompts(s *server.MCPServer) {
 
 // ─── Middleware ──────────────────────────────────────────────────────────────
 
-func apiKeyMiddleware(next http.Handler, apiKey string) http.Handler {
+func hostOnly(value string) string {
+	v := strings.ToLower(strings.TrimSpace(value))
+	if strings.HasPrefix(v, "[") {
+		closeIdx := strings.Index(v, "]")
+		if closeIdx == -1 {
+			return ""
+		}
+		return v[1:closeIdx]
+	}
+	if strings.Count(v, ":") == 1 {
+		return strings.SplitN(v, ":", 2)[0]
+	}
+	return v
+}
+
+func apiKeyMiddleware(next http.Handler, apiKey, configuredHost string) http.Handler {
+	allowedHosts := map[string]bool{
+		"localhost":              true,
+		"127.0.0.1":              true,
+		"::1":                    true,
+		hostOnly(configuredHost): true,
+	}
+	if publicHost := os.Getenv("PUBLIC_HOST"); publicHost != "" {
+		allowedHosts[hostOnly(publicHost)] = true
+	}
+
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// DNS-rebinding protection must run before the unauthenticated health endpoint.
+		if host := hostOnly(r.Host); host == "" || !allowedHosts[host] {
+			http.Error(w, `{"error":"Invalid Host header"}`, http.StatusMisdirectedRequest)
+			return
+		}
+
 		// Allow health check without auth.
 		if r.URL.Path == "/health" {
 			w.WriteHeader(http.StatusOK)
@@ -569,9 +660,13 @@ func apiKeyMiddleware(next http.Handler, apiKey string) http.Handler {
 			return
 		}
 
-		// Check Authorization header.
+		// Check Authorization header. The auth scheme is case-insensitive (RFC 7235).
 		auth := r.Header.Get("Authorization")
-		token := strings.TrimPrefix(auth, "Bearer ")
+		parts := strings.Fields(auth)
+		token := ""
+		if len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") {
+			token = parts[1]
+		}
 		if token == "" || subtle.ConstantTimeCompare([]byte(token), []byte(apiKey)) != 1 {
 			http.Error(w, `{"error":"Invalid API key"}`, http.StatusUnauthorized)
 			return

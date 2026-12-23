@@ -23,6 +23,26 @@ fn ok(v: &Value) -> Result<CallToolResult, CallToolError> {
     })
 }
 
+fn valid_utc_offset(value: &str) -> bool {
+    let Some(unsigned) = value.strip_suffix('s') else {
+        return false;
+    };
+    let unsigned = unsigned
+        .strip_prefix('+')
+        .or_else(|| unsigned.strip_prefix('-'))
+        .unwrap_or(unsigned);
+    let mut parts = unsigned.split('.');
+    let whole = parts.next().unwrap_or_default();
+    let frac = parts.next();
+    if parts.next().is_some() || whole.is_empty() || !whole.chars().all(|c| c.is_ascii_digit()) {
+        return false;
+    }
+    match frac {
+        None => true,
+        Some(f) => !f.is_empty() && f.len() <= 9 && f.chars().all(|c| c.is_ascii_digit()),
+    }
+}
+
 fn err(e: &str) -> Result<CallToolResult, CallToolError> {
     Ok(CallToolResult {
         content: vec![TextContent::from(format!("ERROR: {e}")).into()],
@@ -665,7 +685,7 @@ impl RollUpDataPoints {
         if let Some(dsf) = &self.data_source_family {
             body["dataSourceFamily"] = json!(dsf);
         }
-        match auth.api_post(&url, &body).await {
+        match auth.api_post_idempotent(&url, &body).await {
             Ok(mut v) => {
                 add_pagination_hint(&mut v);
                 if !self.raw.unwrap_or(false) {
@@ -743,7 +763,7 @@ impl DailyRollUpDataPoints {
         if let Some(dsf) = &self.data_source_family {
             body["dataSourceFamily"] = json!(dsf);
         }
-        match auth.api_post(&url, &body).await {
+        match auth.api_post_idempotent(&url, &body).await {
             Ok(mut v) => {
                 add_pagination_hint(&mut v);
                 if !self.raw.unwrap_or(false) {
@@ -828,11 +848,21 @@ impl AddWeightSample {
         if self.weight_kg <= 0.0 || self.weight_kg > 500.0 {
             return err("weight_kg must be between 0 and 500 kg");
         }
+        if let Some(ts) = &self.timestamp {
+            if let Err(e) = chrono::DateTime::parse_from_rfc3339(ts) {
+                return err(&format!("Invalid timestamp RFC3339: {e}"));
+            }
+        }
         let ts = self
             .timestamp
             .clone()
             .unwrap_or_else(|| chrono::Utc::now().to_rfc3339());
         let offset = self.utc_offset.clone().unwrap_or_else(|| "0s".into());
+        if !valid_utc_offset(&offset) {
+            return err(
+                "utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\"",
+            );
+        }
         let grams = (self.weight_kg * 1000.0).round() as i64;
         let body = json!({
             "weight": {
@@ -876,6 +906,16 @@ pub struct AddHydrationLog {
 
 impl AddHydrationLog {
     pub async fn call_tool(&self, auth: &Arc<AuthState>) -> Result<CallToolResult, CallToolError> {
+        if let Some(start) = &self.start_time {
+            if let Err(e) = chrono::DateTime::parse_from_rfc3339(start) {
+                return err(&format!("Invalid start_time RFC3339: {e}"));
+            }
+        }
+        if let Some(end) = &self.end_time {
+            if let Err(e) = chrono::DateTime::parse_from_rfc3339(end) {
+                return err(&format!("Invalid end_time RFC3339: {e}"));
+            }
+        }
         let start = self
             .start_time
             .clone()
@@ -886,7 +926,19 @@ impl AddHydrationLog {
                 end = (dt + chrono::Duration::seconds(60)).to_rfc3339();
             }
         }
+        let start_dt =
+            chrono::DateTime::parse_from_rfc3339(&start).expect("validated RFC3339 start_time");
+        let end_dt =
+            chrono::DateTime::parse_from_rfc3339(&end).expect("validated RFC3339 end_time");
+        if start_dt >= end_dt {
+            return err("end_time must be after start_time");
+        }
         let offset = self.utc_offset.clone().unwrap_or_else(|| "0s".into());
+        if !valid_utc_offset(&offset) {
+            return err(
+                "utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\"",
+            );
+        }
         let body = json!({
             "hydrationLog": {
                 "interval": {
@@ -940,6 +992,11 @@ impl AddSleepSession {
             return err("end_time must be after start_time");
         }
         let offset = self.utc_offset.clone().unwrap_or_else(|| "0s".into());
+        if !valid_utc_offset(&offset) {
+            return err(
+                "utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\"",
+            );
+        }
         // The API rejects a `title` field on sleep data points (400 "Unknown name
         // 'title'"), so only the interval is sent.
         let sleep_obj = json!({
@@ -996,6 +1053,11 @@ impl AddExerciseSession {
             return err("end_time must be after start_time");
         }
         let offset = self.utc_offset.clone().unwrap_or_else(|| "0s".into());
+        if !valid_utc_offset(&offset) {
+            return err(
+                "utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\"",
+            );
+        }
         // The API rejects a `title` field on exercise data points (400 "Unknown
         // name 'title'"), so only type and interval are sent.
         let exercise_obj = json!({
@@ -1047,6 +1109,16 @@ impl AddNutritionLog {
         if !valid_meals.contains(&self.meal_type.to_uppercase().as_str()) {
             return err("meal_type must be one of: BREAKFAST, LUNCH, DINNER, SNACK");
         }
+        if let Some(start) = &self.start_time {
+            if let Err(e) = chrono::DateTime::parse_from_rfc3339(start) {
+                return err(&format!("Invalid start_time RFC3339: {e}"));
+            }
+        }
+        if let Some(end) = &self.end_time {
+            if let Err(e) = chrono::DateTime::parse_from_rfc3339(end) {
+                return err(&format!("Invalid end_time RFC3339: {e}"));
+            }
+        }
         let start = self
             .start_time
             .clone()
@@ -1057,7 +1129,19 @@ impl AddNutritionLog {
                 end = (dt + chrono::Duration::minutes(30)).to_rfc3339();
             }
         }
+        let start_dt =
+            chrono::DateTime::parse_from_rfc3339(&start).expect("validated RFC3339 start_time");
+        let end_dt =
+            chrono::DateTime::parse_from_rfc3339(&end).expect("validated RFC3339 end_time");
+        if start_dt >= end_dt {
+            return err("end_time must be after start_time");
+        }
         let offset = self.utc_offset.clone().unwrap_or_else(|| "0s".into());
+        if !valid_utc_offset(&offset) {
+            return err(
+                "utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\"",
+            );
+        }
 
         let nutrition_obj = json!({
             "mealType": self.meal_type.to_uppercase(),
@@ -1974,7 +2058,7 @@ impl BatchDeleteDataPoints {
         }
         let url = format!("{BASE}/dataTypes/{}/dataPoints:batchDelete", self.data_type);
         let body = json!({ "names": self.names });
-        match auth.api_post(&url, &body).await {
+        match auth.api_post_idempotent(&url, &body).await {
             Ok(v) => {
                 auth.cache.clear().await;
                 ok(&v)
@@ -2394,7 +2478,7 @@ pub(crate) async fn build_daily_summary(auth: &Arc<AuthState>, date: NaiveDate) 
         let body = rollup_body.clone();
         tasks.push(Box::pin(async move {
             let url = format!("{BASE}/dataTypes/{dt}/dataPoints:dailyRollUp");
-            match auth.api_post(&url, &body).await {
+            match auth.api_post_idempotent(&url, &body).await {
                 Ok(v) => (
                     key,
                     v.pointer("/rollupDataPoints/0")
@@ -2932,6 +3016,16 @@ mod tests {
         assert!(!encoded.contains('>'));
         assert!(encoded.contains("%20"));
         assert!(encoded.contains("%22"));
+    }
+
+    #[test]
+    fn test_valid_utc_offset() {
+        for value in ["0s", "3600s", "-10800s", "+3600s", "1.5s"] {
+            assert!(valid_utc_offset(value), "{value}");
+        }
+        for value in ["", "3600", "abc", "1..2s", "1.1234567890s"] {
+            assert!(!valid_utc_offset(value), "{value}");
+        }
     }
 
     #[test]

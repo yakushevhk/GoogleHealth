@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+#### Branding and documentation assets
+- Nothing-style dot-matrix heart/pulse logo (`docs/assets/logo.svg`) plus dashboard favicon and apple-touch icon variants
+- README dashboard gallery with desktop/mobile overview, trends, and heart-rate-zone screenshots captured from the built Astro UI (synthetic health data)
+
 #### New implementations
 - **PHP** (`php/`, partial) — single-file stdio MCP server mirroring `c/`: OAuth2 refresh via ext-curl, 39-type registry, 15 core tools, path-segment validation; CI lint (`php -l`) + stdio smoke job, probed by the parity check
 - **Zig** (`zig/`) promoted from PoC to the same partial level as C — OAuth2 + HTTPS via `std.http.Client`, all 15 core tools, `filter_name`/`filter_field` metadata, path-segment validation
@@ -39,16 +43,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mobile/tablet layout improvements and compact dashboard mode
 - Security headers (CSP, frame, nosniff, referrer, permissions) + request-id on every response via middleware
 - Privacy mode: values blurred on window blur or on `p`
-- Dedicated non-root `astrojs/Dockerfile` (check+test+build, healthcheck) + dashboard service in `docker-compose.yml`
+- Dedicated non-root `astrojs/Dockerfile` (check+test+build, healthcheck, pruned production dependencies) + dashboard service in `docker-compose.yml`; deployment scripts and systemd unit use the compression-enabled `server.mjs` launcher; redeploys restart the service and keep `.env` unreadable to other users
 - Dependabot coverage for astrojs npm + docker
 
 #### Performance
 - Client-side GET memoization with single-flight deduplication: identical or short-lived repeated requests (heart-rate intraday fetched by several cards with different windows, date switches, auto-refresh) no longer hit the server twice within a short TTL
-- `whenVisible()` utility to defer expensive chart initialization until an element scrolls into view (ready for lazy-render use)
+- ECharts is now a selectively imported bundle deferred until after the first data paint: the 545 kB chart library no longer blocks initial HTML/CSS/scripts or vitals rendering and is Brotli-compressed in production
+- Production standalone launcher (`astrojs/server.mjs`) wraps all dynamic and static responses in `compression`, with Brotli/gzip support and cache-friendly static assets
+- Dashboard CSS is inlined into the small HTML shell, removing the render-blocking stylesheet request
+- Initial dashboard hydration no longer makes every card render/fetch twice for an unchanged URL date
 - Typed error hierarchy (`errors.ts`) and HTTP helpers (`http.ts`) for consistent status mapping
 - Privacy/redaction helpers for safe logging (`privacy.ts`); request correlation + counters (`request-meta.ts`)
 
 ### Fixed
+
+#### Cross-language parity and correctness
+- Go MCP tool metadata now carries exact reference `title` plus `readOnlyHint`/`destructiveHint` annotations for all 35 tools; C/Zig/PHP registries use canonical data-type descriptions
+- OAuth form encoding corrected in Go; TypeScript token refresh after a 401 is single-flight and can no longer return the revoked cached token
+- Civil-date parsing in TypeScript is UTC-stable and rejects impossible calendar dates; write helpers in Rust/Go/TypeScript/Python validate RFC3339 timestamps, canonical `utc_offset` duration strings, and end-before-start ranges
+- Rust nutrition writes now validate meal types and optional start/end timestamps with the same 30-minute default as the other implementations
+- Dashboard hydration/nutrition default end times now match their reference durations (1 minute / 30 minutes) instead of a shared 5-minute fallback
+- Dashboard write routes validate canonical `utc_offset` duration strings before proxying writes upstream
+- Dashboard deployment `.env` generation now reads real credentials from root `.env`/environment (with `health_token.json` fallback) instead of trying to scrape placeholders from `oauth_health.py`; deployment docs cover the required MCP `PUBLIC_HOST` reverse-proxy setting
+
+#### Dashboard rendering
+- Astro scoped styles now use `:global()` for runtime-inserted markup, restoring RAW inspector cards, trend insight rows, and HR-zone legends/distribution layout
+- The topbar refresh/settings controls are hidden on pages where they are inert; the refresh button remains a compact icon instead of expanding into overlapping text
+- Global keyboard shortcuts no longer fire while typing in form controls or while the quick-entry modal is open
+- Mobile topbar no longer overflows horizontally: the space-hungry auto-refresh control is hidden on narrow screens while remaining configurable on wider layouts
+- Small dynamic card labels remain legible on phones instead of being compressed below browser accessibility guidance
+- Initial vital values render directly instead of counting up from zero, keeping the count-up animation only for real subsequent updates; the critical vitals strip is no longer hidden behind a scroll-reveal observer, substantially improving LCP
+
 - `astro check` (typecheck) failed with 53 TS errors due to unescaped apostrophes in test descriptions (`tests/ui.test.ts`, `tests/store.test.ts`) — quotes escaped, typecheck now clean
 - CI: the Dashboard (Astro.js) job now runs `npm run check` in addition to tests and build, so type errors are caught in CI
 - Path-injection hardening in all MCP implementations: `data_type`/`data_point_id`/`device_id`/`names` are validated against segment (`[A-Za-z0-9_-]+`) or full `users/{user}/dataTypes/{type}/dataPoints/{id}` resource-name regexes before URL interpolation, mirroring the dashboard's `assertSegment` guard
@@ -60,28 +85,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TimeField` serializes as snake_case in the Rust reference (`interval_start`, not `IntervalStart`), matching the other implementations
 - Python `delete_by_filter` clears the response cache when some deletions fail, like the other implementations
 
-### Security
-- `MCP_API_KEY` is now **required** in HTTP mode for all implementations — the `change-me` fallback is removed and servers exit(1) if the key is missing (Rust, Go, TypeScript, Python)
-- TypeScript HTTP mode now validates the API key with `crypto.timingSafeEqual` (constant-time); Python HTTP mode authenticates via Starlette middleware with `hmac.compare_digest`
-- `docker-compose.yml` no longer substitutes a default `MCP_API_KEY`
-- Added `.dockerignore` files so local `.env`/token files are never baked into Docker images
-
-### Changed
-- Python implementation requires MCP SDK 2.x (`mcp>=2.0.0`); declared `mcp-types`, `starlette`, `uvicorn` dependencies explicitly
-- **Python package renamed `src` → `google_health_mcp`** — entry point is now `google_health_mcp.server:main`; `pip install -e py/` no longer installs a top-level `src` module; `mcp-types` dependency dropped in favor of `mcp.types`
-- Removed unused `zod` dependency from the TypeScript implementation
-- Root `Dockerfile` builder pinned to `rust:1.97-slim-bookworm`; runtime image gains `curl` so the compose healthcheck works, and now runs as a non-root `gh` user
-- Dashboard middleware: hashed `/_astro/*` build assets get `Cache-Control: public, max-age=31536000, immutable` instead of `no-store`
-- CI/release Go toolchain pin updated 1.23 → 1.25 to match `go.mod`
-- CI: added clippy (`-D warnings`) + `cargo fmt --check`, `gofmt`/`go vet`, `ruff`, a cross-language `parity` job, C/Zig builds, a Docker build job, and security scans (cargo audit, govulncheck, pip-audit, npm audit — non-blocking while existing advisories are triaged)
-- Release: multi-arch Rust binaries (linux amd64/arm64, macOS amd64/arm64, windows amd64) + Go binaries for 5 targets, SHA256SUMS, and a multi-arch GHCR image with SBOM/provenance attestations
-- Docs: corrected stale claims — dashboard is read+write (write/patch/delete API + Quick Entry UI) with 4 pages, Zig PoC lists 10 tools but only 3 are implemented, Node ≥ 22.12 for Astro 7, Rust 1.80+, Go 1.25+
-
-### Fixed
 - `docker-compose.yml` healthcheck used `curl`, which was absent from the runtime image (container stuck "unhealthy")
 - `bench/bench.sh` referenced a Go binary path (`target/go-mcp-bench`) that nothing builds — now uses `go/googlehealth-mcp-go`
 - `Makefile` `.PHONY` declared a nonexistent `release` target
 - `.editorconfig` no longer forces spaces for `*.go` (contradicted gofmt tabs)
+
 #### Pre-publication audit (2026-08-23)
 - TypeScript HTTP auth: `timingSafeEqual` crashed with a 500 when a non-ASCII `MCP_API_KEY` was configured (JS length ≠ UTF-8 byte length) — now compares buffer byte lengths and returns 401 on mismatch
 - TypeScript and Python HTTP auth accept the `Bearer` scheme case-insensitively per RFC 7235 (`bearer`/`BEARER`)
@@ -93,6 +101,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `c/README.md` honestly labels the C port as a partial implementation (informational stubs for `today`/`yesterday`/`summary`, empty inputSchemas)
 - Docs: corrected stale line counts, overclaimed "read/write for all data types" (only writable types support writes), parity scope (Go/TS/Python full, C/Zig partial)
 - `.gitignore` covers `.pytest_cache/`; Dependabot now monitors the root Dockerfile
+
+
+### Security
+- DNS-rebinding protection added/hardened across HTTP implementations: Rust/Go/TypeScript/Python/C/Zig/PHP validate Host before even the unauthenticated `/health` endpoint, and `PUBLIC_HOST` is supported consistently (including C, Zig, and PHP); Rust now uses a custom health handler because the upstream SDK bypasses middleware for health checks
+- Idempotency-aware retry behavior in Rust/Go/TypeScript/Python: record-creating POSTs are not blindly replayed after uncertain network/5xx outcomes, while rollup, batch-delete, PATCH, GET, and OAuth-only retry paths remain retryable
+- Dashboard browser cross-site mutation protection for unauthenticated `/api/*` writes via Fetch Metadata/Origin validation, with regression tests
+- `MCP_API_KEY` is now **required** in HTTP mode for all implementations — the `change-me` fallback is removed and servers exit(1) if the key is missing (Rust, Go, TypeScript, Python)
+- TypeScript HTTP mode now validates the API key with `crypto.timingSafeEqual` (constant-time); Python HTTP mode authenticates via Starlette middleware with `hmac.compare_digest`
+- `docker-compose.yml` no longer substitutes a default `MCP_API_KEY`
+- Added `.dockerignore` files so local `.env`/token files are never baked into Docker images
+
+### Changed
+- Astro dashboard dependencies updated (Astro 7.5.3, Node adapter 11.2.2, Vitest 4, type tooling); transitive `svgo` CSS-parser advisories are eliminated with npm overrides (`npm audit` reports zero vulnerabilities)
+- Python implementation requires MCP SDK 2.x (`mcp>=2.0.0`); declared `mcp-types`, `starlette`, `uvicorn` dependencies explicitly
+- **Python package renamed `src` → `google_health_mcp`** — entry point is now `google_health_mcp.server:main`; `pip install -e py/` no longer installs a top-level `src` module; `mcp-types` dependency dropped in favor of `mcp.types`
+- Go MCP SDK updated 0.57.0 → 1.10.0 with `x/text` 0.41.0; `govulncheck` reports zero vulnerabilities at both module and symbol scan levels
+- Rust dependency tree refreshed to current semver-compatible versions (MCP SDK 1.1.1, tokio 1.55, serde_json 1.0.157, rustls 0.23.49); `cargo audit` reports zero vulnerabilities
+- TypeScript MCP SDK updated to 1.32.3 with a fully refreshed Bun lockfile; `bun audit` reports zero vulnerabilities (including transitive Express/Hono/zod/cross-spawn fixes)
+- Removed unused `zod` dependency from the TypeScript implementation
+- Root `Dockerfile` builder pinned to `rust:1.97-slim-bookworm`; runtime image gains `curl` so the compose healthcheck works, and now runs as a non-root `gh` user
+- Dashboard middleware: hashed `/_astro/*` build assets get `Cache-Control: public, max-age=31536000, immutable` instead of `no-store`
+- CI/release Go toolchain pin updated 1.23 → 1.26.12 to match `go.mod` and pick up net/http / crypto/x509 security fixes
+- CI: added clippy (`-D warnings`) + `cargo fmt --check`, `gofmt`/`go vet`, `ruff`, a cross-language `parity` job, C/Zig builds, a Docker build job, and blocking security scans (cargo audit, govulncheck, pip-audit, npm audit, Bun audit)
+- Release: multi-arch Rust binaries (linux amd64/arm64, macOS amd64/arm64, windows amd64) + Go binaries for 5 targets, SHA256SUMS, and a multi-arch GHCR image with SBOM/provenance attestations
+- Docs: corrected stale claims — dashboard is read+write (write/patch/delete API + Quick Entry UI) with 4 pages, Zig PoC lists 10 tools but only 3 are implemented, Node ≥ 22.12 for Astro 7, Rust 1.80+, Go 1.26.12+
 
 ## [0.2.0] - 2026-08-09
 
