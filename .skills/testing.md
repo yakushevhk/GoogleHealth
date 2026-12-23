@@ -15,16 +15,16 @@ cd go && test -z "$(gofmt -l .)" && go vet ./... && go test ./... -v && go build
 cd ts && bun install --frozen-lockfile && bun test && bunx tsc --noEmit
 
 # Python: editable install, unit tests, lint
-cd py && pip install -e . && python3 -m unittest discover -s tests
-ruff check py/ oauth_health.py scripts/
+cd py && python3.11 -m pip install -e . && python3.11 -m unittest discover -s tests
+python3.11 -m ruff check py/ oauth_health.py scripts/
 
 # Dashboard: typecheck, unit tests, production build
 cd astrojs && npm ci && npm run check && npm test && npm run build
 
 # Partial implementations
 cd c && make
-cd zig && zig build -Doptimize=ReleaseSmall
-php -l php/main.php
+cd zig && zig fmt --check src/*.zig build.zig && zig build -Doptimize=ReleaseSmall
+php -l php/main.php && php -l php/metadata.php
 
 # Cross-implementation conformance (all impls vs spec/)
 cargo build && python3 scripts/check-parity.py

@@ -41,18 +41,18 @@ cd astrojs && npm test
 cd ts && bun install --frozen-lockfile && bun test && bunx tsc --noEmit
 
 # Python
-cd py && pip install -e . && python3 -m unittest discover -s tests
-ruff check py/ oauth_health.py scripts/
+cd py && python3.11 -m pip install -e . && python3.11 -m unittest discover -s tests
+python3.11 -m ruff check py/ oauth_health.py scripts/
 
 # Dashboard typecheck + build
 cd astrojs && npm ci && npm run check && npm test && npm run build
 
 # C and Zig
 cd c && make
-cd zig && zig build -Doptimize=ReleaseSmall
+cd zig && zig fmt --check src/*.zig build.zig && zig build -Doptimize=ReleaseSmall
 
 # PHP lint
-php -l php/main.php
+php -l php/main.php && php -l php/metadata.php
 
 # Cross-implementation conformance (all impls vs spec/)
 cargo build && python3 scripts/check-parity.py

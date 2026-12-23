@@ -4,7 +4,7 @@ This file provides context for AI agents (Copilot, Cursor, Claude, Trae, etc.) w
 
 ## Project Summary
 
-Multi-language MCP server for Google Health Connect API v4. One protocol, six language implementations, one web dashboard.
+Multi-language MCP server for Google Health Connect API v4. One protocol, seven language implementations, one web dashboard.
 
 ## Critical Rules
 
@@ -48,11 +48,11 @@ cargo test && cargo fmt --check && cargo clippy --all-targets -- -D warnings  # 
 cd go && test -z "$(gofmt -l .)" && go vet ./... && go test ./... -v && go build ./...  # Go
 cd astrojs && npm ci && npm run check && npm test && npm run build  # Dashboard
 cd ts && bun install --frozen-lockfile && bun test && bunx tsc --noEmit  # TypeScript
-cd py && pip install -e . && python3 -m unittest discover -s tests  # Python
-ruff check py/ oauth_health.py scripts/          # Python/scripts lint
+make test-py                                    # Python tests (uses py/.venv or python3.11)
+make lint-py                                    # Python/scripts lint
 cd c && make                            # C (needs libcurl-dev)
-cd zig && zig build -Doptimize=ReleaseSmall  # Zig
-php -l php/main.php                     # PHP lint
+cd zig && zig fmt --check src/*.zig build.zig && zig build -Doptimize=ReleaseSmall  # Zig
+php -l php/main.php && php -l php/metadata.php  # PHP lint
 python3 scripts/check-parity.py         # Cross-impl conformance vs spec/
 python3 scripts/check-parity.py --update-spec  # Regenerate spec after intentional Rust changes
 ```

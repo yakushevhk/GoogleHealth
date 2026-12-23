@@ -1,5 +1,10 @@
 .PHONY: build test lint clean docker docker-stop bench test-py parity update-spec
 
+# Python requires >=3.11 (pyproject.toml). Prefer the project venv when present,
+# then an explicit python3.11 binary; both remain overridable: make PYTHON=python3.12.
+PYTHON ?= $(shell if [ -x $(CURDIR)/py/.venv/bin/python ]; then echo $(CURDIR)/py/.venv/bin/python; elif command -v python3.11 >/dev/null 2>&1; then echo python3.11; else echo python3; fi)
+RUFF ?= $(shell if [ -x $(CURDIR)/py/.venv/bin/ruff ]; then echo $(CURDIR)/py/.venv/bin/ruff; else echo ruff; fi)
+
 # ── Build full-parity implementations (Rust, Go, TS, Python) ────────────────────────────────────────────────
 
 build: build-rust build-go build-ts build-py
@@ -14,7 +19,7 @@ build-ts:
 	cd ts && bun install --frozen-lockfile
 
 build-py:
-	cd py && pip install -e .
+	cd py && $(PYTHON) -m pip install -e .
 
 # ── Run all tests ───────────────────────────────────────────────────────────
 
@@ -32,7 +37,7 @@ test-ts:
 test-astro:
 	cd astrojs && npm test
 test-py:
-	cd py && GOOGLE_CLIENT_ID=test GOOGLE_CLIENT_SECRET=test GOOGLE_REFRESH_TOKEN=test python3 -m unittest discover -s tests && python3 -c "from google_health_mcp.server import *; print('OK')"
+	cd py && $(PYTHON) -m unittest discover -s tests && GOOGLE_CLIENT_ID=test GOOGLE_CLIENT_SECRET=test GOOGLE_REFRESH_TOKEN=test $(PYTHON) -c "from google_health_mcp.server import *; print('OK')"
 
 # ── Cross-language conformance ──────────────────────────────────────────────
 
@@ -56,10 +61,10 @@ lint-ts:
 	cd ts && bunx tsc --noEmit
 
 lint-py:
-	ruff check py/ oauth_health.py scripts/
+	$(RUFF) check py/ oauth_health.py scripts/
 
 lint-php:
-	@command -v php >/dev/null && php -l php/main.php || echo "php not installed, skipping"
+	@command -v php >/dev/null && php -l php/main.php && php -l php/metadata.php || echo "php not installed, skipping"
 
 # ── Clean build artifacts ───────────────────────────────────────────────────
 

@@ -104,45 +104,45 @@ fn mkType(comptime id: []const u8, cat: []const u8, tf: []const u8, listable: bo
 }
 
 const DATA_TYPES = [_]DataType{
-    mkType("steps", "activity", "interval_start", true, true, true, false, 10000, 90,"Step counts over time intervals."),
-    mkType("active-energy-burned", "activity", "interval_start", true, true, true, false, 10000, 90,"Active (exercise) calories burned over intervals."),
-    mkType("distance", "activity", "interval_start", true, true, true, false, 10000, 90,"Distance travelled over intervals (millimeters)."),
-    mkType("active-minutes", "activity", "interval_start", true, true, true, false, 10000, 14,"Active minutes bucketed by activity level."),
-    mkType("active-zone-minutes", "activity", "interval_start", true, true, true, false, 10000, 90,"Minutes spent in fat-burn / cardio / peak heart-rate zones."),
-    mkType("activity-level", "activity", "interval_start", true, true, true, false, 10000, 90,"Discrete activity-level segments (still, walking, running, ...)."),
-    mkType("altitude", "activity", "interval_start", true, true, true, false, 10000, 90,"Altitude readings over intervals (meters)."),
-    mkType("sedentary-period", "activity", "interval_start", true, true, true, false, 10000, 90,"Continuous sedentary (inactive) periods."),
-    mkType("swim-lengths-data", "activity", "interval_start", true, true, true, false, 10000, 90,"Swim pool-length counts per interval."),
-    mkType("time-in-heart-rate-zone", "activity", "interval_start", true, true, true, false, 10000, 90,"Time spent in each heart-rate zone."),
-    mkType("heart-rate", "cardiac", "sample_physical", true, true, true, false, 10000, 14,"Instantaneous heart-rate samples (BPM)."),
-    mkType("weight", "body", "sample_physical", true, true, true, true, 10000, 90,"Body weight samples (kilograms)."),
-    mkType("height", "body", "sample_physical", true, false, false, false, 10000, 90,"Height samples (meters)."),
-    mkType("body-fat", "body", "sample_physical", true, true, true, false, 10000, 90,"Body fat percentage samples."),
-    mkType("blood-glucose", "nutrition", "sample_physical", true, true, true, false, 10000, 90,"Blood glucose samples."),
-    mkType("core-body-temperature", "temperature", "sample_physical", true, true, true, false, 10000, 90,"Core body temperature samples (Celsius)."),
-    mkType("heart-rate-variability", "cardiac", "sample_physical", true, false, false, false, 10000, 90,"HRV (RMSSD) samples in milliseconds."),
-    mkType("oxygen-saturation", "oxygen", "sample_physical", true, false, false, false, 10000, 90,"Blood oxygen saturation (SpO2) samples, percentage."),
-    mkType("respiratory-rate-sleep-summary", "respiratory", "sample_physical", true, false, false, false, 10000, 90,"Per-sleep-stage respiratory rate summary (breaths/min)."),
-    mkType("vo2-max", "activity", "sample_physical", true, false, false, false, 10000, 90,"VO2 max samples (ml/min/kg)."),
-    mkType("run-vo2-max", "activity", "sample_physical", true, true, true, false, 10000, 90,"Running-specific VO2 max samples (ml/min/kg)."),
-    mkType("daily-resting-heart-rate", "cardiac", "daily", true, false, false, false, 10000, 90,"Daily resting heart rate (BPM)."),
-    mkType("daily-heart-rate-variability", "cardiac", "daily", true, false, false, false, 10000, 90,"Daily HRV aggregate (RMSSD avg, ms)."),
-    mkType("daily-heart-rate-zones", "cardiac", "daily", true, false, false, false, 10000, 90,"Daily time-in-heart-rate-zone aggregate."),
-    mkType("daily-oxygen-saturation", "oxygen", "daily", true, false, false, false, 10000, 90,"Daily SpO2 aggregate (percentage avg)."),
-    mkType("daily-respiratory-rate", "respiratory", "daily", true, false, false, false, 10000, 90,"Daily respiratory rate aggregate (breaths/min)."),
-    mkType("daily-sleep-temperature-derivations", "sleep", "daily", true, false, false, false, 10000, 90,"Nightly skin/sleep temperature deviation from baseline (Celsius)."),
-    mkType("daily-vo2-max", "activity", "daily", true, false, false, false, 10000, 90,"Daily VO2 max aggregate (ml/min/kg)."),
-    mkType("sleep", "sleep", "interval_end", true, false, false, true, 25, 90,"Sleep sessions with stages and summary."),
-    mkType("exercise", "activity", "interval_civil_start", true, false, false, true, 25, 90,"Exercise sessions with type, duration, and metrics."),
-    mkType("hydration-log", "nutrition", "interval_civil_start", true, true, true, true, 10000, 90,"Hydration events (time only)."),
-    mkType("nutrition-log", "nutrition", "interval_civil_start", true, true, true, true, 10000, 90,"Meal events (meal type and time only)."),
-    mkType("irregular-rhythm-notification", "clinical", "interval_civil_start", true, false, false, false, 10000, 90,"Irregular rhythm (AFib) notification events."),
-    mkType("electrocardiogram", "clinical", "interval_start", true, false, false, false, 10000, 90,"ECG recordings with classification and signal."),
-    mkType("food", "nutrition", "none", true, false, false, false, 10000, 90,"Reference catalog of foods."),
-    mkType("food-measurement-unit", "nutrition", "none", true, false, false, false, 10000, 90,"Reference catalog of food measurement units."),
-    mkType("floors", "activity", "interval_start", false, true, true, false, 10000, 90,"Floors climbed aggregates."),
-    mkType("total-calories", "nutrition", "interval_start", false, true, true, false, 10000, 14,"Total (resting + active) calories burned aggregates."),
-    mkType("calories-in-heart-rate-zone", "cardiac", "interval_start", false, true, true, false, 10000, 14,"Calories burned per heart-rate zone aggregates."),
+    mkType("steps", "activity", "interval_start", true, true, true, false, 10000, 90, "Step counts over time intervals."),
+    mkType("active-energy-burned", "activity", "interval_start", true, true, true, false, 10000, 90, "Active (exercise) calories burned over intervals."),
+    mkType("distance", "activity", "interval_start", true, true, true, false, 10000, 90, "Distance travelled over intervals (millimeters)."),
+    mkType("active-minutes", "activity", "interval_start", true, true, true, false, 10000, 14, "Active minutes bucketed by activity level."),
+    mkType("active-zone-minutes", "activity", "interval_start", true, true, true, false, 10000, 90, "Minutes spent in fat-burn / cardio / peak heart-rate zones."),
+    mkType("activity-level", "activity", "interval_start", true, true, true, false, 10000, 90, "Discrete activity-level segments (still, walking, running, ...)."),
+    mkType("altitude", "activity", "interval_start", true, true, true, false, 10000, 90, "Altitude readings over intervals (meters)."),
+    mkType("sedentary-period", "activity", "interval_start", true, true, true, false, 10000, 90, "Continuous sedentary (inactive) periods."),
+    mkType("swim-lengths-data", "activity", "interval_start", true, true, true, false, 10000, 90, "Swim pool-length counts per interval."),
+    mkType("time-in-heart-rate-zone", "activity", "interval_start", true, true, true, false, 10000, 90, "Time spent in each heart-rate zone."),
+    mkType("heart-rate", "cardiac", "sample_physical", true, true, true, false, 10000, 14, "Instantaneous heart-rate samples (BPM)."),
+    mkType("weight", "body", "sample_physical", true, true, true, true, 10000, 90, "Body weight samples (kilograms)."),
+    mkType("height", "body", "sample_physical", true, false, false, false, 10000, 90, "Height samples (meters)."),
+    mkType("body-fat", "body", "sample_physical", true, true, true, false, 10000, 90, "Body fat percentage samples."),
+    mkType("blood-glucose", "nutrition", "sample_physical", true, true, true, false, 10000, 90, "Blood glucose samples."),
+    mkType("core-body-temperature", "temperature", "sample_physical", true, true, true, false, 10000, 90, "Core body temperature samples (Celsius)."),
+    mkType("heart-rate-variability", "cardiac", "sample_physical", true, false, false, false, 10000, 90, "HRV (RMSSD) samples in milliseconds."),
+    mkType("oxygen-saturation", "oxygen", "sample_physical", true, false, false, false, 10000, 90, "Blood oxygen saturation (SpO2) samples, percentage."),
+    mkType("respiratory-rate-sleep-summary", "respiratory", "sample_physical", true, false, false, false, 10000, 90, "Per-sleep-stage respiratory rate summary (breaths/min)."),
+    mkType("vo2-max", "activity", "sample_physical", true, false, false, false, 10000, 90, "VO2 max samples (ml/min/kg)."),
+    mkType("run-vo2-max", "activity", "sample_physical", true, true, true, false, 10000, 90, "Running-specific VO2 max samples (ml/min/kg)."),
+    mkType("daily-resting-heart-rate", "cardiac", "daily", true, false, false, false, 10000, 90, "Daily resting heart rate (BPM)."),
+    mkType("daily-heart-rate-variability", "cardiac", "daily", true, false, false, false, 10000, 90, "Daily HRV aggregate (RMSSD avg, ms)."),
+    mkType("daily-heart-rate-zones", "cardiac", "daily", true, false, false, false, 10000, 90, "Daily time-in-heart-rate-zone aggregate."),
+    mkType("daily-oxygen-saturation", "oxygen", "daily", true, false, false, false, 10000, 90, "Daily SpO2 aggregate (percentage avg)."),
+    mkType("daily-respiratory-rate", "respiratory", "daily", true, false, false, false, 10000, 90, "Daily respiratory rate aggregate (breaths/min)."),
+    mkType("daily-sleep-temperature-derivations", "sleep", "daily", true, false, false, false, 10000, 90, "Nightly skin/sleep temperature deviation from baseline (Celsius)."),
+    mkType("daily-vo2-max", "activity", "daily", true, false, false, false, 10000, 90, "Daily VO2 max aggregate (ml/min/kg)."),
+    mkType("sleep", "sleep", "interval_end", true, false, false, true, 25, 90, "Sleep sessions with stages and summary."),
+    mkType("exercise", "activity", "interval_civil_start", true, false, false, true, 25, 90, "Exercise sessions with type, duration, and metrics."),
+    mkType("hydration-log", "nutrition", "interval_civil_start", true, true, true, true, 10000, 90, "Hydration events (time only)."),
+    mkType("nutrition-log", "nutrition", "interval_civil_start", true, true, true, true, 10000, 90, "Meal events (meal type and time only)."),
+    mkType("irregular-rhythm-notification", "clinical", "interval_civil_start", true, false, false, false, 10000, 90, "Irregular rhythm (AFib) notification events."),
+    mkType("electrocardiogram", "clinical", "interval_start", true, false, false, false, 10000, 90, "ECG recordings with classification and signal."),
+    mkType("food", "nutrition", "none", true, false, false, false, 10000, 90, "Reference catalog of foods."),
+    mkType("food-measurement-unit", "nutrition", "none", true, false, false, false, 10000, 90, "Reference catalog of food measurement units."),
+    mkType("floors", "activity", "interval_start", false, true, true, false, 10000, 90, "Floors climbed aggregates."),
+    mkType("total-calories", "nutrition", "interval_start", false, true, true, false, 10000, 14, "Total (resting + active) calories burned aggregates."),
+    mkType("calories-in-heart-rate-zone", "cardiac", "interval_start", false, true, true, false, 10000, 14, "Calories burned per heart-rate zone aggregates."),
 };
 
 // ─── Tool registry ───────────────────────────────────────────────────────────
@@ -270,7 +270,7 @@ fn rfc3339Now(alloc: Allocator) ![]u8 {
     const month_day = year_day.calculateMonthDay();
     const day_secs = epoch_secs.getDaySeconds();
     return std.fmt.allocPrint(alloc, "{d:0>4}-{d:0>2}-{d:0>2}T{d:0>2}:{d:0>2}:{d:0>2}Z", .{
-        year_day.year, month_day.month.numeric(), month_day.day_index + 1,
+        year_day.year,              month_day.month.numeric(),     month_day.day_index + 1,
         day_secs.getHoursIntoDay(), day_secs.getMinutesIntoHour(), day_secs.getSecondsIntoMinute(),
     });
 }
@@ -612,7 +612,6 @@ fn handleExportTcx(auth: ?*Auth, alloc: Allocator, args: ?json.Value) ![]u8 {
     return handleApiGet(auth, alloc, path);
 }
 
-
 // Validate and implement add_weight_sample, including timestamp, utc_offset, and dry_run.
 fn handleAddWeight(auth: ?*Auth, alloc: Allocator, args: ?json.Value) ![]u8 {
     const kg = getNum(args, "weight_kg") orelse return alloc.dupe(u8, "{\"error\":\"Missing weight_kg\"}");
@@ -843,9 +842,7 @@ fn buildDailySummary(auth: *Auth, alloc: Allocator, date: []const u8) ![]u8 {
 
     const p = parseDateParts(date);
     const pn = parseDateParts(next);
-    const rollup_body = try std.fmt.allocPrint(alloc,
-        "{{\"range\":{{\"start\":{{\"date\":{{\"year\":{d},\"month\":{d},\"day\":{d}}}}},\"end\":{{\"date\":{{\"year\":{d},\"month\":{d},\"day\":{d}}}}}}},\"windowSizeDays\":1}}",
-        .{ p.y, p.m, p.d, pn.y, pn.m, pn.d });
+    const rollup_body = try std.fmt.allocPrint(alloc, "{{\"range\":{{\"start\":{{\"date\":{{\"year\":{d},\"month\":{d},\"day\":{d}}}}},\"end\":{{\"date\":{{\"year\":{d},\"month\":{d},\"day\":{d}}}}}}},\"windowSizeDays\":1}}", .{ p.y, p.m, p.d, pn.y, pn.m, pn.d });
 
     for (SUMMARY_ROLLUP_SPECS) |spec| {
         const url = try std.fmt.allocPrint(alloc, "{s}/dataTypes/{s}/dataPoints:dailyRollUp", .{ BASE, spec.type });

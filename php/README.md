@@ -104,8 +104,7 @@ php/
 ## Validation
 
 ```bash
-php -l php/main.php
-php -l php/metadata.php
+php -l php/main.php && php -l php/metadata.php
 python3 scripts/check-parity.py   # from a full repository checkout/build
 ```
 

@@ -102,12 +102,12 @@ A production-ready change should pass:
 cargo test && cargo fmt --check && cargo clippy --all-targets -- -D warnings
 (cd go && test -z "$(gofmt -l .)" && go vet ./... && go test ./... && go build ./...)
 (cd ts && bun install --frozen-lockfile && bun test && bunx tsc --noEmit)
-(cd py && python3 -m unittest discover -s tests)
-ruff check py/ oauth_health.py scripts/
+(cd py && python3.11 -m unittest discover -s tests)
+python3.11 -m ruff check py/ oauth_health.py scripts/
 (cd astrojs && npm run check && npm test && npm run build)
 (cd c && make)
-(cd zig && zig build -Doptimize=ReleaseSmall)
-php -l php/main.php
+(cd zig && zig fmt --check src/*.zig build.zig && zig build -Doptimize=ReleaseSmall)
+php -l php/main.php && php -l php/metadata.php
 cargo build && python3 scripts/check-parity.py
 ```
 
