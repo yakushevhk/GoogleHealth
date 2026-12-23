@@ -26,7 +26,12 @@ python3 scripts/generate-docs.py
 |----------|----------|
 | [language-parity.md](language-parity.md) | Implementation matrix, parity contract, transport differences, and reference-first workflow |
 | [operations.md](operations.md) | Production deployment, reverse proxy, security checklist, reliability behavior, troubleshooting |
+| [dashboard.md](dashboard.md) | Dashboard request flow, security model, UI invariants, extension and validation guidance |
 | [development.md](development.md) | Commenting, documentation, commit-history, and implementation quality standards |
+
+## Visual assets
+
+- [assets/README.md](assets/README.md) — screenshot policy, synthetic-data notice, and logo usage
 
 ## Language-specific guides
 

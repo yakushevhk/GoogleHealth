@@ -1,4 +1,12 @@
 ---
+/**
+ * Shared top navigation and dashboard control surface.
+ *
+ * Owns the date picker, refresh controls, connection indicator, settings panel,
+ * language toggle, privacy mode, keyboard shortcuts, and the global quick-write
+ * modal. Cards deliberately consume the shared summary store instead of owning
+ * date state themselves, which keeps all four routes consistent.
+ */
 import QuickWriteModal from './QuickWriteModal.astro';
 
 interface Props {

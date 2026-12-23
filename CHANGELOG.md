@@ -128,6 +128,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - C partial implementation now serves exact canonical metadata for its 15 implemented tools, implements advertised list/get/write/export arguments, exposes resources/prompts discovery, returns structured MCP results, and no longer blindly retries non-idempotent create POSTs
 - Zig partial implementation now mirrors the same canonical metadata, implemented-argument behavior, resources/prompts discovery, structured MCP results, and non-idempotent create-POST retry discipline, with expanded low-level implementation comments
 - PHP partial implementation now also serves canonical metadata for implemented tools, implements advertised list/get/write/export arguments, exposes resources/prompts discovery, returns structured MCP results, validates write timestamps/offsets, and avoids non-idempotent create-POST replay
+- Dashboard documentation now includes a dedicated architecture/security maintenance guide plus explicit documentation-asset policy, with additional top-level comments for shared navigation and raw inspector entry points
 - Removed unused `zod` dependency from the TypeScript implementation
 - Root `Dockerfile` builder pinned to `rust:1.97-slim-bookworm`; runtime image gains `curl` so the compose healthcheck works, and now runs as a non-root `gh` user
 - Dashboard middleware: hashed `/_astro/*` build assets get `Cache-Control: public, max-age=31536000, immutable` instead of `no-store`
