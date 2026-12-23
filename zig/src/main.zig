@@ -1,6 +1,7 @@
 //! Google Health MCP Server — Zig implementation
-//! MCP JSON-RPC 2.0 over stdio (raw POSIX fd). 39 data types, 15 core tools.
-//! OAuth2 token refresh + HTTPS via std.http.Client on std.Io.Threaded.
+//! MCP JSON-RPC 2.0 over stdio (raw POSIX fd) or a deliberately minimal guarded HTTP transport.
+//! The implemented surface is 39 data types, 15 core tools with canonical metadata,
+//! resources/prompts discovery, OAuth2 refresh, bounded retry, and explicit idempotency boundaries.
 
 const std = @import("std");
 const json = std.json;
@@ -23,14 +24,17 @@ extern "c" fn htons(port: u16) u16;
 extern "c" fn inet_pton(family: c_int, str: [*:0]const u8, dst: *anyopaque) c_int;
 extern "c" fn strncasecmp(a: [*]const u8, b: [*]const u8, n: usize) c_int;
 
+// Write one byte slice through the libc syscall wrapper; errors are intentionally ignored for stderr/stdout protocol output.
 fn fdWrite(fd: c_int, data: []const u8) void {
     _ = write(fd, data.ptr, data.len);
 }
 
+// Read the current Unix timestamp through libc because this binary otherwise avoids a libc time dependency surface.
 fn nowSecs() i64 {
     return time(null);
 }
 
+// Sleep for bounded exponential-backoff retry delays.
 fn sleepMs(ms: u64) void {
     _ = usleep(@intCast(ms * 1000));
 }
@@ -55,6 +59,7 @@ const DataType = struct {
     description: []const u8,
 };
 
+// Convert a compile-time kebab-case type ID to the snake_case name used in filters.
 fn filterName(comptime id: []const u8) []const u8 {
     comptime {
         @setEvalBranchQuota(100_000);
@@ -65,6 +70,7 @@ fn filterName(comptime id: []const u8) []const u8 {
     }
 }
 
+// Map the registry time-field family to the upstream AIP-160 field suffix.
 fn timeFieldSuffix(tf: []const u8) []const u8 {
     const eql = std.mem.eql;
     if (eql(u8, tf, "interval_start")) return "interval.start_time";
@@ -75,6 +81,7 @@ fn timeFieldSuffix(tf: []const u8) []const u8 {
     return "";
 }
 
+// Construct one immutable registry row while deriving its filter name at compile time.
 fn mkType(comptime id: []const u8, cat: []const u8, tf: []const u8, listable: bool, rollup: bool, dr: bool, writable: bool, cap: u32, range_days: u32, desc: []const u8) DataType {
     return .{ .id = id, .filter_name = filterName(id), .category = cat, .listable = listable, .rollup = rollup, .daily_rollup = dr, .writable = writable, .time_field = tf, .page_cap = cap, .rollup_range_days = range_days, .description = desc };
 }
@@ -123,33 +130,19 @@ const DATA_TYPES = [_]DataType{
 
 // ─── Tool registry ───────────────────────────────────────────────────────────
 
-const ToolDef = struct { name: []const u8, description: []const u8 };
-
-const TOOLS = [_]ToolDef{
-    .{ .name = "list_data_types", .description = "List all 39 supported Google Health API v4 data types." },
-    .{ .name = "describe_data_type", .description = "Get detailed info about a data type." },
-    .{ .name = "list_data_points", .description = "List data points with AIP-160 filters." },
-    .{ .name = "get_data_point", .description = "Get a single data point by ID." },
-    .{ .name = "get_profile", .description = "Get user profile." },
-    .{ .name = "get_settings", .description = "Get user settings." },
-    .{ .name = "get_identity", .description = "Get user identity." },
-    .{ .name = "list_paired_devices", .description = "List paired devices." },
-    .{ .name = "get_irn_profile", .description = "Get IRN profile." },
-    .{ .name = "clear_cache", .description = "Clear response cache." },
-    .{ .name = "today", .description = "Full health summary for today." },
-    .{ .name = "yesterday", .description = "Full health summary for yesterday." },
-    .{ .name = "summary", .description = "Full health summary for a date." },
-    .{ .name = "add_weight_sample", .description = "Add weight in kg." },
-    .{ .name = "export_exercise_tcx", .description = "Export exercise as TCX." },
-};
+const tool_metadata = @import("tool_metadata.zig");
+const protocol_metadata = @import("protocol_metadata.zig");
+const TOOLS = tool_metadata.TOOLS;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+// Read an optional NUL-terminated environment variable without copying it.
 fn getEnv(name: [*:0]const u8) ?[:0]const u8 {
     const ptr = std.c.getenv(name) orelse return null;
     return std.mem.sliceTo(ptr, 0);
 }
 
+// Permit only characters that are safe as one URL path segment.
 fn isSegment(s: []const u8) bool {
     if (s.len == 0 or s.len > 256) return false;
     for (s) |c| {
@@ -160,6 +153,7 @@ fn isSegment(s: []const u8) bool {
     return true;
 }
 
+// Percent-encode one query component according to RFC3986 unreserved characters.
 fn urlEncode(alloc: Allocator, src: []const u8) ![]u8 {
     var buf: std.ArrayList(u8) = .empty;
     const hex = "0123456789ABCDEF";
@@ -177,6 +171,80 @@ fn urlEncode(alloc: Allocator, src: []const u8) ![]u8 {
     return buf.toOwnedSlice(alloc);
 }
 
+// Accept either one safe path segment or a full users/.../dataPoints/... resource name.
+fn isPointId(id: []const u8) bool {
+    if (!std.mem.startsWith(u8, id, "users/")) return isSegment(id);
+    var parts = std.mem.splitScalar(u8, id, '/');
+    const p0 = parts.next() orelse return false;
+    const p1 = parts.next() orelse return false;
+    const p2 = parts.next() orelse return false;
+    const p3 = parts.next() orelse return false;
+    const p4 = parts.next() orelse return false;
+    const p5 = parts.next() orelse return false;
+    if (parts.next() != null) return false;
+    if (!std.mem.eql(u8, p0, "users") or !std.mem.eql(u8, p2, "dataTypes") or !std.mem.eql(u8, p4, "dataPoints")) return false;
+    var numeric_user = p1.len > 0;
+    for (p1) |c| numeric_user = numeric_user and std.ascii.isDigit(c);
+    return (std.mem.eql(u8, p1, "me") or numeric_user) and isSegment(p3) and isSegment(p5);
+}
+
+fn dec2(s: []const u8, pos: usize) u8 {
+    return (s[pos] - '0') * 10 + (s[pos + 1] - '0');
+}
+
+// Validate RFC3339 shape plus real calendar/time ranges before write payload construction.
+fn validRfc3339(s: []const u8) bool {
+    if (s.len < 20) return false;
+    for ([_]usize{ 0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18 }) |i| {
+        if (!std.ascii.isDigit(s[i])) return false;
+    }
+    if (s[4] != '-' or s[7] != '-' or s[10] != 'T' or s[13] != ':' or s[16] != ':') return false;
+    const year: u16 = @as(u16, dec2(s, 0)) * 100 + dec2(s, 2);
+    const month = dec2(s, 5);
+    const day = dec2(s, 8);
+    const hour = dec2(s, 11);
+    const minute = dec2(s, 14);
+    const second = dec2(s, 17);
+    if (month < 1 or month > 12 or hour > 23 or minute > 59 or second > 59) return false;
+    const mdays = [_]u8{ 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    const leap = (year % 4 == 0 and year % 100 != 0) or year % 400 == 0;
+    const max_day = mdays[month - 1] + @as(u8, if (month == 2 and leap) 1 else 0);
+    if (day < 1 or day > max_day) return false;
+
+    var z: usize = 19;
+    if (z < s.len and s[z] == '.') {
+        z += 1;
+        const start = z;
+        while (z < s.len and std.ascii.isDigit(s[z])) z += 1;
+        if (z == start) return false;
+    }
+    if (z >= s.len) return false;
+    if (s[z] == 'Z') return z + 1 == s.len;
+    if ((s[z] != '+' and s[z] != '-') or z + 6 != s.len) return false;
+    if (!std.ascii.isDigit(s[z + 1]) or !std.ascii.isDigit(s[z + 2]) or s[z + 3] != ':' or !std.ascii.isDigit(s[z + 4]) or !std.ascii.isDigit(s[z + 5])) return false;
+    const zh = dec2(s, z + 1);
+    const zm = dec2(s, z + 4);
+    return zh <= 23 and zm <= 59;
+}
+
+// Validate Google's duration-style UTC offset, for example 0s or -10800s.
+fn validUtcOffset(s: []const u8) bool {
+    var i: usize = 0;
+    if (s.len == 0) return false;
+    if (s[i] == '+' or s[i] == '-') i += 1;
+    const digit_start = i;
+    while (i < s.len and std.ascii.isDigit(s[i])) i += 1;
+    if (i == digit_start) return false;
+    if (i < s.len and s[i] == '.') {
+        i += 1;
+        const frac_start = i;
+        while (i < s.len and std.ascii.isDigit(s[i])) i += 1;
+        if (i == frac_start or i - frac_start > 9) return false;
+    }
+    return i + 1 == s.len and s[i] == 's';
+}
+
+// Format the current UTC instant as RFC3339 without local-timezone influence.
 fn rfc3339Now(alloc: Allocator) ![]u8 {
     const ts: u64 = @intCast(nowSecs());
     const epoch_secs = std.time.epoch.EpochSeconds{ .secs = ts };
@@ -188,6 +256,111 @@ fn rfc3339Now(alloc: Allocator) ![]u8 {
         year_day.year, month_day.month.numeric(), month_day.day_index + 1,
         day_secs.getHoursIntoDay(), day_secs.getMinutesIntoHour(), day_secs.getSecondsIntoMinute(),
     });
+}
+
+// Look up canonical registry metadata by kebab-case API ID.
+fn findDataType(id: []const u8) ?DataType {
+    for (DATA_TYPES) |t| {
+        if (std.mem.eql(u8, t.id, id)) return t;
+    }
+    return null;
+}
+
+// Build the canonical type-specific AIP-160 filter using registry time semantics.
+fn buildTypeFilter(alloc: Allocator, t: DataType, since: []const u8, until: ?[]const u8) ![]u8 {
+    var field: []const u8 = "interval.start_time";
+    var civil = false;
+    var omit_upper = false;
+    if (std.mem.eql(u8, t.time_field, "interval_end")) field = "interval.end_time";
+    if (std.mem.eql(u8, t.time_field, "interval_civil_start")) {
+        field = "interval.civil_start_time";
+        civil = true;
+    }
+    if (std.mem.eql(u8, t.time_field, "daily")) {
+        field = "date";
+        civil = true;
+    }
+    if (std.mem.eql(u8, t.time_field, "sample_physical")) field = "sample_time.physical_time";
+    if (std.mem.eql(u8, t.id, "electrocardiogram")) omit_upper = true;
+
+    const lo = if (civil and since.len > 10) since[0..10] else since;
+    var out: std.ArrayList(u8) = .empty;
+    try out.appendSlice(alloc, t.filter_name);
+    try out.append(alloc, '.');
+    try out.appendSlice(alloc, field);
+    try out.appendSlice(alloc, " >= \"");
+    try out.appendSlice(alloc, lo);
+    try out.append(alloc, '"');
+    if (until) |hi_raw| {
+        if (!omit_upper) {
+            const hi = if (civil and hi_raw.len > 10) hi_raw[0..10] else hi_raw;
+            try out.appendSlice(alloc, " AND ");
+            try out.appendSlice(alloc, t.filter_name);
+            try out.append(alloc, '.');
+            try out.appendSlice(alloc, field);
+            try out.appendSlice(alloc, " < \"");
+            try out.appendSlice(alloc, hi);
+            try out.append(alloc, '"');
+        }
+    }
+    return out.toOwnedSlice(alloc);
+}
+
+// Append one URL-encoded query parameter with the correct ? or & separator.
+fn appendQueryParam(url: *std.ArrayList(u8), alloc: Allocator, key: []const u8, value: []const u8) !void {
+    const sep: u8 = if (std.mem.indexOfScalar(u8, url.items, '?') == null) '?' else '&';
+    try url.append(alloc, sep);
+    try url.appendSlice(alloc, key);
+    try url.append(alloc, '=');
+    const encoded = try urlEncode(alloc, value);
+    try url.appendSlice(alloc, encoded);
+}
+
+// Remove repetitive provenance and empty nested objects from one API data point.
+fn simplifyPoint(obj: *json.ObjectMap, alloc: Allocator) !void {
+    _ = obj.orderedRemove("dataSource");
+    _ = obj.orderedRemove("createTime");
+    _ = obj.orderedRemove("updateTime");
+
+    var empty_keys: std.ArrayList([]const u8) = .empty;
+    var it = obj.iterator();
+    while (it.next()) |entry| {
+        if (entry.value_ptr.* == .object and entry.value_ptr.object.count() == 0) {
+            try empty_keys.append(alloc, entry.key_ptr.*);
+        }
+    }
+    for (empty_keys.items) |key| _ = obj.orderedRemove(key);
+}
+
+fn simplifyResponse(root: *json.Value, alloc: Allocator) !void {
+    if (root.* != .object) return;
+    const keys = [_][]const u8{ "dataPoints", "rollupDataPoints" };
+    for (keys) |key| {
+        if (root.object.getPtr(key)) |arr_value| {
+            if (arr_value.* == .array) {
+                for (arr_value.array.items) |*point| {
+                    if (point.* == .object) try simplifyPoint(&point.object, alloc);
+                }
+                return;
+            }
+        }
+    }
+    try simplifyPoint(&root.object, alloc);
+}
+
+// Parse an upstream response, add pagination hints, optionally simplify it, and serialize it again.
+fn shapeApiResponse(alloc: Allocator, response: []u8, raw: bool) ![]u8 {
+    var parsed = json.parseFromSlice(json.Value, alloc, response, .{}) catch {
+        return alloc.dupe(u8, "{\"error\":\"API returned invalid JSON\"}");
+    };
+    defer parsed.deinit();
+    if (parsed.value == .object) {
+        if (parsed.value.object.contains("nextPageToken")) {
+            try parsed.value.object.put(alloc, "_hint", .{ .string = "More data available. Pass nextPageToken to fetch the next page." });
+        }
+        if (!raw) try simplifyResponse(&parsed.value, alloc);
+    }
+    return json.Stringify.valueAlloc(alloc, parsed.value, .{});
 }
 
 // ─── Auth / HTTP ─────────────────────────────────────────────────────────────
@@ -202,6 +375,8 @@ const Auth = struct {
     expires_at: i64 = 0,
 };
 
+// Perform the refresh-token form POST and replace the cached access token.
+// The process is single-threaded in both transports, so no mutex is required.
 fn refreshToken(auth: *Auth, req_alloc: Allocator) ?[]const u8 {
     const body = std.fmt.allocPrint(auth.long_alloc, "client_id={s}&client_secret={s}&refresh_token={s}&grant_type=refresh_token", .{ auth.client_id, auth.client_secret, auth.refresh_token }) catch return null;
     defer auth.long_alloc.free(body);
@@ -239,6 +414,7 @@ fn refreshToken(auth: *Auth, req_alloc: Allocator) ?[]const u8 {
     return auth.access_token;
 }
 
+// Return the cached access token while it has at least a 60-second safety margin.
 fn getToken(auth: *Auth, req_alloc: Allocator) ?[]const u8 {
     if (auth.access_token != null and nowSecs() + 60 < auth.expires_at) {
         return auth.access_token;
@@ -248,7 +424,10 @@ fn getToken(auth: *Auth, req_alloc: Allocator) ?[]const u8 {
 
 const delays_ms = [_]u64{ 500, 1500, 4000 };
 
-fn doRequest(auth: *Auth, req_alloc: Allocator, method: std.http.Method, url: []const u8, payload: ?[]const u8) ?[]u8 {
+// Execute one API call with bounded backoff and explicit idempotency semantics.
+// A 401 may be retried because it follows an authentication transition; uncertain
+// network/429/5xx outcomes are replayed only when the operation is idempotent.
+fn doRequest(auth: *Auth, req_alloc: Allocator, method: std.http.Method, url: []const u8, payload: ?[]const u8, idempotent: bool) ?[]u8 {
     var attempt: usize = 0;
     while (attempt <= RETRY_COUNT) : (attempt += 1) {
         const token = getToken(auth, req_alloc) orelse {
@@ -277,6 +456,7 @@ fn doRequest(auth: *Auth, req_alloc: Allocator, method: std.http.Method, url: []
             .extra_headers = headers_buf[0..headers_len],
             .response_writer = &aw.writer,
         }) catch {
+            if (!idempotent) return null;
             if (attempt < RETRY_COUNT) {
                 sleepMs(delays_ms[attempt]);
                 continue;
@@ -297,6 +477,7 @@ fn doRequest(auth: *Auth, req_alloc: Allocator, method: std.http.Method, url: []
         if (code >= 200 and code < 300) {
             return req_alloc.dupe(u8, aw.written()) catch null;
         }
+        if (!idempotent) return null;
         if ((code == 429 or code >= 500) and attempt < RETRY_COUNT) {
             sleepMs(delays_ms[attempt]);
             continue;
@@ -306,16 +487,20 @@ fn doRequest(auth: *Auth, req_alloc: Allocator, method: std.http.Method, url: []
     return null;
 }
 
+// Perform an idempotent authenticated GET.
 fn apiGet(auth: *Auth, req_alloc: Allocator, url: []const u8) ?[]u8 {
-    return doRequest(auth, req_alloc, .GET, url, null);
+    return doRequest(auth, req_alloc, .GET, url, null, true);
 }
 
+// Perform one non-idempotent authenticated POST used for record creation.
 fn apiPost(auth: *Auth, req_alloc: Allocator, url: []const u8, body: []const u8) ?[]u8 {
-    return doRequest(auth, req_alloc, .POST, url, body);
+    // Record creation is deliberately non-idempotent: blind replay can duplicate a health record.
+    return doRequest(auth, req_alloc, .POST, url, body, false);
 }
 
 // ─── Tool handlers ───────────────────────────────────────────────────────────
 
+// Implement list_data_types directly from the compile-time registry.
 fn handleListDataTypes(alloc: Allocator) ![]u8 {
     var buf: std.ArrayList(u8) = .empty;
     try buf.appendSlice(alloc, "{\"count\":39,\"total\":39,\"data_types\":[");
@@ -328,6 +513,7 @@ fn handleListDataTypes(alloc: Allocator) ![]u8 {
     return buf.toOwnedSlice(alloc);
 }
 
+// Implement describe_data_type, including the upstream filter-field mapping.
 fn handleDescribeDataType(alloc: Allocator, type_id: []const u8) ![]u8 {
     for (DATA_TYPES) |t| {
         if (std.mem.eql(u8, t.id, type_id)) {
@@ -342,51 +528,109 @@ fn handleDescribeDataType(alloc: Allocator, type_id: []const u8) ![]u8 {
     return try alloc.dupe(u8, "{\"error\":\"Unknown data type. Use list_data_types.\"}");
 }
 
+// Join a validated relative API path to the users/me base and execute a GET.
 fn handleApiGet(auth: ?*Auth, alloc: Allocator, path: []const u8) ![]u8 {
     const a = auth orelse return alloc.dupe(u8, "{\"error\":\"GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN not configured\"}");
     const url = try std.fmt.allocPrint(alloc, "{s}/{s}", .{ BASE, path });
     return apiGet(a, alloc, url) orelse try alloc.dupe(u8, "{\"error\":\"API request failed\"}");
 }
 
+// Implement list_data_points with safe paths, manual or generated type-specific
+// filters, pagination parameters, pagination hints, and optional simplification.
 fn handleListDataPoints(auth: ?*Auth, alloc: Allocator, args: ?json.Value) ![]u8 {
     const dt = getStr(args, "data_type") orelse return alloc.dupe(u8, "{\"error\":\"Missing data_type\"}");
     if (!isSegment(dt)) return alloc.dupe(u8, "{\"error\":\"Invalid data_type\"}");
 
-    var url = try std.fmt.allocPrint(alloc, "{s}/dataTypes/{s}/dataPoints", .{ BASE, dt });
-    if (getStr(args, "filter")) |filter| {
-        const encoded = try urlEncode(alloc, filter);
-        url = try std.fmt.allocPrint(alloc, "{s}?filter={s}", .{ url, encoded });
+    var filter = getStr(args, "filter");
+    var generated_filter: ?[]u8 = null;
+    if ((filter == null or filter.?.len == 0) and getStr(args, "start_time") != null) {
+        if (findDataType(dt)) |type_info| {
+            generated_filter = try buildTypeFilter(alloc, type_info, getStr(args, "start_time").?, getStr(args, "end_time"));
+            filter = generated_filter;
+        }
     }
+
+    var url: std.ArrayList(u8) = .empty;
+    try url.appendSlice(alloc, BASE);
+    try url.appendSlice(alloc, "/dataTypes/");
+    try url.appendSlice(alloc, dt);
+    try url.appendSlice(alloc, "/dataPoints");
+    if (filter) |f| {
+        if (f.len > 0) try appendQueryParam(&url, alloc, "filter", f);
+    }
+    if (getNum(args, "page_size")) |page_size| {
+        const ps = try std.fmt.allocPrint(alloc, "{d}", .{@as(i64, @intFromFloat(page_size))});
+        try appendQueryParam(&url, alloc, "pageSize", ps);
+    }
+    if (getStr(args, "page_token")) |page_token| {
+        if (page_token.len > 0) try appendQueryParam(&url, alloc, "pageToken", page_token);
+    }
+
     const a = auth orelse return alloc.dupe(u8, "{\"error\":\"GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN not configured\"}");
-    return apiGet(a, alloc, url) orelse try alloc.dupe(u8, "{\"error\":\"API request failed\"}");
+    const response = apiGet(a, alloc, url.items) orelse return alloc.dupe(u8, "{\"error\":\"API request failed\"}");
+    return shapeApiResponse(alloc, response, getBool(args, "raw"));
 }
 
+// Implement get_data_point for either a bare safe ID or a full canonical resource name.
 fn handleGetDataPoint(auth: ?*Auth, alloc: Allocator, args: ?json.Value) ![]u8 {
     const dt = getStr(args, "data_type") orelse return alloc.dupe(u8, "{\"error\":\"Missing data_type\"}");
     const id = getStr(args, "data_point_id") orelse return alloc.dupe(u8, "{\"error\":\"Missing data_point_id\"}");
-    if (!isSegment(dt) or !isSegment(id)) return alloc.dupe(u8, "{\"error\":\"Invalid data_type or data_point_id\"}");
-    const path = try std.fmt.allocPrint(alloc, "dataTypes/{s}/dataPoints/{s}", .{ dt, id });
-    return handleApiGet(auth, alloc, path);
+    if (!isSegment(dt) or !isPointId(id)) return alloc.dupe(u8, "{\"error\":\"Invalid data_type or data_point_id\"}");
+    const path = if (std.mem.startsWith(u8, id, "users/"))
+        try alloc.dupe(u8, id)
+    else
+        try std.fmt.allocPrint(alloc, "dataTypes/{s}/dataPoints/{s}", .{ dt, id });
+    const a = auth orelse return alloc.dupe(u8, "{\"error\":\"GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN not configured\"}");
+    const url = try std.fmt.allocPrint(alloc, "{s}/{s}", .{ BASE, path });
+    const response = apiGet(a, alloc, url) orelse return alloc.dupe(u8, "{\"error\":\"API request failed\"}");
+    return shapeApiResponse(alloc, response, getBool(args, "raw"));
 }
 
+// Implement export_exercise_tcx, including the optional partialData query flag.
 fn handleExportTcx(auth: ?*Auth, alloc: Allocator, args: ?json.Value) ![]u8 {
     const id = getStr(args, "data_point_id") orelse return alloc.dupe(u8, "{\"error\":\"Missing data_point_id\"}");
     if (!isSegment(id)) return alloc.dupe(u8, "{\"error\":\"Invalid data_point_id\"}");
-    const path = try std.fmt.allocPrint(alloc, "dataTypes/exercise/dataPoints/{s}:exportExerciseTcx?alt=media", .{id});
+    const partial = if (getBool(args, "partial_data")) "&partialData=true" else "";
+    const path = try std.fmt.allocPrint(alloc, "dataTypes/exercise/dataPoints/{s}:exportExerciseTcx?alt=media{s}", .{ id, partial });
     return handleApiGet(auth, alloc, path);
 }
 
+
+// Validate and implement add_weight_sample, including timestamp, utc_offset, and dry_run.
 fn handleAddWeight(auth: ?*Auth, alloc: Allocator, args: ?json.Value) ![]u8 {
     const kg = getNum(args, "weight_kg") orelse return alloc.dupe(u8, "{\"error\":\"Missing weight_kg\"}");
     if (kg <= 0 or kg > 500) return alloc.dupe(u8, "{\"error\":\"weight_kg must be between 0 and 500 kg\"}");
+
+    var ts: []const u8 = undefined;
+    if (getStr(args, "timestamp")) |provided| {
+        if (!validRfc3339(provided)) return alloc.dupe(u8, "{\"error\":\"Invalid timestamp RFC3339\"}");
+        ts = provided;
+    } else {
+        ts = try rfc3339Now(alloc);
+    }
+    const offset = getStr(args, "utc_offset") orelse "0s";
+    if (!validUtcOffset(offset)) {
+        return alloc.dupe(u8, "{\"error\":\"utc_offset must be a duration string like \\\"0s\\\", \\\"3600s\\\", or \\\"-10800s\\\"\"}");
+    }
+
     const grams: i64 = @intFromFloat(kg * 1000 + 0.5);
-    const ts = try rfc3339Now(alloc);
-    const body = try std.fmt.allocPrint(alloc, "{{\"weight\":{{\"sampleTime\":{{\"physicalTime\":\"{s}\",\"utcOffset\":\"0s\"}},\"weightGrams\":{d}}}}}", .{ ts, grams });
+    const body = try std.fmt.allocPrint(alloc, "{{\"weight\":{{\"sampleTime\":{{\"physicalTime\":\"{s}\",\"utcOffset\":\"{s}\"}},\"weightGrams\":{d}}}}}", .{ ts, offset, grams });
     const url = try std.fmt.allocPrint(alloc, "{s}/dataTypes/weight/dataPoints", .{BASE});
+    if (getBool(args, "dry_run")) {
+        return try std.fmt.allocPrint(alloc, "{{\"dry_run\":true,\"method\":\"POST\",\"url\":\"{s}\",\"body\":{s}}}", .{ url, body });
+    }
     const a = auth orelse return alloc.dupe(u8, "{\"error\":\"GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN not configured\"}");
     return apiPost(a, alloc, url, body) orelse try alloc.dupe(u8, "{\"error\":\"API request failed\"}");
 }
 
+fn getBool(args: ?json.Value, key: []const u8) bool {
+    const a = args orelse return false;
+    if (a != .object) return false;
+    const v = a.object.get(key) orelse return false;
+    return v == .bool and v.bool;
+}
+
+// Read one string field from an optional JSON arguments object.
 fn getStr(args: ?json.Value, key: []const u8) ?[]const u8 {
     const a = args orelse return null;
     if (a != .object) return null;
@@ -395,6 +639,7 @@ fn getStr(args: ?json.Value, key: []const u8) ?[]const u8 {
     return v.string;
 }
 
+// Read one integer/float field as f64 from an optional JSON arguments object.
 fn getNum(args: ?json.Value, key: []const u8) ?f64 {
     const a = args orelse return null;
     if (a != .object) return null;
@@ -406,6 +651,7 @@ fn getNum(args: ?json.Value, key: []const u8) ?f64 {
     };
 }
 
+// Dispatch the implemented 15-tool subset and return arena-owned JSON text.
 fn dispatchTool(auth: ?*Auth, alloc: Allocator, name: []const u8, args: ?json.Value) ![]u8 {
     const eql = std.mem.eql;
     if (eql(u8, name, "list_data_types")) return handleListDataTypes(alloc);
@@ -429,8 +675,79 @@ fn dispatchTool(auth: ?*Auth, alloc: Allocator, name: []const u8, args: ?json.Va
     return std.fmt.allocPrint(alloc, "{{\"error\":\"Unknown tool: {s}\"}}", .{name});
 }
 
+// ─── MCP JSON serialization helpers ─────────────────────────────────────────
+
+fn appendJsonEscaped(buf: *std.ArrayList(u8), alloc: Allocator, text: []const u8) !void {
+    for (text) |c| {
+        switch (c) {
+            '"' => try buf.appendSlice(alloc, "\\\""),
+            '\\' => try buf.appendSlice(alloc, "\\\\"),
+            '\n' => try buf.appendSlice(alloc, "\\n"),
+            '\r' => try buf.appendSlice(alloc, "\\r"),
+            '\t' => try buf.appendSlice(alloc, "\\t"),
+            else => try buf.append(alloc, c),
+        }
+    }
+}
+
+fn appendJsonString(buf: *std.ArrayList(u8), alloc: Allocator, text: []const u8) !void {
+    try buf.append(alloc, '"');
+    try appendJsonEscaped(buf, alloc, text);
+    try buf.append(alloc, '"');
+}
+
+fn appendJsonLiteral(buf: *std.ArrayList(u8), alloc: Allocator, literal: []const u8) !void {
+    try buf.appendSlice(alloc, literal);
+}
+
+// Substitute the single token used by static prompt templates.
+fn replaceToken(alloc: Allocator, template: []const u8, token: []const u8, value: []const u8) ![]u8 {
+    const pos = std.mem.indexOf(u8, template, token) orelse return alloc.dupe(u8, template);
+    var out: std.ArrayList(u8) = .empty;
+    try out.appendSlice(alloc, template[0..pos]);
+    try out.appendSlice(alloc, value);
+    try out.appendSlice(alloc, template[pos + token.len ..]);
+    return out.toOwnedSlice(alloc);
+}
+
+fn promptText(alloc: Allocator, name: []const u8, args: ?json.Value) ?[]u8 {
+    var template: []const u8 = undefined;
+    var token: []const u8 = undefined;
+    var arg_name: []const u8 = undefined;
+    var fallback: []const u8 = undefined;
+    if (std.mem.eql(u8, name, "health_weekly_review")) {
+        template = protocol_metadata.PROMPT_WEEKLY_REVIEW;
+        token = "{{end_date}}";
+        arg_name = "end_date";
+        fallback = "today";
+    } else if (std.mem.eql(u8, name, "sleep_quality_analysis")) {
+        template = protocol_metadata.PROMPT_SLEEP_QUALITY;
+        token = "{{days}}";
+        arg_name = "days";
+        fallback = "7";
+    } else if (std.mem.eql(u8, name, "workout_summary")) {
+        template = protocol_metadata.PROMPT_WORKOUT_SUMMARY;
+        token = "{{days}}";
+        arg_name = "days";
+        fallback = "7";
+    } else {
+        return null;
+    }
+    const value = getStr(args, arg_name) orelse fallback;
+    return replaceToken(alloc, template, token, value) catch null;
+}
+
+fn objectFieldJson(buf: *std.ArrayList(u8), alloc: Allocator, key: []const u8, value: []const u8, first: *bool) !void {
+    if (!first.*) try buf.append(alloc, ',');
+    first.* = false;
+    try appendJsonString(buf, alloc, key);
+    try buf.append(alloc, ':');
+    try appendJsonString(buf, alloc, value);
+}
+
 // ─── MCP JSON-RPC handler ────────────────────────────────────────────────────
 
+// Parse one newline-delimited JSON-RPC request and build its complete response.
 fn handleRequest(auth: ?*Auth, allocator: Allocator, line: []const u8) ![]u8 {
     const parsed = json.parseFromSlice(json.Value, allocator, line, .{}) catch {
         return try allocator.dupe(u8, "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32700,\"message\":\"Parse error\"}}");
@@ -464,10 +781,71 @@ fn handleRequest(auth: ?*Auth, allocator: Allocator, line: []const u8) ![]u8 {
         try buf.appendSlice(allocator, prefix);
         for (TOOLS, 0..) |t, i| {
             if (i > 0) try buf.appendSlice(allocator, ",");
-            const entry = try std.fmt.allocPrint(allocator, "{{\"name\":\"{s}\",\"description\":\"{s}\",\"inputSchema\":{{\"type\":\"object\",\"properties\":{{}}}}}}", .{ t.name, t.description });
-            try buf.appendSlice(allocator, entry);
+            try buf.appendSlice(allocator, "{\"name\":");
+            try appendJsonString(&buf, allocator, t.name);
+            if (t.title) |title| {
+                try buf.appendSlice(allocator, ",\"title\":");
+                try appendJsonString(&buf, allocator, title);
+            }
+            try buf.appendSlice(allocator, ",\"description\":");
+            try appendJsonString(&buf, allocator, t.description);
+            try buf.appendSlice(allocator, ",\"inputSchema\":");
+            try appendJsonLiteral(&buf, allocator, t.input_schema_json);
+            if (t.annotations_json) |annotations| {
+                try buf.appendSlice(allocator, ",\"annotations\":");
+                try appendJsonLiteral(&buf, allocator, annotations);
+            }
+            try buf.append(allocator, '}');
         }
         try buf.appendSlice(allocator, "]}}");
+        return buf.toOwnedSlice(allocator);
+    } else if (std.mem.eql(u8, method, "resources/list")) {
+        return try std.fmt.allocPrint(allocator, "{{\"jsonrpc\":\"2.0\",\"id\":{s},\"result\":{s}}}", .{ id_str, protocol_metadata.RESOURCES_LIST_JSON });
+    } else if (std.mem.eql(u8, method, "resources/templates/list")) {
+        return try std.fmt.allocPrint(allocator, "{{\"jsonrpc\":\"2.0\",\"id\":{s},\"result\":{s}}}", .{ id_str, protocol_metadata.RESOURCE_TEMPLATES_LIST_JSON });
+    } else if (std.mem.eql(u8, method, "resources/read")) {
+        const uri = if (params) |pval| getStr(pval, "uri") else null;
+        if (uri == null) return try errResp(allocator, id_str, "Missing resource uri");
+        const u = uri.?;
+        var text: ?[]u8 = null;
+        if (std.mem.eql(u8, u, "health://profile")) {
+            text = try handleApiGet(auth, allocator, "profile");
+        } else if (std.mem.eql(u8, u, "health://settings")) {
+            text = try handleApiGet(auth, allocator, "settings");
+        } else if (std.mem.eql(u8, u, "health://devices")) {
+            text = try handleApiGet(auth, allocator, "pairedDevices");
+        } else if (std.mem.startsWith(u8, u, "health://summary/")) {
+            // The partial summary implementation currently ignores its arguments;
+            // keeping the delegation preserves the correct resource transport shape.
+            text = try dispatchTool(auth, allocator, "summary", null);
+        } else {
+            return try errResp(allocator, id_str, "Unknown resource URI");
+        }
+
+        var buf: std.ArrayList(u8) = .empty;
+        const prefix = try std.fmt.allocPrint(allocator, "{{\"jsonrpc\":\"2.0\",\"id\":{s},\"result\":{{\"contents\":[{{\"uri\":", .{id_str});
+        try buf.appendSlice(allocator, prefix);
+        try appendJsonString(&buf, allocator, u);
+        try buf.appendSlice(allocator, ",\"mimeType\":\"application/json\",\"text\":");
+        try appendJsonString(&buf, allocator, text.?);
+        try buf.appendSlice(allocator, "}]}}");
+        return buf.toOwnedSlice(allocator);
+    } else if (std.mem.eql(u8, method, "prompts/list")) {
+        return try std.fmt.allocPrint(allocator, "{{\"jsonrpc\":\"2.0\",\"id\":{s},\"result\":{s}}}", .{ id_str, protocol_metadata.PROMPTS_LIST_JSON });
+    } else if (std.mem.eql(u8, method, "prompts/get")) {
+        const prompt_name = if (params) |pval| getStr(pval, "name") else null;
+        if (prompt_name == null) return try errResp(allocator, id_str, "Missing prompt name");
+        const prompt_args = if (params) |pval| pval.object.get("arguments") else null;
+        const text = promptText(allocator, prompt_name.?, prompt_args) orelse return try errResp(allocator, id_str, "Unknown prompt");
+
+        var buf: std.ArrayList(u8) = .empty;
+        const prefix = try std.fmt.allocPrint(allocator, "{{\"jsonrpc\":\"2.0\",\"id\":{s},\"result\":{{\"description\":", .{id_str});
+        try buf.appendSlice(allocator, prefix);
+        const description = try std.fmt.allocPrint(allocator, "Health analysis prompt: {s}", .{prompt_name.?});
+        try appendJsonString(&buf, allocator, description);
+        try buf.appendSlice(allocator, ",\"messages\":[{\"role\":\"user\",\"content\":{\"type\":\"text\",\"text\":");
+        try appendJsonString(&buf, allocator, text);
+        try buf.appendSlice(allocator, "}}]}}");
         return buf.toOwnedSlice(allocator);
     } else if (std.mem.eql(u8, method, "tools/call")) {
         const tool_name = if (params) |p| (p.object.get("name") orelse return try errResp(allocator, id_str, "Missing tool name")).string else return try errResp(allocator, id_str, "Missing params");
@@ -476,25 +854,35 @@ fn handleRequest(auth: ?*Auth, allocator: Allocator, line: []const u8) ![]u8 {
         const tool_result = try dispatchTool(auth, allocator, tool_name, tool_args);
 
         var buf: std.ArrayList(u8) = .empty;
-        const prefix = try std.fmt.allocPrint(allocator, "{{\"jsonrpc\":\"2.0\",\"id\":{s},\"result\":{{\"content\":[{{\"type\":\"text\",\"text\":\"", .{id_str});
+        const prefix = try std.fmt.allocPrint(allocator, "{{\"jsonrpc\":\"2.0\",\"id\":{s},\"result\":{{\"content\":[{{\"type\":\"text\",\"text\":", .{id_str});
         try buf.appendSlice(allocator, prefix);
-        for (tool_result) |c| {
-            switch (c) {
-                '"' => try buf.appendSlice(allocator, "\\\""),
-                '\\' => try buf.appendSlice(allocator, "\\\\"),
-                '\n' => try buf.appendSlice(allocator, "\\n"),
-                '\r' => try buf.appendSlice(allocator, "\\r"),
-                '\t' => try buf.appendSlice(allocator, "\\t"),
-                else => try buf.append(allocator, c),
+        try appendJsonString(&buf, allocator, tool_result);
+        try buf.appendSlice(allocator, "}]");
+
+        // Validate the textual payload once. Object payloads are also exposed as
+        // structuredContent, and a top-level error object maps to MCP isError.
+        var is_error = false;
+        var has_structured = false;
+        if (json.parseFromSlice(json.Value, allocator, tool_result, .{}) catch null) |parsed_tool| {
+            defer parsed_tool.deinit();
+            if (parsed_tool.value == .object) {
+                has_structured = true;
+                is_error = parsed_tool.value.object.get("error") != null;
             }
         }
-        try buf.appendSlice(allocator, "\"}]}}");
+        if (is_error) try buf.appendSlice(allocator, ",\"isError\":true");
+        if (has_structured) {
+            try buf.appendSlice(allocator, ",\"structuredContent\":");
+            try appendJsonLiteral(&buf, allocator, tool_result);
+        }
+        try buf.appendSlice(allocator, "}}");
         return buf.toOwnedSlice(allocator);
     } else {
         return try std.fmt.allocPrint(allocator, "{{\"jsonrpc\":\"2.0\",\"id\":{s},\"error\":{{\"code\":-32601,\"message\":\"Method not found\"}}}}", .{id_str});
     }
 }
 
+// Build a JSON-RPC invalid-params style error response.
 fn errResp(allocator: Allocator, id: []const u8, msg: []const u8) ![]u8 {
     return try std.fmt.allocPrint(allocator, "{{\"jsonrpc\":\"2.0\",\"id\":{s},\"error\":{{\"code\":-32602,\"message\":\"{s}\"}}}}", .{ id, msg });
 }
@@ -509,12 +897,14 @@ const sockaddr_in = extern struct {
     zero: [8]u8 = [_]u8{0} ** 8,
 };
 
+// Compare bearer bytes in constant time after folding in the length difference.
 fn ctEqual(a: []const u8, b: []const u8) bool {
     var diff: usize = a.len ^ b.len;
     for (0..@min(a.len, b.len)) |i| diff |= a[i] ^ b[i];
     return diff == 0;
 }
 
+// Send one small JSON HTTP response on a blocking socket.
 fn httpReply(fd: c_int, code: u16, status: []const u8, body: []const u8) void {
     var head: [256]u8 = undefined;
     const h = std.fmt.bufPrint(&head, "HTTP/1.1 {d} {s}\r\nContent-Type: application/json\r\nContent-Length: {d}\r\nConnection: close\r\n\r\n", .{ code, status, body.len }) catch return;
@@ -538,6 +928,7 @@ fn findHeaderCase(req: []const u8, name: []const u8) ?[]const u8 {
     return null;
 }
 
+// Normalize a Host header to a hostname without its port.
 fn hostOnly(value: []const u8) []const u8 {
     const v = std.mem.trim(u8, value, " \t\r\n");
     if (v.len == 0) return "";
@@ -558,6 +949,7 @@ fn hostMatches(host: []const u8, candidate: []const u8) bool {
     return normalized.len > 0 and std.ascii.eqlIgnoreCase(host, normalized);
 }
 
+// Enforce the loopback/configured Host allowlist used as DNS-rebinding defense.
 fn hostAllowed(req: []const u8, configured_host: []const u8) bool {
     const raw = findHeaderCase(req, "host") orelse return false;
     const host = hostOnly(raw);
@@ -575,6 +967,7 @@ fn hostAllowed(req: []const u8, configured_host: []const u8) bool {
     return allowed;
 }
 
+// Handle one complete request/response cycle on an accepted blocking socket.
 fn httpHandleConn(auth: ?*Auth, api_key: []const u8, configured_host: []const u8, fd: c_int) void {
     defer _ = close(fd);
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
@@ -641,6 +1034,7 @@ fn httpHandleConn(auth: ?*Auth, api_key: []const u8, configured_host: []const u8
     httpReply(fd, 200, "OK", resp);
 }
 
+// Run the intentionally simple single-threaded IPv4 HTTP accept loop.
 fn serveHttp(auth: ?*Auth, host: [:0]const u8, port: u16, api_key: []const u8) u8 {
     const srv = socket(2, 1, 0); // AF_INET, SOCK_STREAM
     if (srv < 0) return 1;
@@ -667,6 +1061,7 @@ fn serveHttp(auth: ?*Auth, host: [:0]const u8, port: u16, api_key: []const u8) u
 
 // ─── Main: stdio loop via raw POSIX ─────────────────────────────────────────
 
+// Process entry point: newline-delimited stdio by default or minimal guarded HTTP with --http.
 pub fn main(init: std.process.Init.Minimal) !void {
     const allocator = std.heap.page_allocator;
 

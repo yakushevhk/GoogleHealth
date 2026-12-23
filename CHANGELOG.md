@@ -126,6 +126,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - TypeScript implementation now carries module/class/helper documentation for OAuth retry, stateless HTTP, validation, registry, analytics, and summary invariants; its README was expanded into a complete setup/security/development guide
 - Python implementation now has module/function docstrings and dataclass field documentation across server, auth, tools, and type registry; its README was corrected and expanded into a complete setup/security/development guide
 - C partial implementation now serves exact canonical metadata for its 15 implemented tools, implements advertised list/get/write/export arguments, exposes resources/prompts discovery, returns structured MCP results, and no longer blindly retries non-idempotent create POSTs
+- Zig partial implementation now mirrors the same canonical metadata, implemented-argument behavior, resources/prompts discovery, structured MCP results, and non-idempotent create-POST retry discipline, with expanded low-level implementation comments
 - Removed unused `zod` dependency from the TypeScript implementation
 - Root `Dockerfile` builder pinned to `rust:1.97-slim-bookworm`; runtime image gains `curl` so the compose healthcheck works, and now runs as a non-root `gh` user
 - Dashboard middleware: hashed `/_astro/*` build assets get `Cache-Control: public, max-age=31536000, immutable` instead of `no-store`
