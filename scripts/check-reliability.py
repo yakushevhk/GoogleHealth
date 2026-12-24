@@ -124,12 +124,10 @@ def main():
                 if not row["retry_success"]:
                     failures.append(f"{name}: 429 retry did not succeed: {str(retry_result)[:200]}")
                 else:
-                    # Full implementations (and C/PHP curl clients) expose enough response-header
-                    # access to honor Retry-After. Zig's current std.http.fetch surface returns only
-                    # the status, so the contract there is bounded exponential backoff rather than
-                    # exact header compliance; this distinction is documented rather than overclaimed.
-                    floor = 0.45 if name == "zig" else 0.75
-                    if elapsed < floor:
+                    # Every implementation now has enough response-header access to honor a
+                    # capped integer Retry-After hint. The floor stays below one second because
+                    # scheduling jitter can shave a few milliseconds off a nominal 1s sleep.
+                    if elapsed < 0.75:
                         failures.append(f"{name}: retry/backoff elapsed too quickly ({elapsed:.2f}s)")
 
                 before = http_json(f"{base}/__mock/stats")["tokenRequests"]
