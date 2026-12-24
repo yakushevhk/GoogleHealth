@@ -111,7 +111,7 @@ func getDataPointHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.Cal
 
 	var apiURL string
 	if strings.HasPrefix(dataPointID, "users/") {
-		apiURL = fmt.Sprintf("https://health.googleapis.com/%s/%s", APIVersionForType(dataType), dataPointID)
+		apiURL = fmt.Sprintf("%s/%s/%s", apiRoot, APIVersionForType(dataType), dataPointID)
 	} else {
 		apiURL = fmt.Sprintf("%s/dataTypes/%s/dataPoints/%s", baseForType(dataType), dataType, dataPointID)
 	}

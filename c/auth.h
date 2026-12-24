@@ -3,7 +3,10 @@
 
 #include <stddef.h>
 
-#define BASE_URL "https://health.googleapis.com/v4/users/me"
+const char *google_health_api_root(void);
+const char *google_health_users_me_base(void);
+const char *google_health_oauth_token_url(void);
+#define BASE_URL (google_health_users_me_base())
 #define RETRY_COUNT 3
 #define CACHE_TTL_SEC 120
 

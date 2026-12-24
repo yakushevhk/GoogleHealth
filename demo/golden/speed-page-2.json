@@ -1,0 +1,14 @@
+{
+  "dataPoints": [
+    {
+      "name": "users/synthetic-demo-user/dataTypes/speed/dataPoints/synthetic-speed-3",
+      "sampleTime": {
+        "civilTime": "2026-01-02",
+        "physicalTime": "2026-01-02T08:02:00Z"
+      },
+      "speed": {
+        "metersPerSecond": 4
+      }
+    }
+  ]
+}

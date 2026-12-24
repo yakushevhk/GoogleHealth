@@ -1,0 +1,33 @@
+{
+  "cases": [
+    "summary",
+    "speed_page_1",
+    "mindfulness_beta",
+    "sleep_get",
+    "profile",
+    "settings",
+    "identity",
+    "irn_profile",
+    "paired_devices",
+    "speed_page_2",
+    "steps_daily_range",
+    "discovery",
+    "write_gate",
+    "request_semantics",
+    "write_safety"
+  ],
+  "failure_count": 0,
+  "failures": [],
+  "implementations": [
+    "c",
+    "go",
+    "php",
+    "python",
+    "rust",
+    "typescript",
+    "zig"
+  ],
+  "mock": "scripts/mock-google-health.py + demo/synthetic-fixtures.json; loopback only, no Google endpoint contacted",
+  "passed": true,
+  "schema": "google-health-mock-conformance/v1"
+}

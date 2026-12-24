@@ -109,6 +109,14 @@ jobs:
       - run: python3 scripts/check-parity.py
       - run: python3 scripts/check-behavioral-parity.py
       - run: python3 scripts/smoke-http.py
+      - name: Isolated mock golden conformance (7 implementations)
+        run: python3 scripts/check-mock-conformance.py
+      - name: Loopback reliability smoke (7 implementations)
+        run: python3 scripts/check-reliability.py
+      - name: Documentation consistency check
+        run: python3 scripts/check-docs.py
+      - name: Clean clone onboarding smoke
+        run: python3 scripts/clean-clone-smoke.py
 
   c:
     name: C
@@ -190,6 +198,8 @@ jobs:
       - uses: actions/checkout@v7
       - run: docker build -t google-health-mcp:ci .
       - run: docker build -t google-health-dashboard:ci -f astrojs/Dockerfile astrojs
+      - run: docker build -t google-health-mock-demo:ci -f demo/Dockerfile .
+      - run: docker compose -f docker-compose.demo.yml config -q
 
   security:
     name: Security scans

@@ -56,8 +56,6 @@ fn sleepMs(ms: u64) void {
     _ = usleep(@intCast(ms * 1000));
 }
 
-const BASE = "https://health.googleapis.com/v4/users/me";
-const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const RETRY_COUNT = 3;
 
 // ─── Data Type Registry (50 types) ──────────────────────────────────────────
@@ -179,6 +177,62 @@ fn isSegment(s: []const u8) bool {
         if (!ok) return false;
     }
     return true;
+}
+
+// Runtime-selectable upstream roots. These operator-controlled overrides allow an
+// isolated local mock gateway without relaxing any production authentication rule.
+var api_root_buf: [1024]u8 = undefined;
+var api_root_len: usize = 0;
+var users_base_buf: [1200]u8 = undefined;
+var users_base_len: usize = 0;
+var beta_base_buf: [1200]u8 = undefined;
+var beta_base_len: usize = 0;
+var stable_root_buf: [1100]u8 = undefined;
+var stable_root_len: usize = 0;
+var beta_root_buf: [1100]u8 = undefined;
+var beta_root_len: usize = 0;
+
+fn apiRoot() []const u8 {
+    if (api_root_len == 0) {
+        var value: []const u8 = if (getEnv("GOOGLE_HEALTH_API_BASE")) |v| v else "https://health.googleapis.com";
+        while (value.len > 0 and value[value.len - 1] == '/') value = value[0 .. value.len - 1];
+        const n = @min(value.len, api_root_buf.len);
+        std.mem.copyForwards(u8, api_root_buf[0..n], value[0..n]);
+        api_root_len = n;
+    }
+    return api_root_buf[0..api_root_len];
+}
+
+fn usersBase() []const u8 {
+    if (users_base_len == 0) {
+        users_base_len = (std.fmt.bufPrint(&users_base_buf, "{s}/v4/users/me", .{apiRoot()}) catch unreachable).len;
+    }
+    return users_base_buf[0..users_base_len];
+}
+
+fn betaUsersBase() []const u8 {
+    if (beta_base_len == 0) {
+        beta_base_len = (std.fmt.bufPrint(&beta_base_buf, "{s}/v4beta/users/me", .{apiRoot()}) catch unreachable).len;
+    }
+    return beta_base_buf[0..beta_base_len];
+}
+
+fn stableRoot() []const u8 {
+    if (stable_root_len == 0) {
+        stable_root_len = (std.fmt.bufPrint(&stable_root_buf, "{s}/v4", .{apiRoot()}) catch unreachable).len;
+    }
+    return stable_root_buf[0..stable_root_len];
+}
+
+fn betaRoot() []const u8 {
+    if (beta_root_len == 0) {
+        beta_root_len = (std.fmt.bufPrint(&beta_root_buf, "{s}/v4beta", .{apiRoot()}) catch unreachable).len;
+    }
+    return beta_root_buf[0..beta_root_len];
+}
+
+fn tokenUrl() []const u8 {
+    return if (getEnv("GOOGLE_OAUTH_TOKEN_URL")) |v| v else "https://oauth2.googleapis.com/token";
 }
 
 // Percent-encode one query component according to RFC3986 unreserved characters.
@@ -415,7 +469,7 @@ fn refreshToken(auth: *Auth, req_alloc: Allocator) ?[]const u8 {
         .{ .name = "content-type", .value = "application/x-www-form-urlencoded" },
     };
     const res = auth.client.fetch(.{
-        .location = .{ .url = TOKEN_URL },
+        .location = .{ .url = tokenUrl() },
         .method = .POST,
         .payload = body,
         .extra_headers = &headers,
@@ -452,6 +506,85 @@ fn getToken(auth: *Auth, req_alloc: Allocator) ?[]const u8 {
 
 const delays_ms = [_]u64{ 500, 1500, 4000 };
 
+const FetchDetail = struct {
+    status: std.http.Status,
+    retry_after_ms: u64,
+};
+
+fn retryAfterMs(head_bytes: []const u8) u64 {
+    var lines = std.mem.splitSequence(u8, head_bytes, "\r\n");
+    _ = lines.first();
+    while (lines.next()) |line| {
+        if (line.len == 0) break;
+        if (!std.ascii.startsWithIgnoreCase(line, "retry-after:")) continue;
+        const value = std.mem.trim(u8, line["retry-after:".len..], " \t");
+        const seconds = std.fmt.parseInt(u64, value, 10) catch 0;
+        const capped: u64 = if (seconds > 30) 30 else seconds;
+        return capped * 1000;
+    }
+    return 0;
+}
+
+// std.http.Client.fetch returns only the status. This intentionally mirrors its
+// implementation closely enough to expose integer Retry-After while preserving
+// redirect handling, decompression, connection reuse, and bounded in-memory output.
+fn fetchDetailed(client: *std.http.Client, method: std.http.Method, url: []const u8, payload: ?[]const u8, extra_headers: []const std.http.Header, response_writer: *std.Io.Writer) !FetchDetail {
+    const uri = try std.Uri.parse(url);
+    const redirect_behavior: std.http.Client.Request.RedirectBehavior = if (payload == null) @enumFromInt(3) else .unhandled;
+    var req = try client.request(method, uri, .{
+        .redirect_behavior = redirect_behavior,
+        .extra_headers = extra_headers,
+    });
+    defer req.deinit();
+
+    if (payload) |body| {
+        req.transfer_encoding = .{ .content_length = body.len };
+        var body_writer = try req.sendBodyUnflushed(&.{});
+        try body_writer.writer.writeAll(body);
+        try body_writer.end();
+        try req.connection.?.flush();
+    } else {
+        try req.sendBodiless();
+    }
+
+    var redirect_buffer: [8 * 1024]u8 = undefined;
+    const redirect_slice: []u8 = if (redirect_behavior == .unhandled) &.{} else redirect_buffer[0..];
+    var response = try req.receiveHead(redirect_slice);
+    const retry_after_ms = retryAfterMs(response.head.bytes);
+
+    const decompress_buffer: []u8 = switch (response.head.content_encoding) {
+        .identity => &.{},
+        .zstd => try client.allocator.alloc(u8, std.compress.zstd.default_window_len),
+        .deflate, .gzip => try client.allocator.alloc(u8, std.compress.flate.max_window_len),
+        .compress => return error.UnsupportedCompressionMethod,
+    };
+    defer if (decompress_buffer.len != 0) client.allocator.free(decompress_buffer);
+
+    var transfer_buffer: [64]u8 = undefined;
+    var decompress: std.http.Decompress = undefined;
+    const reader = response.readerDecompressing(&transfer_buffer, &decompress, decompress_buffer);
+    _ = reader.streamRemaining(response_writer) catch |err| switch (err) {
+        error.ReadFailed => return response.bodyErr().?,
+        else => |e| return e,
+    };
+    return .{ .status = response.head.status, .retry_after_ms = retry_after_ms };
+}
+
+var retry_rng_state: u64 = 0;
+
+fn jitteredDelayMs(base_ms: u64, retry_after_ms: u64) u64 {
+    if (retry_rng_state == 0) {
+        retry_rng_state = (@as(u64, @bitCast(nowSecs())) << 21) ^ 0x9e3779b97f4a7c15;
+    }
+    // xorshift64*: sufficient for retry jitter; it is not a security random source.
+    retry_rng_state ^= retry_rng_state >> 12;
+    retry_rng_state ^= retry_rng_state << 25;
+    retry_rng_state ^= retry_rng_state >> 27;
+    const random = retry_rng_state *% 0x2545F4914F6CDD1D;
+    const jittered = base_ms + random % (base_ms + 1);
+    return @min(30_000, @max(jittered, retry_after_ms));
+}
+
 // Execute one API call with bounded backoff and explicit idempotency semantics.
 // A 401 may be retried because it follows an authentication transition; uncertain
 // network/429/5xx outcomes are replayed only when the operation is idempotent.
@@ -460,7 +593,7 @@ fn doRequest(auth: *Auth, req_alloc: Allocator, method: std.http.Method, url: []
     while (attempt <= RETRY_COUNT) : (attempt += 1) {
         const token = getToken(auth, req_alloc) orelse {
             if (attempt < RETRY_COUNT) {
-                sleepMs(delays_ms[attempt]);
+                sleepMs(jitteredDelayMs(delays_ms[attempt], 0));
                 continue;
             }
             return null;
@@ -477,16 +610,10 @@ fn doRequest(auth: *Auth, req_alloc: Allocator, method: std.http.Method, url: []
 
         var aw: std.Io.Writer.Allocating = .init(req_alloc);
         defer aw.deinit();
-        const res = auth.client.fetch(.{
-            .location = .{ .url = url },
-            .method = method,
-            .payload = payload,
-            .extra_headers = headers_buf[0..headers_len],
-            .response_writer = &aw.writer,
-        }) catch {
+        const res = fetchDetailed(&auth.client, method, url, payload, headers_buf[0..headers_len], &aw.writer) catch {
             if (!idempotent) return null;
             if (attempt < RETRY_COUNT) {
-                sleepMs(delays_ms[attempt]);
+                sleepMs(jitteredDelayMs(delays_ms[attempt], 0));
                 continue;
             }
             return null;
@@ -507,7 +634,7 @@ fn doRequest(auth: *Auth, req_alloc: Allocator, method: std.http.Method, url: []
         }
         if (!idempotent) return null;
         if ((code == 429 or code >= 500) and attempt < RETRY_COUNT) {
-            sleepMs(delays_ms[attempt]);
+            sleepMs(jitteredDelayMs(delays_ms[attempt], res.retry_after_ms));
             continue;
         }
         return null;
@@ -531,7 +658,7 @@ fn apiPost(auth: *Auth, req_alloc: Allocator, url: []const u8, body: []const u8)
 // Implement list_data_types directly from the compile-time registry.
 fn handleListDataTypes(alloc: Allocator) ![]u8 {
     var buf: std.ArrayList(u8) = .empty;
-    try buf.appendSlice(alloc, "{\"count\":39,\"total\":39,\"data_types\":[");
+    try buf.appendSlice(alloc, "{\"count\":50,\"total\":50,\"data_types\":[");
     for (DATA_TYPES, 0..) |t, i| {
         if (i > 0) try buf.appendSlice(alloc, ",");
         const entry = try std.fmt.allocPrint(alloc, "{{\"id\":\"{s}\",\"filter_name\":\"{s}\",\"category\":\"{s}\",\"listable\":{},\"rollup\":{},\"daily_rollup\":{},\"writable\":{},\"time_field\":\"{s}\",\"page_cap\":{d},\"rollup_range_days\":{d},\"description\":\"{s}\"}}", .{ t.id, t.filter_name, t.category, t.listable, t.rollup, t.daily_rollup, t.writable, t.time_field, t.page_cap, t.rollup_range_days, t.description });
@@ -570,17 +697,17 @@ fn isBetaType(dt: []const u8) bool {
 }
 
 fn baseForType(dt: []const u8) []const u8 {
-    return if (isBetaType(dt)) "https://health.googleapis.com/v4beta/users/me" else BASE;
+    return if (isBetaType(dt)) betaUsersBase() else usersBase();
 }
 
 fn rootForType(dt: []const u8) []const u8 {
-    return if (isBetaType(dt)) "https://health.googleapis.com/v4beta" else "https://health.googleapis.com/v4";
+    return if (isBetaType(dt)) betaRoot() else stableRoot();
 }
 
 // Join a validated relative API path to the users/me base and execute a GET.
 fn handleApiGet(auth: ?*Auth, alloc: Allocator, path: []const u8) ![]u8 {
     const a = auth orelse return alloc.dupe(u8, "{\"error\":\"GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN not configured\"}");
-    const url = try std.fmt.allocPrint(alloc, "{s}/{s}", .{ BASE, path });
+    const url = try std.fmt.allocPrint(alloc, "{s}/{s}", .{ usersBase(), path });
     return apiGet(a, alloc, url) orelse try alloc.dupe(u8, "{\"error\":\"API request failed\"}");
 }
 
@@ -680,7 +807,7 @@ fn handleAddWeight(auth: ?*Auth, alloc: Allocator, args: ?json.Value) ![]u8 {
 
     const grams: i64 = @intFromFloat(kg * 1000 + 0.5);
     const body = try std.fmt.allocPrint(alloc, "{{\"weight\":{{\"sampleTime\":{{\"physicalTime\":\"{s}\",\"utcOffset\":\"{s}\"}},\"weightGrams\":{d}}}}}", .{ ts, offset, grams });
-    const url = try std.fmt.allocPrint(alloc, "{s}/dataTypes/weight/dataPoints", .{BASE});
+    const url = try std.fmt.allocPrint(alloc, "{s}/dataTypes/weight/dataPoints", .{usersBase()});
     if (getBool(args, "dry_run")) {
         return try std.fmt.allocPrint(alloc, "{{\"dry_run\":true,\"method\":\"POST\",\"url\":\"{s}\",\"body\":{s}}}", .{ url, body });
     }
@@ -792,19 +919,19 @@ fn civilFromDays(z_in: i64) CivilDate {
 fn shiftDate(alloc: Allocator, date: []const u8, days: i64) ![]u8 {
     const p = parseDateParts(date);
     const shifted = civilFromDays(daysFromCivil(p.y, p.m, p.d) + days);
-    return std.fmt.allocPrint(alloc, "{d:0>4}-{d:0>2}-{d:0>2}", .{ shifted.y, shifted.m, shifted.d });
+    return std.fmt.allocPrint(alloc, "{d:0>4}-{d:0>2}-{d:0>2}", .{ @as(u32, @intCast(shifted.y)), @as(u32, @intCast(shifted.m)), @as(u32, @intCast(shifted.d)) });
 }
 
 fn dateOnlyFromUnix(alloc: Allocator, ts: i64) ![]u8 {
     // Summary semantics follow the reference implementation's server-local date.
     var tmv: CTm = undefined;
     if (localtime_r(&ts, &tmv) != null) {
-        return std.fmt.allocPrint(alloc, "{d:0>4}-{d:0>2}-{d:0>2}", .{ tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday });
+        return std.fmt.allocPrint(alloc, "{d:0>4}-{d:0>2}-{d:0>2}", .{ @as(u32, @intCast(tmv.tm_year + 1900)), @as(u32, @intCast(tmv.tm_mon + 1)), @as(u32, @intCast(tmv.tm_mday)) });
     }
     // Defensive fallback: a broken libc localtime should not crash protocol handling.
     const days = @divFloor(ts, 86400);
     const d = civilFromDays(days);
-    return std.fmt.allocPrint(alloc, "{d:0>4}-{d:0>2}-{d:0>2}", .{ d.y, d.m, d.d });
+    return std.fmt.allocPrint(alloc, "{d:0>4}-{d:0>2}-{d:0>2}", .{ @as(u32, @intCast(d.y)), @as(u32, @intCast(d.m)), @as(u32, @intCast(d.d)) });
 }
 
 // Deep-copy a JSON value into the request arena before attaching it to the summary.
@@ -894,7 +1021,7 @@ fn buildDailySummary(auth: *Auth, alloc: Allocator, date: []const u8) ![]u8 {
     const rollup_body = try std.fmt.allocPrint(alloc, "{{\"range\":{{\"start\":{{\"date\":{{\"year\":{d},\"month\":{d},\"day\":{d}}}}},\"end\":{{\"date\":{{\"year\":{d},\"month\":{d},\"day\":{d}}}}}}},\"windowSizeDays\":1}}", .{ p.y, p.m, p.d, pn.y, pn.m, pn.d });
 
     for (SUMMARY_ROLLUP_SPECS) |spec| {
-        const url = try std.fmt.allocPrint(alloc, "{s}/dataTypes/{s}/dataPoints:dailyRollUp", .{ BASE, spec.type });
+        const url = try std.fmt.allocPrint(alloc, "{s}/dataTypes/{s}/dataPoints:dailyRollUp", .{ usersBase(), spec.type });
         if (try summaryDecode(alloc, apiPostIdempotent(auth, alloc, url, rollup_body), spec.type, &errors)) |decoded| {
             var value: ?json.Value = null;
             if (jsonField(decoded, "rollupDataPoints")) |points| {
@@ -911,7 +1038,7 @@ fn buildDailySummary(auth: *Auth, alloc: Allocator, date: []const u8) ![]u8 {
         for (specs) |spec| {
             const filter = try std.fmt.allocPrint(alloc, "{s}.{s} >= \"{s}\" AND {s}.{s} < \"{s}\"", .{ spec.filter_field, clock, date, spec.filter_field, clock, next });
             var url: std.ArrayList(u8) = .empty;
-            try url.appendSlice(alloc, BASE);
+            try url.appendSlice(alloc, usersBase());
             try url.appendSlice(alloc, "/dataTypes/");
             try url.appendSlice(alloc, spec.type);
             try url.appendSlice(alloc, "/dataPoints");
@@ -925,7 +1052,7 @@ fn buildDailySummary(auth: *Auth, alloc: Allocator, date: []const u8) ![]u8 {
 
     const sleep_filter = try std.fmt.allocPrint(alloc, "sleep.interval.civil_end_time >= \"{s}\" AND sleep.interval.civil_end_time < \"{s}\"", .{ date, next });
     var sleep_url: std.ArrayList(u8) = .empty;
-    try sleep_url.appendSlice(alloc, BASE);
+    try sleep_url.appendSlice(alloc, usersBase());
     try sleep_url.appendSlice(alloc, "/dataTypes/sleep/dataPoints");
     try appendQueryParam(&sleep_url, alloc, "filter", sleep_filter);
     try appendQueryParam(&sleep_url, alloc, "pageSize", "5");
@@ -954,7 +1081,7 @@ fn buildDailySummary(auth: *Auth, alloc: Allocator, date: []const u8) ![]u8 {
 
     const exercise_filter = try std.fmt.allocPrint(alloc, "exercise.interval.civil_start_time >= \"{s}\" AND exercise.interval.civil_start_time < \"{s}\"", .{ date, next });
     var exercise_url: std.ArrayList(u8) = .empty;
-    try exercise_url.appendSlice(alloc, BASE);
+    try exercise_url.appendSlice(alloc, usersBase());
     try exercise_url.appendSlice(alloc, "/dataTypes/exercise/dataPoints");
     try appendQueryParam(&exercise_url, alloc, "filter", exercise_filter);
     try appendQueryParam(&exercise_url, alloc, "pageSize", "25");
@@ -984,7 +1111,7 @@ fn buildDailySummary(auth: *Auth, alloc: Allocator, date: []const u8) ![]u8 {
 
     const activity_filter = try std.fmt.allocPrint(alloc, "activity_level.interval.start_time >= \"{s}T00:00:00Z\" AND activity_level.interval.start_time < \"{s}T00:00:00Z\"", .{ date, next });
     var activity_url: std.ArrayList(u8) = .empty;
-    try activity_url.appendSlice(alloc, BASE);
+    try activity_url.appendSlice(alloc, usersBase());
     try activity_url.appendSlice(alloc, "/dataTypes/activity-level/dataPoints");
     try appendQueryParam(&activity_url, alloc, "filter", activity_filter);
     try appendQueryParam(&activity_url, alloc, "pageSize", "50");

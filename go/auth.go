@@ -173,7 +173,7 @@ func (a *AuthState) refreshInner() (string, error) {
 	data := form.Encode()
 
 	resp, err := a.http.Post(
-		"https://oauth2.googleapis.com/token",
+		oauthTokenURL,
 		"application/x-www-form-urlencoded",
 		bytes.NewBufferString(data),
 	)

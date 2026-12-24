@@ -7,7 +7,9 @@
 
 const RETRY_DELAYS = [500, 1500, 4000];
 const EXPIRY_MARGIN_MS = 60_000;
-const BASE = "https://health.googleapis.com/v4/users/me";
+const API_ROOT = (process.env.GOOGLE_HEALTH_API_BASE || "https://health.googleapis.com").replace(/\/+$/, "");
+const BASE = `${API_ROOT}/v4/users/me`;
+const TOKEN_URL = process.env.GOOGLE_OAUTH_TOKEN_URL || "https://oauth2.googleapis.com/token";
 
 // ─── Response Cache ──────────────────────────────────────────────────────────
 
@@ -79,7 +81,7 @@ export class AuthState {
 
   /** Perform the actual OAuth refresh-token form POST and update local expiry state. */
   private async refreshInner(): Promise<string> {
-    const resp = await fetch("https://oauth2.googleapis.com/token", {
+    const resp = await fetch(TOKEN_URL, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -145,7 +147,7 @@ export class AuthState {
 
         lastErr = apiErrorMessage(body, status);
         if (idempotent && (status === 429 || status >= 500)) {
-          if (attempt < RETRY_DELAYS.length) { await sleep(RETRY_DELAYS[attempt]); continue; }
+          if (attempt < RETRY_DELAYS.length) { await sleep(jitteredDelay(RETRY_DELAYS[attempt], retryAfterMs)); continue; }
         }
         throw new Error(lastErr);
       } catch (e: any) {
@@ -187,4 +189,4 @@ function apiErrorMessage(body: any, status: number): string {
   return `Google Health API: HTTP ${status}: ${s}`;
 }
 
-export { BASE, RETRY_DELAYS };
+export { API_ROOT, BASE, RETRY_DELAYS };

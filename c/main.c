@@ -304,10 +304,13 @@ static char *shape_api_response(char *response, int raw) {
 
 static void url_encode(const char *src, char *dst, size_t dst_size) {
     size_t j = 0;
-    for (size_t i = 0; src[i] && j < dst_size - 4; i++) {
+    for (size_t i = 0; src[i]; i++) {
         char c = src[i];
-        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
-            c == '-' || c == '_' || c == '.' || c == '~') {
+        int unreserved = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+            c == '-' || c == '_' || c == '.' || c == '~';
+        size_t needed = unreserved ? 2 : 4;
+        if (j + needed > dst_size) break;
+        if (unreserved) {
             dst[j++] = c;
         } else {
             snprintf(dst + j, 4, "%%%02X", (unsigned char)c);
@@ -407,11 +410,15 @@ static int is_beta_type(const char *dt) {
 }
 
 static const char *base_for_type(const char *dt) {
-    return is_beta_type(dt) ? "https://health.googleapis.com/v4beta/users/me" : BASE_URL;
+    static char base[1200];
+    snprintf(base, sizeof(base), "%s/%s/users/me", google_health_api_root(), is_beta_type(dt) ? "v4beta" : "v4");
+    return base;
 }
 
 static const char *root_for_type(const char *dt) {
-    return is_beta_type(dt) ? "https://health.googleapis.com/v4beta" : "https://health.googleapis.com/v4";
+    static char root[1100];
+    snprintf(root, sizeof(root), "%s/%s", google_health_api_root(), is_beta_type(dt) ? "v4beta" : "v4");
+    return root;
 }
 
 /* Join a validated relative API path to a users/me base and execute a GET. */

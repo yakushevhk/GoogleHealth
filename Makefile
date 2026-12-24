@@ -1,4 +1,4 @@
-.PHONY: build test lint clean docker docker-stop bench test-py parity update-spec
+.PHONY: build test lint clean docker docker-stop docker-demo docker-demo-stop bench test-py parity update-spec mock-conformance reliability-check packaging-check docs-check clean-clone-smoke
 
 # Python requires >=3.11 (pyproject.toml). Prefer the project venv when present,
 # then an explicit python3.11 binary; both remain overridable: make PYTHON=python3.12.
@@ -13,7 +13,7 @@ build-rust:
 	cargo build --release
 
 build-go:
-	cd go && go build -o googlehealth-mcp-go .
+	cd go && go build -o google-health-mcp .
 
 build-ts:
 	cd ts && bun install --frozen-lockfile
@@ -47,6 +47,21 @@ parity:
 update-spec:
 	python3 scripts/check-parity.py --update-spec
 
+mock-conformance:
+	python3 scripts/check-mock-conformance.py
+
+reliability-check:
+	python3 scripts/check-reliability.py
+
+packaging-check:
+	python3 scripts/check-packaging.py
+
+docs-check:
+	python3 scripts/check-docs.py
+
+clean-clone-smoke:
+	python3 scripts/clean-clone-smoke.py
+
 # ── Lint ────────────────────────────────────────────────────────────────────
 
 lint: lint-rust lint-go lint-ts lint-py
@@ -70,7 +85,7 @@ lint-php:
 
 clean:
 	cargo clean
-	rm -f go/googlehealth-mcp-go
+	rm -f go/google-health-mcp go/googlehealth-mcp-go
 	rm -rf ts/node_modules
 	rm -rf py/dist py/build
 	find . -type d -name __pycache__ -exec rm -rf {} +
@@ -82,7 +97,13 @@ docker:
 
 docker-stop:
 	docker compose down
+
+docker-demo:
+	docker compose -f docker-compose.demo.yml up --build
+
+docker-demo-stop:
+	docker compose -f docker-compose.demo.yml down
 # ── Benchmark ───────────────────────────────────────────────────────────────
 
-bench: build-rust build-go
-	bash bench/bench.sh
+bench:
+	python3 scripts/benchmark-stdio.py 50

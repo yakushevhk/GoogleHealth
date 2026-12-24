@@ -275,10 +275,16 @@ impl ServerHandler for HealthHandler {
     ) -> Result<ReadResourceResult, RpcError> {
         let uri = params.uri;
         match uri.as_str() {
-            "health://profile" => self.json_resource(&format!("{BASE}/profile"), &uri).await,
-            "health://settings" => self.json_resource(&format!("{BASE}/settings"), &uri).await,
+            "health://profile" => {
+                self.json_resource(&format!("{}/profile", base_v4()), &uri)
+                    .await
+            }
+            "health://settings" => {
+                self.json_resource(&format!("{}/settings", base_v4()), &uri)
+                    .await
+            }
             "health://devices" => {
-                self.json_resource(&format!("{BASE}/pairedDevices"), &uri)
+                self.json_resource(&format!("{}/pairedDevices", base_v4()), &uri)
                     .await
             }
             u if u.starts_with("health://summary/") => {

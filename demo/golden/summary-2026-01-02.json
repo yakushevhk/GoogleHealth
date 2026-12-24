@@ -1,0 +1,179 @@
+{
+  "active_calories": {
+    "energy": {
+      "kcal": 643
+    }
+  },
+  "active_minutes": {
+    "totalMinutes": 434
+  },
+  "active_zone_minutes": {
+    "lightMinutes": 99,
+    "moderateMinutes": 19,
+    "peakMinutes": 3,
+    "vigorousMinutes": 15
+  },
+  "activity_levels": [
+    {
+      "activity": "WALKING",
+      "interval": {
+        "endTime": "2026-01-02T08:30:00Z",
+        "startTime": "2026-01-02T08:00:00Z"
+      }
+    }
+  ],
+  "altitude": {
+    "meters": 42
+  },
+  "blood_glucose": {
+    "millimolesPerLiter": 5
+  },
+  "body_fat": {
+    "percentage": 18
+  },
+  "calories_in_heart_rate_zone": {
+    "lightKcal": 210,
+    "moderateKcal": 94,
+    "peakKcal": 28,
+    "vigorousKcal": 121
+  },
+  "core_body_temperature": {
+    "celsius": 36
+  },
+  "daily_heart_rate_zones": {
+    "lightMinutes": 99,
+    "moderateMinutes": 19,
+    "peakMinutes": 3,
+    "vigorousMinutes": 15
+  },
+  "daily_vo2_max": {
+    "millilitersPerKilogramPerMinute": 46
+  },
+  "date": "2026-01-02",
+  "distance": {
+    "millimeters": 8470000
+  },
+  "exercise": [
+    {
+      "duration": "2700s",
+      "end": "2026-01-02T18:45:00Z",
+      "endUtcOffset": "0s",
+      "metadata": {
+        "synthetic": true
+      },
+      "metrics": {
+        "heartRate": {
+          "average": 132,
+          "max": 148
+        }
+      },
+      "name": "Strength Training",
+      "start": "2026-01-02T18:00:00Z",
+      "startUtcOffset": "0s",
+      "type": "STRENGTH_TRAINING"
+    }
+  ],
+  "floors": 11,
+  "heart_rate": {
+    "average": 67,
+    "max": 132,
+    "min": 48
+  },
+  "heart_rate_variability": {
+    "rmssdMillis": 58
+  },
+  "hrv_sample": {
+    "rmssdMillis": 58
+  },
+  "hydration_log": {
+    "amountConsumed": {
+      "milliliters": 1750
+    }
+  },
+  "nutrition_log": {
+    "energy": {
+      "kcal": 1840
+    }
+  },
+  "oxygen_saturation": {
+    "averagePercentage": 97,
+    "minPercentage": 95
+  },
+  "respiratory_rate": {
+    "breathsPerMinute": 15
+  },
+  "respiratory_rate_sleep": {
+    "breathsPerMinute": 15
+  },
+  "resting_heart_rate": {
+    "beatsPerMinute": 54
+  },
+  "run_vo2_max": {
+    "millilitersPerKilogramPerMinute": 45
+  },
+  "sedentary_period": {
+    "minutes": 357
+  },
+  "sleep": [
+    {
+      "end": "2026-01-02T06:45:00Z",
+      "endUtcOffset": "0s",
+      "metadata": {
+        "synthetic": true
+      },
+      "stages": [
+        {
+          "minutes": 92,
+          "stage": "DEEP"
+        },
+        {
+          "minutes": 244,
+          "stage": "LIGHT"
+        },
+        {
+          "minutes": 108,
+          "stage": "REM"
+        },
+        {
+          "minutes": 36,
+          "stage": "AWAKE"
+        }
+      ],
+      "start": "2026-01-01T22:45:00Z",
+      "startUtcOffset": "0s",
+      "summary": {
+        "efficiencyPercentage": 92,
+        "minutesAsleep": 444,
+        "minutesInSleepPeriod": 480
+      },
+      "type": "SLEEP"
+    }
+  ],
+  "sleep_temperature": {
+    "relativeCelsius": 0
+  },
+  "spo2_sample": {
+    "percentage": 97
+  },
+  "steps": 10000,
+  "swim_lengths": {
+    "lengths": 0
+  },
+  "time_in_heart_rate_zone": {
+    "lightMinutes": 99,
+    "moderateMinutes": 19,
+    "peakMinutes": 3,
+    "vigorousMinutes": 15
+  },
+  "total_calories": {
+    "energy": {
+      "kcal": 2384
+    }
+  },
+  "vo2_max": {
+    "millilitersPerKilogramPerMinute": 46
+  },
+  "weight_rollup": {
+    "grams": 72400
+  }
+}

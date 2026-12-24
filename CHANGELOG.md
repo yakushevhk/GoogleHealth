@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+#### Public onboarding, isolated demo, and release validation
+- Unified five-minute quickstart in `START.md`, truthful full/partial implementation matrix, copy-paste stdio/HTTP configuration, secret-free `.env.example`, and optional read-only live-OAuth guidance
+- Loopback synthetic Google-shaped gateway (`scripts/mock-google-health.py`), self-contained fictional fixtures, golden JSON round trips, and `docker-compose.demo.yml` with authenticated local MCP HTTP plus dashboard demo
+- Seven-language behavioral conformance (`scripts/check-mock-conformance.py`) covering discovery, daily summary, beta routing, pagination, static resources, sleep/timezone request semantics, flexible `dailyRollUp` ranges, golden equality, and write rejection
+- Loopback reliability smoke (`scripts/check-reliability.py`) covering retry/`Retry-After`, injected 401 refresh-and-retry, invalid refresh/account rejection, and shutdown during backoff across all seven implementations
+- Local packaging verification (`scripts/check-packaging.py`) for npm tarball install smoke, Python wheel/sdist clean-venv validation, and Rust/Go release artifacts without registry publication
+- Responsive dashboard audit captures at 320/390/768/1440 with browser error, horizontal-overflow, CLS, accessible-name, and positive-tabindex checks
+- Consolidated public evidence in `docs/release-validation.md`, machine-readable conformance/reliability/packaging reports, and updated reproducible benchmark output
+
 #### Official API v4/v4beta coverage and write safety
 - Canonical data catalog expanded from 39 to 50 official rows, including seven v4beta types (`heart-rate-notification`, `mindfulness-session`, `running-vertical-oscillation`, `skin-temperature-sensors`, `speed`, `step-cadence`, `stride-length`) and four stable write-only types (`menstrual-period`, `moods`, `ovulation-test`, `symptoms`)
 - Data-type metadata now records official operations, record type, OAuth scopes, key response fields, API channel, page caps, and rollup range limits; all seven implementations expose the same 50-row catalog and the full implementations expose identical generated MCP metadata
@@ -20,7 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nutrition writes support schema-accurate food/display name, explicit raw `FoodServing` passthrough, energy, macronutrient totals, and validated detailed nutrient entries without inventing measurement-unit resource IDs
 - `mindfulness-session` filtering now uses documented civil-start semantics, filter validation enforces type-correct physical/civil/date fields with the documented sleep `OR` exception, and data-source-family validation accepts numeric Health User IDs as well as `me`
 - OAuth bootstrap now defaults to least-privilege read-only scopes, uses PKCE S256 plus state validation and loopback redirects, writes token files as mode `0600`, and only requests write scopes with explicit `--write`
-- Retry behavior now adds bounded random jitter and honors capped integer `Retry-After` hints across full implementations
+- Retry behavior now adds bounded random jitter and honors capped integer `Retry-After` hints across full implementations and the supported C/Zig/PHP core clients
 - `refresh_token.sh` preserves credential-file permissions (`0600`) during rewrites
 - Competitive/official API gap analysis documented in `docs/competitive-gap-analysis.md` with dated source links and a factual comparison matrix
 - Dashboard type catalog and RAW inspector now include the new official types; beta types route to `/v4beta`, activity-level rollup metadata is corrected, and write-only types are excluded from list selection
@@ -83,6 +92,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Privacy/redaction helpers for safe logging (`privacy.ts`); request correlation + counters (`request-meta.ts`)
 
 ### Fixed
+
+#### Reliability and packaging correctness
+- TypeScript now actually sleeps for a parsed retryable-status `Retry-After` hint instead of discarding the parsed value
+- C and PHP capture capped integer `Retry-After` hints, Zig uses a detailed std.http request path to expose them, and all three partial clients add bounded jitter to retry delays
+- TypeScript npm packaging now exposes a Bun bin entrypoint and excludes test sources from the published tarball; Python wheel/sdist and Rust/Go release artifacts are locally verified without registry publication
+- The synthetic mock now caches consumed POST/PATCH request bodies for write handlers, preventing loopback write validation from deadlocking while still recording exact request evidence
 
 #### Cross-language parity and correctness
 - Go MCP tool metadata now carries exact reference `title` plus `readOnlyHint`/`destructiveHint` annotations for all 35 tools; C/Zig/PHP registries use canonical data-type descriptions

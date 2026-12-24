@@ -1,3 +1,4 @@
+#!/usr/bin/env bun
 /** TypeScript/Bun MCP server entry point.
  *
  * The server exposes the complete Rust-compatible MCP surface. stdio is the default;
@@ -20,7 +21,7 @@ import {
   GetPromptRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import pkg from "../package.json";
-import { AuthState } from "./auth.ts";
+import { AuthState, BASE } from "./auth.ts";
 import { tools, toolMeta } from "./tools.ts";
 
 // ─── Env ─────────────────────────────────────────────────────────────────────
@@ -38,7 +39,6 @@ const auth = new AuthState(
   env("GOOGLE_REFRESH_TOKEN"),
 );
 
-const BASE = "https://health.googleapis.com/v4/users/me";
 
 /** Construct a fresh MCP server instance with every tool/resource/prompt handler registered.
  *

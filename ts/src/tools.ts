@@ -6,7 +6,7 @@
  * two-phase deletion, and daily-summary fan-out.
  */
 
-import { AuthState, BASE } from "./auth.ts";
+import { API_ROOT, AuthState, BASE } from "./auth.ts";
 import { DATA_TYPES, findType, categories, apiVersionForType, type DataTypeInfo } from "./types.ts";
 import { TOOL_METADATA } from "./tool-metadata.ts";
 
@@ -16,7 +16,7 @@ import { TOOL_METADATA } from "./tool-metadata.ts";
 export const enc = (s: string) => encodeURIComponent(s);
 
 /** Base URL for user-scoped endpoints in the correct stable/beta channel. */
-export const baseForType = (dataType: string) => `https://health.googleapis.com/${apiVersionForType(dataType)}/users/me`;
+export const baseForType = (dataType: string) => `${API_ROOT}/${apiVersionForType(dataType)}/users/me`;
 
 /** Remove repetitive provenance and empty nested objects from one API data point. */
 export function simplifyPoint(obj: any) {
@@ -354,7 +354,7 @@ reg("get_data_point", "Get a single data point by its ID.", {"properties": {"dat
   const unsupported = operationErr(a.data_type, "get");
   if (unsupported) return unsupported;
   const url = a.data_point_id.startsWith("users/")
-    ? `https://health.googleapis.com/${apiVersionForType(a.data_type)}/${a.data_point_id}`
+    ? `${API_ROOT}/${apiVersionForType(a.data_type)}/${a.data_point_id}`
     : `${baseForType(a.data_type)}/dataTypes/${a.data_type}/dataPoints/${a.data_point_id}`;
   try { const v = await auth.apiGet(url); if (!a.raw) simplify(v); return ok(v); }
   catch (e: any) { return apiErr(e.message); }
@@ -595,7 +595,7 @@ reg("patch_data_point", "Update an existing data point. Provide data type, data 
   const unsupported = operationErr(a.data_type, "update");
   if (unsupported) return unsupported;
   const url = a.data_point_id.startsWith("users/")
-    ? `https://health.googleapis.com/${apiVersionForType(a.data_type)}/${a.data_point_id}`
+    ? `${API_ROOT}/${apiVersionForType(a.data_type)}/${a.data_point_id}`
     : `${baseForType(a.data_type)}/dataTypes/${a.data_type}/dataPoints/${a.data_point_id}`;
   if (a.dry_run) return ok({ dry_run: true, method: "PATCH", url, body: a.body });
   try { const v = await auth.apiPatch(url, a.body); auth.cache.clear(); return ok(v); }

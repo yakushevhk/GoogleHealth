@@ -15,11 +15,20 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 )
 
-const base = "https://health.googleapis.com/v4/users/me"
+func getenvDefault(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
+}
+
+var apiRoot = strings.TrimSuffix(getenvDefault("GOOGLE_HEALTH_API_BASE", "https://health.googleapis.com"), "/")
+var base = apiRoot + "/v4/users/me"
+var oauthTokenURL = getenvDefault("GOOGLE_OAUTH_TOKEN_URL", "https://oauth2.googleapis.com/token")
 
 // baseForType returns the user-scoped stable/beta API base for a data type.
 func baseForType(dataType string) string {
-	return fmt.Sprintf("https://health.googleapis.com/%s/users/me", APIVersionForType(dataType))
+	return fmt.Sprintf("%s/%s/users/me", apiRoot, APIVersionForType(dataType))
 }
 
 // typeSupports reports whether canonical registry metadata documents an operation.

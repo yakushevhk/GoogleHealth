@@ -32,21 +32,25 @@ IMPLS = {
 }
 
 
-def request(url, method="GET", body=None, headers=None):
+def request(url, method="GET", body=None, headers=None, with_headers=False):
     req = urllib.request.Request(url, data=body, method=method, headers=headers or {})
     try:
         with urllib.request.urlopen(req, timeout=5) as response:
-            return response.status, response.read().decode(errors="replace")
+            result = (response.status, response.read().decode(errors="replace"))
+            return (*result, dict(response.headers)) if with_headers else result
     except urllib.error.HTTPError as e:
-        return e.code, e.read().decode(errors="replace")
+        result = (e.code, e.read().decode(errors="replace"))
+        return (*result, dict(e.headers)) if with_headers else result
     except urllib.error.URLError:
-        return 0, ""
+        return (0, "", {}) if with_headers else (0, "")
 
 
 def check(name, port):
     base = f"http://127.0.0.1:{port}"
     results = []
-    results.append(("health", request(f"{base}/health")[0] == 200))
+    health_status, _health_body, health_headers = request(f"{base}/health", with_headers=True)
+    results.append(("health", health_status == 200))
+    results.append(("health sets no cookies", not any(k.lower() == "set-cookie" for k in health_headers)))
     results.append(("evil host rejected", request(base + "/health", headers={"Host": "evil.example"})[0] == 421))
     payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "smoke", "version": "1"}}}).encode()
     results.append(("missing bearer rejected", request(f"{base}/mcp", "POST", payload, {"Content-Type": "application/json"})[0] == 401))
@@ -57,6 +61,12 @@ def check(name, port):
         "Authorization": "Bearer smoke-secret",
     })
     results.append(("authenticated initialize accepted", status in {200, 202} and "error" not in body[:1000].lower()))
+    _st, _body, auth_headers = request(f"{base}/mcp", "POST", payload, {
+        "Content-Type": "application/json",
+        "Accept": "application/json, text/event-stream",
+        "Authorization": "Bearer smoke-secret",
+    }, with_headers=True)
+    results.append(("authenticated MCP response sets no cookies", not any(k.lower() == "set-cookie" for k in auth_headers)))
     return results
 
 

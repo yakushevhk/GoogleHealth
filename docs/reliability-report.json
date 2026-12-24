@@ -1,0 +1,88 @@
+{
+  "checks": [
+    "429/Retry-After retry succeeds with bounded backoff",
+    "injected 401 refreshes the access token and retries once",
+    "invalid refresh token remains a failure",
+    "invalid/insufficient OAuth scope configuration remains a failure",
+    "invalid numeric-account resource shape is rejected locally",
+    "process exits promptly while a long retry backoff is pending"
+  ],
+  "failure_count": 0,
+  "failures": [],
+  "implementations": [
+    {
+      "expired_refresh_retry": true,
+      "implementation": "rust",
+      "invalid_account_rejected": true,
+      "invalid_refresh_rejected": true,
+      "invalid_scope_rejected": true,
+      "retry_elapsed_seconds": 1.01,
+      "retry_success": true,
+      "shutdown_during_backoff_seconds": 0.0
+    },
+    {
+      "expired_refresh_retry": true,
+      "implementation": "go",
+      "invalid_account_rejected": true,
+      "invalid_refresh_rejected": true,
+      "invalid_scope_rejected": true,
+      "retry_elapsed_seconds": 1.01,
+      "retry_success": true,
+      "shutdown_during_backoff_seconds": 0.01
+    },
+    {
+      "expired_refresh_retry": true,
+      "implementation": "typescript",
+      "invalid_account_rejected": true,
+      "invalid_refresh_rejected": true,
+      "invalid_scope_rejected": true,
+      "retry_elapsed_seconds": 1.01,
+      "retry_success": true,
+      "shutdown_during_backoff_seconds": 0.0
+    },
+    {
+      "expired_refresh_retry": true,
+      "implementation": "python",
+      "invalid_account_rejected": true,
+      "invalid_refresh_rejected": true,
+      "invalid_scope_rejected": true,
+      "retry_elapsed_seconds": 1.03,
+      "retry_success": true,
+      "shutdown_during_backoff_seconds": 0.01
+    },
+    {
+      "expired_refresh_retry": true,
+      "implementation": "c",
+      "invalid_account_rejected": true,
+      "invalid_refresh_rejected": true,
+      "invalid_scope_rejected": true,
+      "retry_elapsed_seconds": 1.0,
+      "retry_success": true,
+      "shutdown_during_backoff_seconds": 0.0
+    },
+    {
+      "expired_refresh_retry": true,
+      "implementation": "zig",
+      "invalid_account_rejected": true,
+      "invalid_refresh_rejected": true,
+      "invalid_scope_rejected": true,
+      "retry_elapsed_seconds": 1.01,
+      "retry_success": true,
+      "shutdown_during_backoff_seconds": 0.0
+    },
+    {
+      "expired_refresh_retry": true,
+      "implementation": "php",
+      "invalid_account_rejected": true,
+      "invalid_refresh_rejected": true,
+      "invalid_scope_rejected": true,
+      "retry_elapsed_seconds": 1.0,
+      "retry_success": true,
+      "shutdown_during_backoff_seconds": 0.0
+    }
+  ],
+  "limitation": "Process shutdown during backoff is verified; SDK-native per-request cancellation is not overclaimed.",
+  "mock": "scripts/mock-google-health.py + demo/synthetic-fixtures.json; loopback only, no Google endpoint contacted",
+  "passed": true,
+  "schema": "google-health-reliability-smoke/v1"
+}

@@ -1,0 +1,26 @@
+{
+  "_hint": "More data available. Pass nextPageToken to fetch the next page.",
+  "dataPoints": [
+    {
+      "name": "users/synthetic-demo-user/dataTypes/speed/dataPoints/synthetic-speed-1",
+      "sampleTime": {
+        "civilTime": "2026-01-02",
+        "physicalTime": "2026-01-02T08:00:00Z"
+      },
+      "speed": {
+        "metersPerSecond": 2
+      }
+    },
+    {
+      "name": "users/synthetic-demo-user/dataTypes/speed/dataPoints/synthetic-speed-2",
+      "sampleTime": {
+        "civilTime": "2026-01-02",
+        "physicalTime": "2026-01-02T08:01:00Z"
+      },
+      "speed": {
+        "metersPerSecond": 3
+      }
+    }
+  ],
+  "nextPageToken": "2"
+}

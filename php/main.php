@@ -16,11 +16,55 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/metadata.php';
 
-const BASE_URL = 'https://health.googleapis.com/v4/users/me';
-const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const RETRY_COUNT = 3;
 const PROTOCOL_VERSION = '2025-11-25';
 const VERSION = '0.2.0';
+
+
+/** Operator-configured API root for isolated local mock/demo gateways; production defaults to Google. */
+function apiRoot(): string
+{
+    return rtrim(getenv('GOOGLE_HEALTH_API_BASE') ?: 'https://health.googleapis.com', '/');
+}
+
+/** OAuth token endpoint override for the same isolated local-test purpose. */
+function oauthTokenUrl(): string
+{
+    return getenv('GOOGLE_OAUTH_TOKEN_URL') ?: 'https://oauth2.googleapis.com/token';
+}
+
+/** Stable v4 users/me base URL. */
+function baseUrl(): string
+{
+    return apiRoot() . '/v4/users/me';
+}
+
+/** Beta-only catalog rows must be addressed through the v4beta endpoint. */
+function isBetaType(string $dataType): bool
+{
+    return in_array($dataType, [
+        'heart-rate-notification', 'mindfulness-session', 'running-vertical-oscillation',
+        'skin-temperature-sensors', 'speed', 'step-cadence', 'stride-length',
+    ], true);
+}
+
+/** API version channel required by a data type. */
+function apiVersionForType(string $dataType): string
+{
+    return isBetaType($dataType) ? 'v4beta' : 'v4';
+}
+
+/** User-scoped base URL in the stable or beta channel required by a data type. */
+function baseForType(string $dataType): string
+{
+    return apiRoot() . '/' . apiVersionForType($dataType) . '/users/me';
+}
+
+/** Versioned API root used when a canonical users/... resource name is supplied. */
+function rootForType(string $dataType): string
+{
+    return apiRoot() . '/' . apiVersionForType($dataType);
+}
 
 // ─── Data Type Registry (50 types) ──────────────────────────────────────────
 
@@ -256,7 +300,7 @@ final class Auth
     /** Perform the refresh-token form POST and replace the cached access token. */
     private function refresh(): ?string
     {
-        $resp = $this->request('POST', TOKEN_URL, [
+        $resp = $this->request('POST', oauthTokenUrl(), [
             'client_id' => $this->clientId,
             'client_secret' => $this->clientSecret,
             'refresh_token' => $this->refreshToken,
@@ -323,7 +367,7 @@ final class Auth
         for ($attempt = 0; $attempt <= RETRY_COUNT; $attempt++) {
             if ($this->token() === null) {
                 if ($attempt < RETRY_COUNT) {
-                    usleep($delays[$attempt]);
+                    usleep($delays[$attempt] + random_int(0, $delays[$attempt]));
                     continue;
                 }
                 return null;
@@ -334,11 +378,18 @@ final class Auth
             if ($jsonBody !== null) {
                 $headers[] = 'Content-Type: application/json';
             }
+            $retryAfterSeconds = 0;
             curl_setopt_array($ch, [
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_HTTPHEADER => $headers,
                 CURLOPT_TIMEOUT => 30,
                 CURLOPT_CUSTOMREQUEST => $method,
+                CURLOPT_HEADERFUNCTION => static function ($curl, string $header) use (&$retryAfterSeconds): int {
+                    if (stripos($header, 'retry-after:') === 0) {
+                        $retryAfterSeconds = max(0, min(30, (int)trim(substr($header, strlen('retry-after:')))));
+                    }
+                    return strlen($header);
+                },
             ]);
             if ($jsonBody !== null) {
                 curl_setopt($ch, CURLOPT_POSTFIELDS, $jsonBody);
@@ -353,7 +404,7 @@ final class Auth
                     return null;
                 }
                 if ($attempt < RETRY_COUNT) {
-                    usleep($delays[$attempt]);
+                    usleep($delays[$attempt] + random_int(0, $delays[$attempt]));
                     continue;
                 }
                 return null;
@@ -373,7 +424,7 @@ final class Auth
                 return null;
             }
             if (($code === 429 || $code >= 500) && $attempt < RETRY_COUNT) {
-                usleep($delays[$attempt]);
+                usleep(max($delays[$attempt] + random_int(0, $delays[$attempt]), $retryAfterSeconds * 1_000_000));
                 continue;
             }
             return null;
@@ -440,7 +491,7 @@ function apiGet(?Auth $auth, string $path): string
     if ($auth === null) {
         return '{"error":"GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN not configured"}';
     }
-    return $auth->apiCall('GET', BASE_URL . '/' . $path) ?? '{"error":"API request failed"}';
+    return $auth->apiCall('GET', baseUrl() . '/' . $path) ?? '{"error":"API request failed"}';
 }
 
 /** Read an optional string argument while ignoring wrong-typed JSON values. */
@@ -584,7 +635,7 @@ function handleAddWeight(?Auth $auth, array $args): string
         'sampleTime' => ['physicalTime' => $timestamp, 'utcOffset' => $offset],
         'weightGrams' => $grams,
     ]]);
-    $url = BASE_URL . '/dataTypes/weight/dataPoints';
+    $url = baseUrl() . '/dataTypes/weight/dataPoints';
     if (($args['dry_run'] ?? false) === true) {
         return json_encode([
             'dry_run' => true,
@@ -728,7 +779,7 @@ function buildDailySummary(Auth $auth, string $date): array
         'windowSizeDays' => 1,
     ]);
     foreach (SUMMARY_ROLLUP_SPECS as [$type, $field, $key]) {
-        $url = BASE_URL . '/dataTypes/' . $type . '/dataPoints:dailyRollUp';
+        $url = baseUrl() . '/dataTypes/' . $type . '/dataPoints:dailyRollUp';
         $decoded = decodeSummaryResponse($auth->apiCall('POST', $url, $rollupBody, true), $type, $errors);
         if ($decoded !== null) {
             $value = summaryPath($decoded, 'rollupDataPoints/0/' . $field);
@@ -740,7 +791,7 @@ function buildDailySummary(Auth $auth, string $date): array
 
     foreach (SUMMARY_DAILY_SPECS as [$type, $filterField, $dataField, $key]) {
         $filter = $filterField . '.date >= "' . $date . '" AND ' . $filterField . '.date < "' . $next . '"';
-        $url = BASE_URL . '/dataTypes/' . $type . '/dataPoints?filter=' . urlencode($filter) . '&pageSize=1';
+        $url = baseUrl() . '/dataTypes/' . $type . '/dataPoints?filter=' . urlencode($filter) . '&pageSize=1';
         $decoded = decodeSummaryResponse($auth->apiCall('GET', $url), $type, $errors);
         if ($decoded !== null) {
             $value = firstPointField($decoded, $dataField);
@@ -752,7 +803,7 @@ function buildDailySummary(Auth $auth, string $date): array
 
     foreach (SUMMARY_SAMPLE_SPECS as [$type, $filterField, $dataField, $key]) {
         $filter = $filterField . '.sample_time.civil_time >= "' . $date . '" AND ' . $filterField . '.sample_time.civil_time < "' . $next . '"';
-        $url = BASE_URL . '/dataTypes/' . $type . '/dataPoints?filter=' . urlencode($filter) . '&pageSize=1';
+        $url = baseUrl() . '/dataTypes/' . $type . '/dataPoints?filter=' . urlencode($filter) . '&pageSize=1';
         $decoded = decodeSummaryResponse($auth->apiCall('GET', $url), $type, $errors);
         if ($decoded !== null) {
             $value = firstPointField($decoded, $dataField);
@@ -763,7 +814,7 @@ function buildDailySummary(Auth $auth, string $date): array
     }
 
     $filter = 'sleep.interval.civil_end_time >= "' . $date . '" AND sleep.interval.civil_end_time < "' . $next . '"';
-    $url = BASE_URL . '/dataTypes/sleep/dataPoints?filter=' . urlencode($filter) . '&pageSize=5';
+    $url = baseUrl() . '/dataTypes/sleep/dataPoints?filter=' . urlencode($filter) . '&pageSize=5';
     $decoded = decodeSummaryResponse($auth->apiCall('GET', $url), 'sleep', $errors);
     if ($decoded !== null) {
         $sleeps = [];
@@ -789,7 +840,7 @@ function buildDailySummary(Auth $auth, string $date): array
     }
 
     $filter = 'exercise.interval.civil_start_time >= "' . $date . '" AND exercise.interval.civil_start_time < "' . $next . '"';
-    $url = BASE_URL . '/dataTypes/exercise/dataPoints?filter=' . urlencode($filter) . '&pageSize=25';
+    $url = baseUrl() . '/dataTypes/exercise/dataPoints?filter=' . urlencode($filter) . '&pageSize=25';
     $decoded = decodeSummaryResponse($auth->apiCall('GET', $url), 'exercise', $errors);
     if ($decoded !== null) {
         $exercises = [];
@@ -816,7 +867,7 @@ function buildDailySummary(Auth $auth, string $date): array
     }
 
     $filter = 'activity_level.interval.start_time >= "' . $date . 'T00:00:00Z" AND activity_level.interval.start_time < "' . $next . 'T00:00:00Z"';
-    $url = BASE_URL . '/dataTypes/activity-level/dataPoints?filter=' . urlencode($filter) . '&pageSize=50';
+    $url = baseUrl() . '/dataTypes/activity-level/dataPoints?filter=' . urlencode($filter) . '&pageSize=50';
     $decoded = decodeSummaryResponse($auth->apiCall('GET', $url), 'activity-level', $errors);
     if ($decoded !== null) {
         $levels = [];

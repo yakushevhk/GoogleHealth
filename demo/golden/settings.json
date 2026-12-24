@@ -1,0 +1,8 @@
+{
+  "name": "users/synthetic-demo-user/settings",
+  "units": {
+    "distance": "METRIC",
+    "temperature": "CELSIUS",
+    "weight": "METRIC"
+  }
+}

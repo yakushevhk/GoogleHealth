@@ -94,6 +94,13 @@ pub struct AuthState {
     pub cache: ResponseCache,
 }
 
+/// OAuth token endpoint. `GOOGLE_OAUTH_TOKEN_URL` is intended only for an
+/// isolated local mock gateway; production uses the official Google endpoint.
+fn oauth_token_url() -> String {
+    std::env::var("GOOGLE_OAUTH_TOKEN_URL")
+        .unwrap_or_else(|_| "https://oauth2.googleapis.com/token".to_string())
+}
+
 impl AuthState {
     /// Build shared auth state and the underlying HTTP client.
     ///
@@ -164,7 +171,7 @@ impl AuthState {
     async fn refresh_inner(&self) -> Result<String, String> {
         let resp = self
             .http
-            .post("https://oauth2.googleapis.com/token")
+            .post(oauth_token_url())
             .form(&[
                 ("client_id", self.client_id.as_str()),
                 ("client_secret", self.client_secret.as_str()),

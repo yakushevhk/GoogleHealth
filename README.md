@@ -48,42 +48,37 @@ Rust, Go, TypeScript, and Python implementations have full parity: 35 tools, 50 
 
 ## Quick Start
 
-> **For a complete setup guide** (Google Cloud Console, OAuth, building, running, all tools and data types documented), see **[START.md](START.md)**.
+> **Use the unified 5-minute guide in [START.md](START.md).** It covers Rust, Go, TypeScript, and Python full implementations, clearly scoped 15-tool C/Zig/PHP subsets, stdio/HTTP client config, optional read-only OAuth, and the no-credential synthetic demo.
 
-### 1. Prerequisites
-
-- Rust 1.89+ (install via [rustup.rs](https://rustup.rs))
-- Google Cloud project with Google Health API enabled
-- OAuth2 client credentials (Desktop app type)
-- A refresh token (obtained via `oauth_health.py`)
-
-### 2. Build
+Fastest safe verification path — no Google account and no real health data:
 
 ```bash
-cargo build --release
-cargo test
+# Terminal 1: isolated loopback synthetic gateway
+python3 scripts/mock-google-health.py 4100 127.0.0.1
+
+# Terminal 2: after building one or more implementations
+python3 scripts/check-mock-conformance.py
 ```
 
-### 3. Configure
+Expected conformance result: `PASS; implementations=7 cases=15 failures=0`. The harness verifies golden JSON round trips, beta routing, pagination, resources, and write gates across all applicable implementations without contacting Google.
+
+Production-oriented live setup still requires Google OAuth credentials (read-only by default):
 
 ```bash
 cp .env.example .env
-# Edit .env with your credentials
+python3 oauth_health.py   # loopback OAuth helper; writes tokens locally with mode 0600
 ```
 
-### 4. Run
-
-**stdio** (for Claude Desktop, ZCode, and other local MCP clients):
+Then build/run the implementation of your choice (exact commands are in [START.md](START.md)):
 
 ```bash
-./target/release/google-health-mcp
+cargo build --release && ./target/release/google-health-mcp             # Rust full
+cd go && go build -o google-health-mcp . && ./google-health-mcp         # Go full
+cd ts && bun install && bun run src/index.ts                            # TypeScript full
+cd py && python3.11 -m venv .venv && .venv/bin/pip install -e .         # Python full
 ```
 
-**HTTP/SSE** (for production, remote clients):
-
-```bash
-MCP_API_KEY="your-secret-key" ./target/release/google-health-mcp --http
-```
+C, Zig, and PHP are useful maintained subsets, but they expose only the documented 15 core tools rather than the full 35-tool surface.
 
 ## Environment Variables
 
@@ -97,6 +92,8 @@ MCP_API_KEY="your-secret-key" ./target/release/google-health-mcp --http
 | `HOST` | — | Bind address (default: `127.0.0.1`) |
 | `PORT` | — | Bind port (default: `3000`) |
 | `PUBLIC_HOST` | — | Additional allowed Host header for reverse-proxy setups in HTTP mode |
+| `GOOGLE_HEALTH_API_BASE` | — | API root override for isolated local mock/contract tests only; default `https://health.googleapis.com` |
+| `GOOGLE_OAUTH_TOKEN_URL` | — | OAuth token endpoint override for the same isolated tests only; default `https://oauth2.googleapis.com/token` |
 
 ## Web Dashboard
 
@@ -185,7 +182,7 @@ PORT=4321 node server.mjs
 {
   "mcpServers": {
     "google-health": {
-      "command": "/path/to/go/googlehealth-mcp-go",
+      "command": "/path/to/go/google-health-mcp",
       "env": {
         "GOOGLE_CLIENT_ID": "your-client-id",
         "GOOGLE_CLIENT_SECRET": "your-client-secret",
@@ -429,6 +426,17 @@ curl http://127.0.0.1:3000/health
 
 The `docker-compose.yml` starts two services: the Rust server in HTTP mode on port 3000 and the Astro dashboard on port 4321. Configure credentials in `.env` (see `.env.example`).
 
+For a no-credential isolated demo, use `docker-compose.demo.yml` instead:
+
+```bash
+docker compose -f docker-compose.demo.yml up --build
+# dashboard: http://127.0.0.1:4321
+# MCP health: http://127.0.0.1:3000/health
+docker compose -f docker-compose.demo.yml down
+```
+
+The demo uses a local synthetic Google-shaped gateway and never contacts Google. Do not reuse its documented demo bearer key outside local testing.
+
 ## Documentation
 
 | Document | Description |
@@ -445,6 +453,8 @@ The `docker-compose.yml` starts two services: the Rust server in HTTP mode on po
 | [docs/competitive-gap-analysis.md](docs/competitive-gap-analysis.md) | Official/competitor gap matrix with dated sources |
 | [docs/benchmarks.md](docs/benchmarks.md) | Reproducible local benchmark method and results |
 | [docs/behavioral-conformance.md](docs/behavioral-conformance.md) | Synthetic cross-language behavioral conformance evidence |
+| [docs/mock-conformance.md](docs/mock-conformance.md) | Loopback mock gateway, golden JSON matrix, and release smoke evidence |
+| [docs/release-validation.md](docs/release-validation.md) | Consolidated release validation evidence, packaging, security, Docker demo, screenshots, and limits |
 | [SECURITY.md](SECURITY.md) | Security policy and best practices |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute |
 | [CHANGELOG.md](CHANGELOG.md) | Version history |

@@ -1,0 +1,10 @@
+{
+  "rollupDataPoints": [
+    {
+      "dataType": "steps",
+      "endTime": "2026-01-03T00:00:00Z",
+      "startTime": "2026-01-02T00:00:00Z",
+      "steps": 10000
+    }
+  ]
+}

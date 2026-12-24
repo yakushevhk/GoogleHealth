@@ -20,7 +20,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from .auth import AuthState
+from .auth import BASE, AuthState
 from .tool_metadata import TOOL_METADATA
 from .tools import TOOL_HANDLERS
 
@@ -556,17 +556,17 @@ server.call_tool = _call_tool
 @server.resource("health://profile", name="Health Profile", description="Google Health user profile (name, birth date, gender)", mime_type="application/json")
 async def resource_profile() -> str:
     """Expose the user profile as JSON resource text."""
-    return json.dumps(await auth.api_get("https://health.googleapis.com/v4/users/me/profile"), indent=2)
+    return json.dumps(await auth.api_get(f"{BASE}/profile"), indent=2)
 
 @server.resource("health://settings", name="Health Settings", description="Google Health settings (units, preferences)", mime_type="application/json")
 async def resource_settings() -> str:
     """Expose user settings as JSON resource text."""
-    return json.dumps(await auth.api_get("https://health.googleapis.com/v4/users/me/settings"), indent=2)
+    return json.dumps(await auth.api_get(f"{BASE}/settings"), indent=2)
 
 @server.resource("health://devices", name="Paired Devices", description="Devices paired with the Google Health account", mime_type="application/json")
 async def resource_devices() -> str:
     """Expose paired devices as JSON resource text."""
-    return json.dumps(await auth.api_get("https://health.googleapis.com/v4/users/me/pairedDevices"), indent=2)
+    return json.dumps(await auth.api_get(f"{BASE}/pairedDevices"), indent=2)
 
 @server.resource("health://summary/{date}", name="Daily Summary", description="Full daily health summary for a date (YYYY-MM-DD)", mime_type="application/json")
 async def resource_summary(date: str) -> str:

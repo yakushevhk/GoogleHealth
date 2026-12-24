@@ -16,12 +16,28 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-pub(crate) const BASE: &str = "https://health.googleapis.com/v4/users/me";
+/// API root used to construct versioned Google Health URLs.
+///
+/// `GOOGLE_HEALTH_API_BASE` exists for isolated local contract tests and demo
+/// gateways. It is operator-controlled configuration, never client input; the
+/// production default remains the official Google origin.
+pub(crate) fn api_root() -> String {
+    std::env::var("GOOGLE_HEALTH_API_BASE")
+        .unwrap_or_else(|_| "https://health.googleapis.com".to_string())
+        .trim_end_matches('/')
+        .to_string()
+}
+
+/// Base URL for stable v4 user-scoped endpoints.
+pub(crate) fn base_v4() -> String {
+    format!("{}/v4/users/me", api_root())
+}
 
 /// Base URL for user-scoped endpoints in the correct stable/beta channel for a data type.
 fn base_for_type(data_type: &str) -> String {
     format!(
-        "https://health.googleapis.com/{}/users/me",
+        "{}/{}/users/me",
+        api_root(),
         crate::types::api_version_for_type(data_type)
     )
 }
@@ -700,7 +716,8 @@ impl GetDataPoint {
         }
         let url = if self.data_point_id.starts_with("users/") {
             format!(
-                "https://health.googleapis.com/{}/{}",
+                "{}/{}/{}",
+                api_root(),
                 crate::types::api_version_for_type(&self.data_type),
                 self.data_point_id
             )
@@ -2650,7 +2667,8 @@ impl PatchDataPoint {
         }
         let url = if self.data_point_id.starts_with("users/") {
             format!(
-                "https://health.googleapis.com/{}/{}",
+                "{}/{}/{}",
+                api_root(),
                 crate::types::api_version_for_type(&self.data_type),
                 self.data_point_id
             )
@@ -2837,7 +2855,8 @@ impl ExportExerciseTcx {
             params.push("partialData=true".to_string());
         }
         let url = format!(
-            "{BASE}/dataTypes/exercise/dataPoints/{}:exportExerciseTcx?{}",
+            "{}/dataTypes/exercise/dataPoints/{}:exportExerciseTcx?{}",
+            base_v4(),
             self.data_point_id,
             params.join("&")
         );
@@ -2867,7 +2886,7 @@ pub struct GetProfile {}
 
 impl GetProfile {
     pub async fn call_tool(&self, auth: &Arc<AuthState>) -> Result<CallToolResult, CallToolError> {
-        match auth.api_get(&format!("{BASE}/profile")).await {
+        match auth.api_get(&format!("{}/profile", base_v4())).await {
             Ok(v) => ok(&v),
             Err(e) => api_err(&e),
         }
@@ -2901,7 +2920,7 @@ impl UpdateProfile {
         if let Some(e) = check_write_allowed(self.confirm_write, self.dry_run) {
             return e;
         }
-        let url = format!("{BASE}/profile");
+        let url = format!("{}/profile", base_v4());
         if self.dry_run.unwrap_or(false) {
             return ok(&json!({
                 "dry_run": true,
@@ -2937,7 +2956,7 @@ pub struct GetSettings {}
 
 impl GetSettings {
     pub async fn call_tool(&self, auth: &Arc<AuthState>) -> Result<CallToolResult, CallToolError> {
-        match auth.api_get(&format!("{BASE}/settings")).await {
+        match auth.api_get(&format!("{}/settings", base_v4())).await {
             Ok(v) => ok(&v),
             Err(e) => api_err(&e),
         }
@@ -2971,7 +2990,7 @@ impl UpdateSettings {
         if let Some(e) = check_write_allowed(self.confirm_write, self.dry_run) {
             return e;
         }
-        let url = format!("{BASE}/settings");
+        let url = format!("{}/settings", base_v4());
         if self.dry_run.unwrap_or(false) {
             return ok(&json!({
                 "dry_run": true,
@@ -3007,7 +3026,7 @@ pub struct GetIdentity {}
 
 impl GetIdentity {
     pub async fn call_tool(&self, auth: &Arc<AuthState>) -> Result<CallToolResult, CallToolError> {
-        match auth.api_get(&format!("{BASE}/identity")).await {
+        match auth.api_get(&format!("{}/identity", base_v4())).await {
             Ok(v) => ok(&v),
             Err(e) => api_err(&e),
         }
@@ -3031,7 +3050,7 @@ pub struct GetIrnProfile {}
 
 impl GetIrnProfile {
     pub async fn call_tool(&self, auth: &Arc<AuthState>) -> Result<CallToolResult, CallToolError> {
-        match auth.api_get(&format!("{BASE}/irnProfile")).await {
+        match auth.api_get(&format!("{}/irnProfile", base_v4())).await {
             Ok(v) => ok(&v),
             Err(e) => api_err(&e),
         }
@@ -3055,7 +3074,7 @@ pub struct ListPairedDevices {}
 
 impl ListPairedDevices {
     pub async fn call_tool(&self, auth: &Arc<AuthState>) -> Result<CallToolResult, CallToolError> {
-        match auth.api_get(&format!("{BASE}/pairedDevices")).await {
+        match auth.api_get(&format!("{}/pairedDevices", base_v4())).await {
             Ok(v) => ok(&v),
             Err(e) => api_err(&e),
         }
@@ -3083,7 +3102,7 @@ impl GetPairedDevice {
         if let Some(e) = check_segment(&self.device_id, "device_id") {
             return e;
         }
-        let url = format!("{BASE}/pairedDevices/{}", self.device_id);
+        let url = format!("{}/pairedDevices/{}", base_v4(), self.device_id);
         match auth.api_get(&url).await {
             Ok(v) => ok(&v),
             Err(e) => api_err(&e),
@@ -3296,7 +3315,7 @@ pub(crate) async fn build_daily_summary(auth: &Arc<AuthState>, date: NaiveDate) 
         let auth = Arc::clone(auth);
         let body = rollup_body.clone();
         tasks.push(Box::pin(async move {
-            let url = format!("{BASE}/dataTypes/{dt}/dataPoints:dailyRollUp");
+            let url = format!("{}/dataTypes/{dt}/dataPoints:dailyRollUp", base_v4());
             match auth.api_post_idempotent(&url, &body).await {
                 Ok(v) => (
                     key,
@@ -3316,7 +3335,8 @@ pub(crate) async fn build_daily_summary(auth: &Arc<AuthState>, date: NaiveDate) 
         let f = format!("{ffield}.date >= \"{date_s}\" AND {ffield}.date < \"{next_s}\"");
         tasks.push(Box::pin(async move {
             let url = format!(
-                "{BASE}/dataTypes/{dt}/dataPoints?filter={}&pageSize=1",
+                "{}/dataTypes/{dt}/dataPoints?filter={}&pageSize=1",
+                base_v4(),
                 urlenc(&f)
             );
             match auth.api_get(&url).await {
@@ -3332,7 +3352,8 @@ pub(crate) async fn build_daily_summary(auth: &Arc<AuthState>, date: NaiveDate) 
         let f = format!("{ffield}.sample_time.civil_time >= \"{date_s}\" AND {ffield}.sample_time.civil_time < \"{next_s}\"");
         tasks.push(Box::pin(async move {
             let url = format!(
-                "{BASE}/dataTypes/{dt}/dataPoints?filter={}&pageSize=1",
+                "{}/dataTypes/{dt}/dataPoints?filter={}&pageSize=1",
+                base_v4(),
                 urlenc(&f)
             );
             match auth.api_get(&url).await {
@@ -3348,7 +3369,8 @@ pub(crate) async fn build_daily_summary(auth: &Arc<AuthState>, date: NaiveDate) 
         let f = format!("sleep.interval.civil_end_time >= \"{date_s}\" AND sleep.interval.civil_end_time < \"{next_s}\"");
         tasks.push(Box::pin(async move {
             let url = format!(
-                "{BASE}/dataTypes/sleep/dataPoints?filter={}&pageSize=5",
+                "{}/dataTypes/sleep/dataPoints?filter={}&pageSize=5",
+                base_v4(),
                 urlenc(&f)
             );
             match auth.api_get(&url).await {
@@ -3391,7 +3413,8 @@ pub(crate) async fn build_daily_summary(auth: &Arc<AuthState>, date: NaiveDate) 
         let f = format!("exercise.interval.civil_start_time >= \"{date_s}\" AND exercise.interval.civil_start_time < \"{next_s}\"");
         tasks.push(Box::pin(async move {
             let url = format!(
-                "{BASE}/dataTypes/exercise/dataPoints?filter={}&pageSize=25",
+                "{}/dataTypes/exercise/dataPoints?filter={}&pageSize=25",
+                base_v4(),
                 urlenc(&f)
             );
             match auth.api_get(&url).await {
@@ -3437,7 +3460,8 @@ pub(crate) async fn build_daily_summary(auth: &Arc<AuthState>, date: NaiveDate) 
         );
         tasks.push(Box::pin(async move {
             let url = format!(
-                "{BASE}/dataTypes/activity-level/dataPoints?filter={}&pageSize=50",
+                "{}/dataTypes/activity-level/dataPoints?filter={}&pageSize=50",
+                base_v4(),
                 urlenc(&f)
             );
             match auth.api_get(&url).await {

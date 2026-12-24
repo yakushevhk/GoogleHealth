@@ -1,0 +1,11 @@
+{
+  "pairedDevices": [
+    {
+      "deviceType": "WATCH",
+      "displayName": "Synthetic Watch",
+      "manufacturer": "ExampleCo",
+      "model": "Synthetic One",
+      "name": "users/synthetic-demo-user/pairedDevices/synthetic-watch"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "birthdate": {
+    "day": 1,
+    "month": 1,
+    "year": 1990
+  },
+  "displayName": "Synthetic Demo User",
+  "gender": "UNSPECIFIED",
+  "name": "users/synthetic-demo-user/profile"
+}

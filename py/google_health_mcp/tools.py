@@ -12,7 +12,7 @@ from dataclasses import asdict
 from datetime import UTC, date, datetime, timedelta
 from urllib.parse import quote
 
-from .auth import BASE, AuthState
+from .auth import API_ROOT, BASE, AuthState
 from .types import DATA_TYPES, api_version_for_type, categories, find_type
 
 Q = chr(34)  # double quote for filter strings
@@ -82,7 +82,7 @@ def _valid_utc_offset(value: object) -> bool:
 
 def _base_for_type(data_type: str) -> str:
     """Return the user-scoped stable/beta API base for a data type."""
-    return f"https://health.googleapis.com/{api_version_for_type(data_type)}/users/me"
+    return f"{API_ROOT}/{api_version_for_type(data_type)}/users/me"
 
 
 def _type_supports(data_type: str, operation: str) -> bool:
@@ -418,7 +418,7 @@ async def get_data_point(auth: AuthState, args: dict) -> dict:
         return bad
     if bad := _operation_error(args["data_type"], "get"):
         return bad
-    url = f"https://health.googleapis.com/{api_version_for_type(args['data_type'])}/{dp_id}" if dp_id.startswith("users/") else f"{_base_for_type(args['data_type'])}/dataTypes/{args['data_type']}/dataPoints/{dp_id}"
+    url = f"{API_ROOT}/{api_version_for_type(args['data_type'])}/{dp_id}" if dp_id.startswith("users/") else f"{_base_for_type(args['data_type'])}/dataTypes/{args['data_type']}/dataPoints/{dp_id}"
     v = await auth.api_get(url)
     if not args.get("raw"):
         _simplify(v)
@@ -710,7 +710,7 @@ async def patch_data_point(auth: AuthState, args: dict) -> dict:
         return bad
     if bad := _operation_error(args["data_type"], "update"):
         return bad
-    url = f"https://health.googleapis.com/{api_version_for_type(args['data_type'])}/{dp_id}" if dp_id.startswith("users/") else f"{_base_for_type(args['data_type'])}/dataTypes/{args['data_type']}/dataPoints/{dp_id}"
+    url = f"{API_ROOT}/{api_version_for_type(args['data_type'])}/{dp_id}" if dp_id.startswith("users/") else f"{_base_for_type(args['data_type'])}/dataTypes/{args['data_type']}/dataPoints/{dp_id}"
     if args.get("dry_run"):
         return {"dry_run": True, "method": "PATCH", "url": url, "body": args["body"]}
     v = await auth.api_patch(url, args["body"])

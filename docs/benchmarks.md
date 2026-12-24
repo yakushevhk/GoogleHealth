@@ -1,7 +1,7 @@
 # Reproducible Local Benchmarks
 
 **Measured:** 2026-12-24 on the audit VM (`Linux devin-box`, x86_64, 8 vCPU, Intel Xeon processor).  
-**Baseline commit before the working tree:** `dc8d5ee`; measurements were run on the post-remediation working tree.  
+**Baseline commit before the working tree:** `21a1aca`; measurements were run on the release-hardening working tree.
 **Command:** `python3 scripts/benchmark-stdio.py 50`
 
 ## Method and limits
@@ -14,12 +14,12 @@ Because all implementations execute the same static request under the same local
 
 | Implementation | Mean ms | p50 ms | p95 ms | Min ms | Max ms |
 |---|---:|---:|---:|---:|---:|
-| rust | 0.987 | 0.725 | 1.389 | 0.587 | 8.355 |
-| go | 1.037 | 0.899 | 1.809 | 0.638 | 3.603 |
-| typescript | 0.791 | 0.604 | 1.553 | 0.391 | 4.008 |
-| python | 2.799 | 2.075 | 4.713 | 1.825 | 12.482 |
-| c | 0.307 | 0.224 | 0.615 | 0.182 | 1.259 |
-| zig | 0.261 | 0.225 | 0.481 | 0.182 | 0.624 |
-| php | 0.224 | 0.188 | 0.492 | 0.142 | 0.570 |
+| rust | 1.458 | 0.759 | 3.955 | 0.568 | 10.719 |
+| go | 1.299 | 1.040 | 1.966 | 0.705 | 7.697 |
+| typescript | 0.968 | 0.657 | 1.794 | 0.439 | 8.981 |
+| python | 2.810 | 2.154 | 4.226 | 1.800 | 14.022 |
+| c | 0.598 | 0.209 | 2.095 | 0.170 | 8.666 |
+| zig | 0.421 | 0.374 | 0.695 | 0.297 | 0.901 |
+| php | 0.280 | 0.188 | 0.388 | 0.144 | 2.393 |
 
-Raw output for this run was produced by `scripts/benchmark-stdio.py`; rerun the command to reproduce or compare a future revision.
+Raw output for this run is checked in as `benchmark-latest.json` and was produced by `scripts/benchmark-stdio.py`; rerun the command to reproduce or compare a future revision.

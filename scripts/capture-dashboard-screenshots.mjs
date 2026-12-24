@@ -599,6 +599,23 @@ async function capture(page, file, viewport, actions = '') {
     browserIssues.push('browser OAuth guard remained active during fixture capture');
   }
 
+  const accessibility = await cdp.send('Runtime.evaluate', {
+    expression: `JSON.stringify((() => {
+      const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+      const controls = [...document.querySelectorAll('button,a,input,select,textarea')].filter(visible);
+      const unlabeled = controls.filter((el) => {
+        const label = el.id ? document.querySelector('label[for="' + CSS.escape(el.id) + '"]')?.textContent?.trim() : '';
+        return !(el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || label || el.textContent?.trim() || el.getAttribute('title') || el.getAttribute('placeholder') || (el instanceof HTMLInputElement && ['hidden','submit','button','date','checkbox','radio'].includes(el.type)));
+      }).map((el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className ? '.' + String(el.className).split(/\s+/)[0] : ''));
+      const badTabIndex = [...document.querySelectorAll('[tabindex]')].filter((el) => Number(el.getAttribute('tabindex')) > 0).length;
+      return { unlabeled, badTabIndex };
+    })())`,
+    returnByValue: true,
+  });
+  const accessibilityState = JSON.parse(accessibility.result?.value ?? '{}');
+  if ((accessibilityState.unlabeled ?? []).length > 0) browserIssues.push(`unlabeled controls: ${accessibilityState.unlabeled.join(', ')}`);
+  if ((accessibilityState.badTabIndex ?? 0) > 0) browserIssues.push(`positive tabindex count: ${accessibilityState.badTabIndex}`);
+
   const shot = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
   writeFileSync(path.join(outDir, file), Buffer.from(shot.data, 'base64'));
   cdp.close();
@@ -621,9 +638,14 @@ const captures = [
 
 if (process.env.AUDIT_EXTRA) {
   captures.push(
+    ['/', 'audit-overview-320.png', { width: 320, height: 900, mobile: true }, ''],
+    ['/', 'audit-overview-768.png', { width: 768, height: 1000, mobile: false }, ''],
     ['/trends', 'audit-trends-mobile.png', { width: 390, height: 1000, mobile: true }, "document.getElementById('run-compare-btn')?.click()"],
+    ['/trends', 'audit-trends-768.png', { width: 768, height: 1000, mobile: false }, "document.getElementById('run-compare-btn')?.click()"],
     ['/zones', 'audit-zones-mobile.png', { width: 390, height: 1000, mobile: true }, ''],
+    ['/zones', 'audit-zones-768.png', { width: 768, height: 1000, mobile: false }, ''],
     ['/inspector', 'audit-inspector-mobile.png', { width: 390, height: 1000, mobile: true }, "document.getElementById('fetch-btn')?.click()"],
+    ['/inspector', 'audit-inspector-768.png', { width: 768, height: 1000, mobile: false }, "document.getElementById('fetch-btn')?.click()"],
   );
 }
 

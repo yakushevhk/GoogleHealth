@@ -10,6 +10,38 @@
 
 /* ─── Response buffer for curl ─────────────────────────────────────────────── */
 
+
+/* Runtime-selectable upstream roots. The overrides are operator configuration
+ * for isolated local contract tests; production defaults remain official Google origins. */
+const char *google_health_api_root(void) {
+    static char root[1024];
+    static int initialized = 0;
+    if (!initialized) {
+        const char *configured = getenv("GOOGLE_HEALTH_API_BASE");
+        if (!configured || !configured[0]) configured = "https://health.googleapis.com";
+        snprintf(root, sizeof(root), "%s", configured);
+        size_t len = strlen(root);
+        while (len > 0 && root[len - 1] == '/') root[--len] = '\0';
+        initialized = 1;
+    }
+    return root;
+}
+
+const char *google_health_users_me_base(void) {
+    static char base[1200];
+    static int initialized = 0;
+    if (!initialized) {
+        snprintf(base, sizeof(base), "%s/v4/users/me", google_health_api_root());
+        initialized = 1;
+    }
+    return base;
+}
+
+const char *google_health_oauth_token_url(void) {
+    const char *configured = getenv("GOOGLE_OAUTH_TOKEN_URL");
+    return configured && configured[0] ? configured : "https://oauth2.googleapis.com/token";
+}
+
 typedef struct {
     char *data;
     size_t size;
@@ -78,7 +110,7 @@ static char *refresh_token(AuthState *auth) {
              "client_id=%s&client_secret=%s&refresh_token=%s&grant_type=refresh_token",
              auth->client_id, auth->client_secret, auth->refresh_token);
 
-    curl_easy_setopt(curl, CURLOPT_URL, "https://oauth2.googleapis.com/token");
+    curl_easy_setopt(curl, CURLOPT_URL, google_health_oauth_token_url());
     curl_easy_setopt(curl, CURLOPT_POSTFIELDS, postfields);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_cb);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &buf);
@@ -122,6 +154,33 @@ char *auth_get_token(AuthState *auth) {
     return refresh_token(auth);
 }
 
+
+static void sleep_retry_ms(long ms) {
+    if (ms > 30000) ms = 30000;
+    struct timespec ts = {ms / 1000, (ms % 1000) * 1000000L};
+    nanosleep(&ts, NULL);
+}
+
+static long retry_delay_ms(const int delays_ms[RETRY_COUNT], int attempt, long retry_after_seconds) {
+    static unsigned long long rng_state = 0;
+    if (!rng_state) {
+        rng_state = ((unsigned long long)time(NULL) << 21) ^ (unsigned long long)clock() ^ 0x9e3779b97f4a7c15ULL;
+    }
+    /* xorshift64*: sufficient for retry jitter; it is not a security random source. */
+    rng_state ^= rng_state >> 12;
+    rng_state ^= rng_state << 25;
+    rng_state ^= rng_state >> 27;
+    unsigned long long random = rng_state * 0x2545F4914F6CDD1DULL;
+
+    long base = delays_ms[attempt];
+    long delay = base + (long)(random % (unsigned long long)(base + 1));
+    if (retry_after_seconds > 0) {
+        long hinted = retry_after_seconds * 1000;
+        if (hinted > delay) delay = hinted;
+    }
+    return delay > 30000 ? 30000 : delay;
+}
+
 /* ─── HTTP request with retry ──────────────────────────────────────────────── */
 
 /* Execute one API call with bounded backoff and explicit idempotency semantics.
@@ -136,8 +195,7 @@ static char *do_request(AuthState *auth, const char *method, const char *url, co
         char *token = auth_get_token(auth);
         if (!token) {
             if (attempt < RETRY_COUNT) {
-                struct timespec ts = {delays_ms[attempt] / 1000, (delays_ms[attempt] % 1000) * 1000000L};
-                nanosleep(&ts, NULL);
+                sleep_retry_ms(retry_delay_ms(delays_ms, attempt, 0));
                 continue;
             }
             return NULL;
@@ -173,7 +231,9 @@ static char *do_request(AuthState *auth, const char *method, const char *url, co
 
         CURLcode res = curl_easy_perform(curl);
         long http_code = 0;
+        long retry_after_seconds = 0;
         curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
+        curl_easy_getinfo(curl, CURLINFO_RETRY_AFTER, &retry_after_seconds);
         curl_slist_free_all(headers);
         curl_easy_cleanup(curl);
 
@@ -181,8 +241,7 @@ static char *do_request(AuthState *auth, const char *method, const char *url, co
             free(buf.data);
             if (!idempotent) return NULL;
             if (attempt < RETRY_COUNT) {
-                struct timespec ts = {delays_ms[attempt] / 1000, (delays_ms[attempt] % 1000) * 1000000L};
-                nanosleep(&ts, NULL);
+                sleep_retry_ms(retry_delay_ms(delays_ms, attempt, 0));
                 continue;
             }
             return NULL;
@@ -208,8 +267,7 @@ static char *do_request(AuthState *auth, const char *method, const char *url, co
         free(buf.data);
         if (!idempotent) return NULL;
         if ((http_code == 429 || http_code >= 500) && attempt < RETRY_COUNT) {
-            struct timespec ts = {delays_ms[attempt] / 1000, (delays_ms[attempt] % 1000) * 1000000L};
-            nanosleep(&ts, NULL);
+            sleep_retry_ms(retry_delay_ms(delays_ms, attempt, retry_after_seconds));
             continue;
         }
         return NULL;

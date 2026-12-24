@@ -1,0 +1,16 @@
+{
+  "dataPoints": [
+    {
+      "mindfulnessSession": {
+        "interval": {
+          "civilEndTime": "2026-01-02",
+          "civilStartTime": "2026-01-02",
+          "endTime": "2026-01-02T07:10:00Z",
+          "startTime": "2026-01-02T07:00:00Z"
+        },
+        "type": "BREATHING"
+      },
+      "name": "users/synthetic-demo-user/dataTypes/mindfulness-session/dataPoints/synthetic-mindfulness-1"
+    }
+  ]
+}

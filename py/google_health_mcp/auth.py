@@ -8,6 +8,7 @@ outcomes.
 """
 
 import asyncio
+import os
 import random
 import time
 
@@ -15,7 +16,9 @@ import httpx
 
 RETRY_DELAYS = [0.5, 1.5, 4.0]  # seconds
 EXPIRY_MARGIN = 60  # seconds
-BASE = "https://health.googleapis.com/v4/users/me"
+API_ROOT = os.environ.get("GOOGLE_HEALTH_API_BASE", "https://health.googleapis.com").rstrip("/")
+BASE = f"{API_ROOT}/v4/users/me"
+TOKEN_URL = os.environ.get("GOOGLE_OAUTH_TOKEN_URL", "https://oauth2.googleapis.com/token")
 
 
 class ResponseCache:
@@ -79,7 +82,7 @@ class AuthState:
     async def _refresh_inner(self) -> str:
         """Perform the OAuth refresh-token form POST and update access-token expiry state."""
         resp = await self._http.post(
-            "https://oauth2.googleapis.com/token",
+            TOKEN_URL,
             data={
                 "client_id": self.client_id,
                 "client_secret": self.client_secret,

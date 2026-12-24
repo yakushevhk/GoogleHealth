@@ -10,13 +10,24 @@ import path from 'node:path';
 import type { CivilDate, ListResponse, RollupPoint, RollupResponse } from './gh-types';
 import { apiVersionForType } from './gh-types';
 
-export const GH_BASE = 'https://health.googleapis.com/v4/users/me';
+/** Operator-configured API root. The override exists for isolated local mock/demo gateways. */
+export function ghApiRoot(): string {
+  return (process.env.GOOGLE_HEALTH_API_BASE || 'https://health.googleapis.com').replace(/\/+$/, '');
+}
+
+/** User-scoped stable v4 base URL. */
+export function ghBase(): string {
+  return `${ghApiRoot()}/v4/users/me`;
+}
 
 /** User-scoped base URL in the stable or beta channel required by a data type. */
 export function ghBaseForType(dataType: string): string {
-  return `https://health.googleapis.com/${apiVersionForType(dataType)}/users/me`;
+  return `${ghApiRoot()}/${apiVersionForType(dataType)}/users/me`;
 }
-const TOKEN_URL = 'https://oauth2.googleapis.com/token';
+
+function oauthTokenUrl(): string {
+  return process.env.GOOGLE_OAUTH_TOKEN_URL || 'https://oauth2.googleapis.com/token';
+}
 
 /**
  * In dev, Astro loads .env automatically; in production (node dist/server/entry.mjs)
@@ -139,7 +150,7 @@ function refreshAccessToken(): Promise<string> {
       const timer = setTimeout(() => ctrl.abort(), 30_000);
       let resp: Response;
       try {
-        resp = await fetch(TOKEN_URL, {
+        resp = await fetch(oauthTokenUrl(), {
           method: 'POST',
           signal: ctrl.signal,
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -424,30 +435,30 @@ export async function ghDailyRollUp(
 }
 
 export async function ghGetProfile(): Promise<unknown> {
-  return apiFetch(`${GH_BASE}/profile`);
+  return apiFetch(`${ghBase()}/profile`);
 }
 
 export async function ghGetIdentity(): Promise<unknown> {
-  return apiFetch(`${GH_BASE}/identity`);
+  return apiFetch(`${ghBase()}/identity`);
 }
 
 export async function ghGetIrnProfile(): Promise<unknown> {
-  return apiFetch(`${GH_BASE}/irnProfile`);
+  return apiFetch(`${ghBase()}/irnProfile`);
 }
 
 export async function ghGetSettings(): Promise<unknown> {
-  return apiFetch(`${GH_BASE}/settings`);
+  return apiFetch(`${ghBase()}/settings`);
 }
 
 export async function ghUpdateSettings(body: unknown): Promise<unknown> {
-  return apiFetch(`${GH_BASE}/settings`, {
+  return apiFetch(`${ghBase()}/settings`, {
     method: 'PATCH',
     body: JSON.stringify(body),
   }, { idempotent: true });
 }
 
 export async function ghPairedDevices(): Promise<unknown> {
-  return apiFetch(`${GH_BASE}/pairedDevices`);
+  return apiFetch(`${ghBase()}/pairedDevices`);
 }
 
 export async function ghCreate(dataType: string, body: unknown): Promise<unknown> {
@@ -522,7 +533,7 @@ export async function ghPatch(dataType: string, dataPointId: string, body: unkno
  */
 export async function ghExportTcx(dataPointId: string): Promise<string> {
   assertSegment(dataPointId, 'dataPointId');
-  const url = `${GH_BASE}/dataTypes/exercise/dataPoints/${dataPointId}:exportExerciseTcx`;
+  const url = `${ghBase()}/dataTypes/exercise/dataPoints/${dataPointId}:exportExerciseTcx`;
   for (let attempt = 0; ; attempt++) {
     try {
       let token = await getToken();
