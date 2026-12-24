@@ -1,6 +1,6 @@
 # Google Health MCP Server — Zig Implementation
 
-Partial but functional Zig implementation of the Google Health MCP server: **39 data types, 15 core tools, exact metadata for that implemented subset, resources/prompts discovery, stdio, and a minimal guarded HTTP transport**.
+Partial but functional Zig implementation of the Google Health MCP server: **50 data types, 15 core tools, exact metadata for that implemented subset, resources/prompts discovery, stdio, and a minimal guarded HTTP transport**.
 
 The implementation uses Zig's standard-library HTTP client plus direct POSIX socket calls for the optional minimal HTTP mode. It is useful as a small native binary and as a low-level reference, but it is not a replacement for the full Rust/Go/TypeScript/Python servers.
 

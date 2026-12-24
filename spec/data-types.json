@@ -1,5 +1,6 @@
 [
   {
+    "api_version": "v4",
     "category": "activity",
     "daily_rollup": true,
     "description": "Step counts over time intervals.",
@@ -9,17 +10,29 @@
     ],
     "id": "steps",
     "key_fields": [
+      "count",
       "countSum"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile",
+      "rollup",
+      "dailyRollup"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "interval",
     "rollup": true,
     "rollup_range_days": 90,
+    "scopes": [
+      ".activity_and_fitness.readonly"
+    ],
     "time_field": "interval_start",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "activity",
     "daily_rollup": true,
     "description": "Active (exercise) calories burned over intervals.",
@@ -29,17 +42,29 @@
     ],
     "id": "active-energy-burned",
     "key_fields": [
+      "kcal",
       "kcalSum"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile",
+      "rollup",
+      "dailyRollup"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "interval",
     "rollup": true,
     "rollup_range_days": 90,
+    "scopes": [
+      ".activity_and_fitness.readonly"
+    ],
     "time_field": "interval_start",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "activity",
     "daily_rollup": true,
     "description": "Distance travelled over intervals (millimeters).",
@@ -49,17 +74,29 @@
     ],
     "id": "distance",
     "key_fields": [
+      "millimeters",
       "millimetersSum"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile",
+      "rollup",
+      "dailyRollup"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "interval",
     "rollup": true,
     "rollup_range_days": 90,
+    "scopes": [
+      ".activity_and_fitness.readonly"
+    ],
     "time_field": "interval_start",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "activity",
     "daily_rollup": true,
     "description": "Active minutes bucketed by activity level.",
@@ -69,17 +106,29 @@
     ],
     "id": "active-minutes",
     "key_fields": [
+      "activeMinutesByActivityLevel",
       "activeMinutesRollupByActivityLevel"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile",
+      "rollup",
+      "dailyRollup"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "interval",
     "rollup": true,
     "rollup_range_days": 14,
+    "scopes": [
+      ".activity_and_fitness.readonly"
+    ],
     "time_field": "interval_start",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "activity",
     "daily_rollup": true,
     "description": "Minutes spent in fat-burn / cardio / peak heart-rate zones.",
@@ -87,37 +136,61 @@
     "gotchas": [],
     "id": "active-zone-minutes",
     "key_fields": [
+      "activeZoneMinutes",
+      "heartRateZone",
       "sumInFatBurnHeartZone",
       "sumInCardioHeartZone",
       "sumInPeakHeartZone"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile",
+      "rollup",
+      "dailyRollup"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "interval",
     "rollup": true,
     "rollup_range_days": 90,
+    "scopes": [
+      ".activity_and_fitness.readonly"
+    ],
     "time_field": "interval_start",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "activity",
-    "daily_rollup": true,
+    "daily_rollup": false,
     "description": "Discrete activity-level segments (still, walking, running, ...).",
     "filter_name": "activity_level",
-    "gotchas": [],
+    "gotchas": [
+      "no rollUp/dailyRollUp support"
+    ],
     "id": "activity-level",
     "key_fields": [
-      "activityLevel"
+      "activityLevelType"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
-    "rollup": true,
+    "record_type": "interval",
+    "rollup": false,
     "rollup_range_days": 90,
+    "scopes": [
+      ".activity_and_fitness.readonly"
+    ],
     "time_field": "interval_start",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "activity",
     "daily_rollup": true,
     "description": "Altitude readings over intervals (meters).",
@@ -125,19 +198,31 @@
     "gotchas": [],
     "id": "altitude",
     "key_fields": [
-      "metersAvg",
-      "metersMax",
-      "metersMin"
+      "gainMillimeters",
+      "millimetersAvg",
+      "millimetersMax",
+      "millimetersMin"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile",
+      "rollup",
+      "dailyRollup"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "interval",
     "rollup": true,
     "rollup_range_days": 90,
+    "scopes": [
+      ".activity_and_fitness.readonly"
+    ],
     "time_field": "interval_start",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "activity",
     "daily_rollup": true,
     "description": "Continuous sedentary (inactive) periods.",
@@ -148,14 +233,25 @@
       "interval"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile",
+      "rollup",
+      "dailyRollup"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "interval",
     "rollup": true,
     "rollup_range_days": 90,
+    "scopes": [
+      ".activity_and_fitness.readonly"
+    ],
     "time_field": "interval_start",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "activity",
     "daily_rollup": true,
     "description": "Swim pool-length counts per interval.",
@@ -163,17 +259,30 @@
     "gotchas": [],
     "id": "swim-lengths-data",
     "key_fields": [
+      "strokeCount",
+      "swimStrokeType",
       "swimLengthsSum"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile",
+      "rollup",
+      "dailyRollup"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "interval",
     "rollup": true,
     "rollup_range_days": 90,
+    "scopes": [
+      ".activity_and_fitness.readonly"
+    ],
     "time_field": "interval_start",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "activity",
     "daily_rollup": true,
     "description": "Time spent in each heart-rate zone.",
@@ -181,17 +290,29 @@
     "gotchas": [],
     "id": "time-in-heart-rate-zone",
     "key_fields": [
+      "heartRateZoneType",
       "timeInHeartRateZone"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile",
+      "rollup",
+      "dailyRollup"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "interval",
     "rollup": true,
     "rollup_range_days": 90,
+    "scopes": [
+      ".activity_and_fitness.readonly"
+    ],
     "time_field": "interval_start",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "cardiac",
     "daily_rollup": true,
     "description": "Instantaneous heart-rate samples (BPM).",
@@ -207,151 +328,319 @@
       "beatsPerMinuteMin"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile",
+      "rollup",
+      "dailyRollup"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "sample",
     "rollup": true,
     "rollup_range_days": 14,
+    "scopes": [
+      ".health_metrics_and_measurements.readonly"
+    ],
     "time_field": "sample_physical",
     "writable": false
   },
   {
+    "api_version": "v4beta",
+    "category": "cardiac",
+    "daily_rollup": false,
+    "description": "High or low heart-rate notification episodes.",
+    "filter_name": "heart_rate_notification",
+    "gotchas": [
+      "v4beta endpoint required",
+      "read-only notification events"
+    ],
+    "id": "heart-rate-notification",
+    "key_fields": [
+      "notificationType",
+      "triggerValueBeatsPerMinute",
+      "thresholdBeatsPerMinute"
+    ],
+    "listable": true,
+    "operations": [
+      "list",
+      "get"
+    ],
+    "page_cap": 10000,
+    "reconcilable": false,
+    "record_type": "interval",
+    "rollup": false,
+    "rollup_range_days": 90,
+    "scopes": [
+      ".health_metrics_and_measurements.readonly"
+    ],
+    "time_field": "interval_start",
+    "writable": false
+  },
+  {
+    "api_version": "v4",
     "category": "body",
     "daily_rollup": true,
-    "description": "Body weight samples (kilograms).",
+    "description": "Body weight samples (weightGrams; grams).",
     "filter_name": "weight",
     "gotchas": [
       "writable via add_weight_sample"
     ],
     "id": "weight",
     "key_fields": [
-      "kilograms"
+      "weightGrams"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "get",
+      "reconcile",
+      "rollup",
+      "dailyRollup",
+      "create",
+      "update",
+      "batchDelete"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "sample",
     "rollup": true,
     "rollup_range_days": 90,
+    "scopes": [
+      ".health_metrics_and_measurements.readonly",
+      ".health_metrics_and_measurements.writeonly"
+    ],
     "time_field": "sample_physical",
     "writable": true
   },
   {
+    "api_version": "v4",
     "category": "body",
     "daily_rollup": false,
-    "description": "Height samples (meters).",
+    "description": "Body height samples (heightMillimeters; millimeters).",
     "filter_name": "height",
     "gotchas": [
-      "no rollUp support"
+      "no rollUp support; one summary per eligible sleep session; sample timestamp equals endTime, so use an upper bound strictly after endTime",
+      "writable via create/update/batchDelete"
     ],
     "id": "height",
     "key_fields": [
-      "meters"
+      "heightMillimeters"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "get",
+      "reconcile",
+      "create",
+      "update",
+      "batchDelete"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "sample",
     "rollup": false,
     "rollup_range_days": 90,
+    "scopes": [
+      ".health_metrics_and_measurements.readonly",
+      ".health_metrics_and_measurements.writeonly"
+    ],
     "time_field": "sample_physical",
-    "writable": false
+    "writable": true
   },
   {
+    "api_version": "v4",
     "category": "body",
     "daily_rollup": true,
     "description": "Body fat percentage samples.",
     "filter_name": "body_fat",
-    "gotchas": [],
+    "gotchas": [
+      "writable via create/update/batchDelete"
+    ],
     "id": "body-fat",
     "key_fields": [
       "percentage"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "get",
+      "reconcile",
+      "rollup",
+      "dailyRollup",
+      "create",
+      "update",
+      "batchDelete"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "sample",
     "rollup": true,
     "rollup_range_days": 90,
+    "scopes": [
+      ".health_metrics_and_measurements.readonly",
+      ".health_metrics_and_measurements.writeonly"
+    ],
     "time_field": "sample_physical",
-    "writable": false
+    "writable": true
   },
   {
+    "api_version": "v4",
     "category": "nutrition",
     "daily_rollup": true,
-    "description": "Blood glucose samples.",
+    "description": "Blood glucose samples (mg/dL), with measurement timing/source context.",
     "filter_name": "blood_glucose",
     "gotchas": [
       "unit depends on user settings"
     ],
     "id": "blood-glucose",
     "key_fields": [
-      "millimolesPerLiter",
-      "milligramsPerDeciliter"
+      "bloodGlucoseMilligramsPerDeciliter",
+      "measurementTiming",
+      "specimen",
+      "measurementSource",
+      "mealType"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "get",
+      "reconcile",
+      "rollup",
+      "dailyRollup"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "sample",
     "rollup": true,
     "rollup_range_days": 90,
+    "scopes": [
+      ".health_metrics_and_measurements.readonly"
+    ],
     "time_field": "sample_physical",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "temperature",
     "daily_rollup": true,
-    "description": "Core body temperature samples (Celsius).",
+    "description": "Core body temperature samples (temperatureCelsius).",
     "filter_name": "core_body_temperature",
     "gotchas": [],
     "id": "core-body-temperature",
     "key_fields": [
-      "celsius"
+      "temperatureCelsius",
+      "measurementLocation"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "get",
+      "reconcile",
+      "rollup",
+      "dailyRollup"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "sample",
     "rollup": true,
     "rollup_range_days": 90,
+    "scopes": [
+      ".health_metrics_and_measurements.readonly"
+    ],
     "time_field": "sample_physical",
     "writable": false
   },
   {
+    "api_version": "v4beta",
+    "category": "temperature",
+    "daily_rollup": false,
+    "description": "Multi-sensor skin temperature readings.",
+    "filter_name": "skin_temperature_sensors",
+    "gotchas": [
+      "v4beta endpoint required",
+      "list-only beta data type"
+    ],
+    "id": "skin-temperature-sensors",
+    "key_fields": [
+      "sensorData"
+    ],
+    "listable": true,
+    "operations": [
+      "list"
+    ],
+    "page_cap": 10000,
+    "reconcilable": false,
+    "record_type": "sample",
+    "rollup": false,
+    "rollup_range_days": 90,
+    "scopes": [
+      ".health_metrics_and_measurements.readonly"
+    ],
+    "time_field": "sample_physical",
+    "writable": false
+  },
+  {
+    "api_version": "v4",
     "category": "cardiac",
     "daily_rollup": false,
     "description": "HRV (RMSSD) samples in milliseconds.",
     "filter_name": "heart_rate_variability",
     "gotchas": [
-      "no rollUp support; use daily-heart-rate-variability for daily aggregates"
+      "no rollUp support; use daily-heart-rate-variability for daily aggregates; Fitbit/Pixel Watch 5-minute samples require eligible sleep sessions of at least 3 hours"
     ],
     "id": "heart-rate-variability",
     "key_fields": [
-      "rootMeanSquareOfSuccessiveDifferencesMilliseconds"
+      "rootMeanSquareOfSuccessiveDifferencesMilliseconds",
+      "standardDeviationMilliseconds"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "sample",
     "rollup": false,
     "rollup_range_days": 90,
+    "scopes": [
+      ".health_metrics_and_measurements.readonly"
+    ],
     "time_field": "sample_physical",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "oxygen",
     "daily_rollup": false,
     "description": "Blood oxygen saturation (SpO2) samples, percentage.",
     "filter_name": "oxygen_saturation",
     "gotchas": [
-      "no rollUp support; use daily-oxygen-saturation for daily aggregates"
+      "no rollUp support; use daily-oxygen-saturation for daily aggregates; minute-level samples are validated and can be sparse"
     ],
     "id": "oxygen-saturation",
     "key_fields": [
       "percentage"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "sample",
     "rollup": false,
     "rollup_range_days": 90,
+    "scopes": [
+      ".health_metrics_and_measurements.readonly"
+    ],
     "time_field": "sample_physical",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "respiratory",
     "daily_rollup": false,
     "description": "Per-sleep-stage respiratory rate summary (breaths/min).",
@@ -361,19 +650,29 @@
     ],
     "id": "respiratory-rate-sleep-summary",
     "key_fields": [
-      "breathsPerMinuteDeepSleep",
-      "breathsPerMinuteLightSleep",
-      "breathsPerMinuteRemSleep"
+      "deepSleepStats",
+      "lightSleepStats",
+      "remSleepStats",
+      "fullSleepStats"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "sample",
     "rollup": false,
     "rollup_range_days": 90,
+    "scopes": [
+      ".health_metrics_and_measurements.readonly"
+    ],
     "time_field": "sample_physical",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "activity",
     "daily_rollup": false,
     "description": "VO2 max samples (ml/min/kg).",
@@ -383,17 +682,27 @@
     ],
     "id": "vo2-max",
     "key_fields": [
-      "millilitersPerMinuteKilogramMax"
+      "vo2Max",
+      "measurementMethod"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "sample",
     "rollup": false,
     "rollup_range_days": 90,
+    "scopes": [
+      ".activity_and_fitness.readonly"
+    ],
     "time_field": "sample_physical",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "activity",
     "daily_rollup": true,
     "description": "Running-specific VO2 max samples (ml/min/kg).",
@@ -401,37 +710,184 @@
     "gotchas": [],
     "id": "run-vo2-max",
     "key_fields": [
-      "millilitersPerMinuteKilogramMax"
+      "runVo2Max"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile",
+      "rollup",
+      "dailyRollup"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "sample",
     "rollup": true,
     "rollup_range_days": 90,
+    "scopes": [
+      ".activity_and_fitness.readonly"
+    ],
     "time_field": "sample_physical",
     "writable": false
   },
   {
+    "api_version": "v4beta",
+    "category": "activity",
+    "daily_rollup": true,
+    "description": "Running vertical oscillation in millimeters.",
+    "filter_name": "running_vertical_oscillation",
+    "gotchas": [
+      "v4beta endpoint required",
+      "compatible with selected Pixel Watch models"
+    ],
+    "id": "running-vertical-oscillation",
+    "key_fields": [
+      "millimeters"
+    ],
+    "listable": true,
+    "operations": [
+      "list",
+      "reconcile",
+      "rollup",
+      "dailyRollup"
+    ],
+    "page_cap": 10000,
+    "reconcilable": true,
+    "record_type": "sample",
+    "rollup": true,
+    "rollup_range_days": 90,
+    "scopes": [
+      ".activity_and_fitness.readonly"
+    ],
+    "time_field": "sample_physical",
+    "writable": false
+  },
+  {
+    "api_version": "v4beta",
+    "category": "activity",
+    "daily_rollup": true,
+    "description": "Stride length samples in millimeters.",
+    "filter_name": "stride_length",
+    "gotchas": [
+      "v4beta endpoint required",
+      "compatible with selected Pixel Watch models"
+    ],
+    "id": "stride-length",
+    "key_fields": [
+      "millimeters"
+    ],
+    "listable": true,
+    "operations": [
+      "list",
+      "reconcile",
+      "rollup",
+      "dailyRollup"
+    ],
+    "page_cap": 10000,
+    "reconcilable": true,
+    "record_type": "sample",
+    "rollup": true,
+    "rollup_range_days": 90,
+    "scopes": [
+      ".activity_and_fitness.readonly"
+    ],
+    "time_field": "sample_physical",
+    "writable": false
+  },
+  {
+    "api_version": "v4beta",
+    "category": "activity",
+    "daily_rollup": true,
+    "description": "Step cadence samples in steps per minute.",
+    "filter_name": "step_cadence",
+    "gotchas": [
+      "v4beta endpoint required",
+      "compatible with selected Pixel Watch models"
+    ],
+    "id": "step-cadence",
+    "key_fields": [
+      "stepsPerMinute"
+    ],
+    "listable": true,
+    "operations": [
+      "list",
+      "reconcile",
+      "rollup",
+      "dailyRollup"
+    ],
+    "page_cap": 10000,
+    "reconcilable": true,
+    "record_type": "sample",
+    "rollup": true,
+    "rollup_range_days": 90,
+    "scopes": [
+      ".activity_and_fitness.readonly"
+    ],
+    "time_field": "sample_physical",
+    "writable": false
+  },
+  {
+    "api_version": "v4beta",
+    "category": "activity",
+    "daily_rollup": true,
+    "description": "Instantaneous speed samples in millimeters per second.",
+    "filter_name": "speed",
+    "gotchas": [
+      "v4beta endpoint required"
+    ],
+    "id": "speed",
+    "key_fields": [
+      "millimetersPerSecond"
+    ],
+    "listable": true,
+    "operations": [
+      "list",
+      "reconcile",
+      "rollup",
+      "dailyRollup"
+    ],
+    "page_cap": 10000,
+    "reconcilable": true,
+    "record_type": "sample",
+    "rollup": true,
+    "rollup_range_days": 90,
+    "scopes": [
+      ".activity_and_fitness.readonly"
+    ],
+    "time_field": "sample_physical",
+    "writable": false
+  },
+  {
+    "api_version": "v4",
     "category": "cardiac",
     "daily_rollup": false,
     "description": "Daily resting heart rate (BPM).",
     "filter_name": "daily_resting_heart_rate",
     "gotchas": [
-      "already daily; filter on .date (YYYY-MM-DD)"
+      "already daily; filter on .date (YYYY-MM-DD) using the local wake date; sleep sessions under 3 hours do not produce metrics; same-day naps use the primary sleep, but date is the UTC calendar date of sleep endTime rather than local wake date; query one day before through one day after when timezone ambiguity matters using the local wake date; sleep sessions under 3 hours do not produce metrics; same-day naps use the primary sleep"
     ],
     "id": "daily-resting-heart-rate",
     "key_fields": [
       "beatsPerMinute"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "daily",
     "rollup": false,
     "rollup_range_days": 90,
+    "scopes": [
+      ".health_metrics_and_measurements.readonly"
+    ],
     "time_field": "daily",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "cardiac",
     "daily_rollup": false,
     "description": "Daily HRV aggregate (RMSSD avg, ms).",
@@ -441,17 +897,29 @@
     ],
     "id": "daily-heart-rate-variability",
     "key_fields": [
-      "rootMeanSquareOfSuccessiveDifferencesMillisecondsAvg"
+      "averageHeartRateVariabilityMilliseconds",
+      "deepSleepRootMeanSquareOfSuccessiveDifferencesMilliseconds",
+      "entropy",
+      "nonRemHeartRateBeatsPerMinute"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "daily",
     "rollup": false,
     "rollup_range_days": 90,
+    "scopes": [
+      ".health_metrics_and_measurements.readonly"
+    ],
     "time_field": "daily",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "cardiac",
     "daily_rollup": false,
     "description": "Daily time-in-heart-rate-zone aggregate.",
@@ -461,17 +929,26 @@
     ],
     "id": "daily-heart-rate-zones",
     "key_fields": [
-      "timeInHeartRateZone"
+      "heartRateZones"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "daily",
     "rollup": false,
     "rollup_range_days": 90,
+    "scopes": [
+      ".health_metrics_and_measurements.readonly"
+    ],
     "time_field": "daily",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "oxygen",
     "daily_rollup": false,
     "description": "Daily SpO2 aggregate (percentage avg).",
@@ -481,17 +958,29 @@
     ],
     "id": "daily-oxygen-saturation",
     "key_fields": [
-      "percentageAvg"
+      "averagePercentage",
+      "lowerBoundPercentage",
+      "upperBoundPercentage",
+      "standardDeviationPercentage"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "daily",
     "rollup": false,
     "rollup_range_days": 90,
+    "scopes": [
+      ".health_metrics_and_measurements.readonly"
+    ],
     "time_field": "daily",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "respiratory",
     "daily_rollup": false,
     "description": "Daily respiratory rate aggregate (breaths/min).",
@@ -501,17 +990,26 @@
     ],
     "id": "daily-respiratory-rate",
     "key_fields": [
-      "breathsPerMinuteAvg"
+      "breathsPerMinute"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "daily",
     "rollup": false,
     "rollup_range_days": 90,
+    "scopes": [
+      ".health_metrics_and_measurements.readonly"
+    ],
     "time_field": "daily",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "sleep",
     "daily_rollup": false,
     "description": "Nightly skin/sleep temperature deviation from baseline (Celsius).",
@@ -521,17 +1019,28 @@
     ],
     "id": "daily-sleep-temperature-derivations",
     "key_fields": [
-      "deviationFromBaselineCelsius"
+      "nightlyTemperatureCelsius",
+      "baselineTemperatureCelsius",
+      "relativeNightlyStddev30dCelsius"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "daily",
     "rollup": false,
     "rollup_range_days": 90,
+    "scopes": [
+      ".health_metrics_and_measurements.readonly"
+    ],
     "time_field": "daily",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "activity",
     "daily_rollup": false,
     "description": "Daily VO2 max aggregate (ml/min/kg).",
@@ -541,17 +1050,66 @@
     ],
     "id": "daily-vo2-max",
     "key_fields": [
-      "millilitersPerMinuteKilogramMax"
+      "vo2Max",
+      "cardioFitnessLevel",
+      "vo2MaxCovariance",
+      "estimated"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "reconcile"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "daily",
     "rollup": false,
     "rollup_range_days": 90,
+    "scopes": [
+      ".activity_and_fitness.readonly"
+    ],
     "time_field": "daily",
     "writable": false
   },
   {
+    "api_version": "v4beta",
+    "category": "mindfulness",
+    "daily_rollup": true,
+    "description": "Mindfulness sessions such as meditation or guided breathing.",
+    "filter_name": "mindfulness_session",
+    "gotchas": [
+      "v4beta endpoint required",
+      "filter uses mindfulness_session.interval.civil_start_time",
+      "heartRateSummary requires health_metrics_and_measurements.readonly in addition to mindfulness.readonly"
+    ],
+    "id": "mindfulness-session",
+    "key_fields": [
+      "interval",
+      "pauseIntervals",
+      "heartRateSummary"
+    ],
+    "listable": true,
+    "operations": [
+      "list",
+      "get",
+      "reconcile",
+      "rollup",
+      "dailyRollup"
+    ],
+    "page_cap": 10000,
+    "reconcilable": true,
+    "record_type": "session",
+    "rollup": true,
+    "rollup_range_days": 90,
+    "scopes": [
+      ".mindfulness.readonly",
+      ".health_metrics_and_measurements.readonly"
+    ],
+    "time_field": "interval_civil_start",
+    "writable": false
+  },
+  {
+    "api_version": "v4",
     "category": "sleep",
     "daily_rollup": false,
     "description": "Sleep sessions with stages and summary.",
@@ -563,19 +1121,34 @@
     "id": "sleep",
     "key_fields": [
       "stages",
-      "minutesAsleep",
-      "minutesInSleepPeriod",
-      "sleepType"
+      "summary",
+      "type",
+      "shortAwakenings",
+      "outOfBedSegments"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "get",
+      "reconcile",
+      "create",
+      "update",
+      "batchDelete"
+    ],
     "page_cap": 25,
     "reconcilable": true,
+    "record_type": "session",
     "rollup": false,
     "rollup_range_days": 90,
+    "scopes": [
+      ".sleep.readonly",
+      ".sleep.writeonly"
+    ],
     "time_field": "interval_end",
     "writable": true
   },
   {
+    "api_version": "v4",
     "category": "activity",
     "daily_rollup": false,
     "description": "Exercise sessions with type, duration, and metrics.",
@@ -588,102 +1161,309 @@
     "id": "exercise",
     "key_fields": [
       "exerciseType",
-      "metrics",
-      "duration"
+      "metricsSummary",
+      "activeDuration",
+      "splits",
+      "splitSummaries",
+      "exerciseEvents"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "get",
+      "reconcile",
+      "create",
+      "update",
+      "batchDelete"
+    ],
     "page_cap": 25,
     "reconcilable": true,
+    "record_type": "session",
     "rollup": false,
     "rollup_range_days": 90,
+    "scopes": [
+      ".activity_and_fitness.readonly",
+      ".activity_and_fitness.writeonly"
+    ],
     "time_field": "interval_civil_start",
     "writable": true
   },
   {
+    "api_version": "v4",
     "category": "nutrition",
     "daily_rollup": true,
-    "description": "Hydration events (time only).",
+    "description": "Hydration events with amount consumed and time interval.",
     "filter_name": "hydration_log",
     "gotchas": [
-      "API v4 does not support volume recording; time only",
+      "amountConsumed is stored in milliliters",
       "filter uses hydration_log.interval.civil_start_time (date)"
     ],
     "id": "hydration-log",
     "key_fields": [
+      "amountConsumed",
       "interval"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "get",
+      "reconcile",
+      "rollup",
+      "dailyRollup",
+      "create",
+      "update",
+      "batchDelete"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "session",
     "rollup": true,
     "rollup_range_days": 90,
+    "scopes": [
+      ".nutrition.readonly",
+      ".nutrition.writeonly"
+    ],
     "time_field": "interval_civil_start",
     "writable": true
   },
   {
+    "api_version": "v4",
     "category": "nutrition",
     "daily_rollup": true,
-    "description": "Meal events (meal type and time only).",
+    "description": "Meal logs with meal type, foods, serving, energy, and nutrients.",
     "filter_name": "nutrition_log",
     "gotchas": [
-      "API v4 does not support nutrient recording; meal type and time only",
+      "anonymous food logs are not editable in Google Health",
+      "nutrient quantities are stored in grams",
       "filter uses nutrition_log.interval.civil_start_time (date)"
     ],
     "id": "nutrition-log",
     "key_fields": [
       "mealType",
-      "interval"
+      "foodDisplayName",
+      "nutrients",
+      "energy",
+      "totalCarbohydrate",
+      "totalFat",
+      "energyFromFat",
+      "serving",
+      "food"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "get",
+      "reconcile",
+      "rollup",
+      "dailyRollup",
+      "create",
+      "update",
+      "batchDelete"
+    ],
     "page_cap": 10000,
     "reconcilable": true,
+    "record_type": "session",
     "rollup": true,
     "rollup_range_days": 90,
+    "scopes": [
+      ".nutrition.readonly",
+      ".nutrition.writeonly"
+    ],
     "time_field": "interval_civil_start",
     "writable": true
   },
   {
+    "api_version": "v4",
     "category": "clinical",
     "daily_rollup": false,
     "description": "Irregular rhythm (AFib) notification events.",
     "filter_name": "irregular_rhythm_notification",
     "gotchas": [
-      "filter uses irregular_rhythm_notification.interval.civil_start_time (date)"
+      "filter uses irregular_rhythm_notification.interval.civil_start_time (date)",
+      "list-only; no reconcile support"
     ],
     "id": "irregular-rhythm-notification",
     "key_fields": [
-      "interval"
+      "alertWindows",
+      "medicalDeviceInfo"
     ],
     "listable": true,
+    "operations": [
+      "list"
+    ],
     "page_cap": 10000,
-    "reconcilable": true,
+    "reconcilable": false,
+    "record_type": "session",
     "rollup": false,
     "rollup_range_days": 90,
+    "scopes": [
+      ".irn.readonly"
+    ],
     "time_field": "interval_civil_start",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "clinical",
     "daily_rollup": false,
     "description": "ECG recordings with classification and signal.",
     "filter_name": "electrocardiogram",
     "gotchas": [
-      "filter supports >= only, no upper bound"
+      "filter supports >= only, no upper bound",
+      "list-only; no reconcile support"
     ],
     "id": "electrocardiogram",
     "key_fields": [
-      "classification",
-      "signal"
+      "resultClassification",
+      "waveformSamples",
+      "samplingFrequencyHertz",
+      "beatsPerMinuteAvg",
+      "leadNumber"
     ],
     "listable": true,
+    "operations": [
+      "list"
+    ],
     "page_cap": 10000,
-    "reconcilable": true,
+    "reconcilable": false,
+    "record_type": "session",
     "rollup": false,
     "rollup_range_days": 90,
+    "scopes": [
+      ".ecg.readonly"
+    ],
     "time_field": "interval_start",
     "writable": false
   },
   {
+    "api_version": "v4",
+    "category": "reproductive",
+    "daily_rollup": false,
+    "description": "Manually logged menstrual period intervals.",
+    "filter_name": "menstrual_period",
+    "gotchas": [
+      "write-only catalog entry: create/update/batchDelete only",
+      "requires reproductive_health.writeonly"
+    ],
+    "id": "menstrual-period",
+    "key_fields": [
+      "interval",
+      "notes"
+    ],
+    "listable": false,
+    "operations": [
+      "create",
+      "update",
+      "batchDelete"
+    ],
+    "page_cap": 10000,
+    "reconcilable": false,
+    "record_type": "interval",
+    "rollup": false,
+    "rollup_range_days": 90,
+    "scopes": [
+      ".reproductive_health.writeonly"
+    ],
+    "time_field": "interval_start",
+    "writable": true
+  },
+  {
+    "api_version": "v4",
+    "category": "mindfulness",
+    "daily_rollup": false,
+    "description": "Logged mood and valence samples.",
+    "filter_name": "moods",
+    "gotchas": [
+      "write-only catalog entry: create/update/batchDelete only",
+      "requires mindfulness.writeonly"
+    ],
+    "id": "moods",
+    "key_fields": [
+      "moods",
+      "valences"
+    ],
+    "listable": false,
+    "operations": [
+      "create",
+      "update",
+      "batchDelete"
+    ],
+    "page_cap": 10000,
+    "reconcilable": false,
+    "record_type": "sample",
+    "rollup": false,
+    "rollup_range_days": 90,
+    "scopes": [
+      ".mindfulness.writeonly"
+    ],
+    "time_field": "sample_physical",
+    "writable": true
+  },
+  {
+    "api_version": "v4",
+    "category": "reproductive",
+    "daily_rollup": false,
+    "description": "Ovulation test results.",
+    "filter_name": "ovulation_test",
+    "gotchas": [
+      "write-only catalog entry: create/update/batchDelete only",
+      "requires reproductive_health.writeonly"
+    ],
+    "id": "ovulation-test",
+    "key_fields": [
+      "result",
+      "testType"
+    ],
+    "listable": false,
+    "operations": [
+      "create",
+      "update",
+      "batchDelete"
+    ],
+    "page_cap": 10000,
+    "reconcilable": false,
+    "record_type": "sample",
+    "rollup": false,
+    "rollup_range_days": 90,
+    "scopes": [
+      ".reproductive_health.writeonly"
+    ],
+    "time_field": "sample_physical",
+    "writable": true
+  },
+  {
+    "api_version": "v4",
+    "category": "symptoms",
+    "daily_rollup": false,
+    "description": "User-logged physical symptom samples.",
+    "filter_name": "symptoms",
+    "gotchas": [
+      "write-only catalog entry: create/update/batchDelete only",
+      "requires logged_symptoms.writeonly"
+    ],
+    "id": "symptoms",
+    "key_fields": [
+      "symptoms"
+    ],
+    "listable": false,
+    "operations": [
+      "create",
+      "update",
+      "batchDelete"
+    ],
+    "page_cap": 10000,
+    "reconcilable": false,
+    "record_type": "sample",
+    "rollup": false,
+    "rollup_range_days": 90,
+    "scopes": [
+      ".logged_symptoms.writeonly"
+    ],
+    "time_field": "sample_physical",
+    "writable": true
+  },
+  {
+    "api_version": "v4",
     "category": "nutrition",
     "daily_rollup": false,
     "description": "Reference catalog of foods.",
@@ -693,17 +1473,33 @@
     ],
     "id": "food",
     "key_fields": [
-      "foodName"
+      "displayName",
+      "brand",
+      "nutrients",
+      "energyAvg",
+      "totalCarbohydrate",
+      "totalFat",
+      "defaultServing",
+      "servings"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "get"
+    ],
     "page_cap": 10000,
     "reconcilable": false,
+    "record_type": "food",
     "rollup": false,
     "rollup_range_days": 90,
+    "scopes": [
+      ".nutrition.readonly"
+    ],
     "time_field": "none",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "nutrition",
     "daily_rollup": false,
     "description": "Reference catalog of food measurement units.",
@@ -713,43 +1509,64 @@
     ],
     "id": "food-measurement-unit",
     "key_fields": [
-      "measurementUnit"
+      "displayName",
+      "pluralDisplayName"
     ],
     "listable": true,
+    "operations": [
+      "list",
+      "get"
+    ],
     "page_cap": 10000,
     "reconcilable": false,
+    "record_type": "food",
     "rollup": false,
     "rollup_range_days": 90,
+    "scopes": [
+      ".nutrition.readonly"
+    ],
     "time_field": "none",
     "writable": false
   },
   {
+    "api_version": "v4",
     "category": "activity",
     "daily_rollup": true,
     "description": "Floors climbed aggregates.",
     "filter_name": "floors",
     "gotchas": [
-      "rollup-only, no list support"
+      "no list support; use reconcile/rollUp/dailyRollUp"
     ],
     "id": "floors",
     "key_fields": [
-      "floorsSum"
+      "count",
+      "countSum"
     ],
     "listable": false,
+    "operations": [
+      "reconcile",
+      "rollup",
+      "dailyRollup"
+    ],
     "page_cap": 10000,
-    "reconcilable": false,
+    "reconcilable": true,
+    "record_type": "interval",
     "rollup": true,
     "rollup_range_days": 90,
+    "scopes": [
+      ".activity_and_fitness.readonly"
+    ],
     "time_field": "interval_start",
     "writable": false
   },
   {
-    "category": "nutrition",
+    "api_version": "v4",
+    "category": "activity",
     "daily_rollup": true,
     "description": "Total (resting + active) calories burned aggregates.",
     "filter_name": "total_calories",
     "gotchas": [
-      "rollup-only, no list support",
+      "no list support; use rollUp/dailyRollUp",
       "14-day rollup range limit"
     ],
     "id": "total-calories",
@@ -757,31 +1574,48 @@
       "kcalSum"
     ],
     "listable": false,
+    "operations": [
+      "rollup",
+      "dailyRollup"
+    ],
     "page_cap": 10000,
     "reconcilable": false,
+    "record_type": "interval",
     "rollup": true,
     "rollup_range_days": 14,
+    "scopes": [
+      ".activity_and_fitness.readonly"
+    ],
     "time_field": "interval_start",
     "writable": false
   },
   {
-    "category": "cardiac",
+    "api_version": "v4",
+    "category": "activity",
     "daily_rollup": true,
     "description": "Calories burned per heart-rate zone aggregates.",
     "filter_name": "calories_in_heart_rate_zone",
     "gotchas": [
-      "rollup-only, no list support",
+      "no list support; use rollUp/dailyRollUp",
       "14-day rollup range limit"
     ],
     "id": "calories-in-heart-rate-zone",
     "key_fields": [
-      "caloriesInHeartRateZone"
+      "caloriesInHeartRateZones"
     ],
     "listable": false,
+    "operations": [
+      "rollup",
+      "dailyRollup"
+    ],
     "page_cap": 10000,
     "reconcilable": false,
+    "record_type": "interval",
     "rollup": true,
     "rollup_range_days": 14,
+    "scopes": [
+      ".activity_and_fitness.readonly"
+    ],
     "time_field": "interval_start",
     "writable": false
   }

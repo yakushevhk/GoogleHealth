@@ -3,7 +3,7 @@
  * Body: { dataType, names: string[] } (full resource names).
  */
 import type { APIRoute } from 'astro';
-import { invalidateReadCache, json, jsonError, readJson } from '@lib/api-utils';
+import { confirmationError, invalidateReadCache, json, jsonError, readJson } from '@lib/api-utils';
 import { ghBatchDelete } from '@lib/gh-client';
 import { isDataType } from '@lib/gh-types';
 
@@ -13,6 +13,8 @@ const MAX_NAMES = 10000;
 export const POST: APIRoute = async ({ request }) => {
   try {
     const payload = await readJson<{ dataType?: string; names?: string[] }>(request);
+    const confirmation = confirmationError(payload as Record<string, unknown>);
+    if (confirmation) return confirmation;
     const { dataType, names } = payload;
     if (!dataType || !Array.isArray(names) || names.length === 0) {
       return json({ error: 'Missing dataType or names[]' }, 400);

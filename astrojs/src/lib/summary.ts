@@ -1,6 +1,6 @@
 /**
  * Daily summary — replicates daily_summary() from GoogleHealth/src/tools.rs.
- * Same response shape (snake_case keys), but ~33 requests run in parallel
+ * Same response shape (snake_case keys), but 34 requests run in parallel
  * batches of 10 instead of sequential calls in Rust.
  *
  * A single request failure is not a summary failure: the field is simply absent
@@ -50,7 +50,7 @@ const DAILY_SPECS: [string, string, keyof DaySummary][] = [
   ['daily-heart-rate-zones', 'dailyHeartRateZones', 'daily_heart_rate_zones'],
 ];
 
-/** Raw samples for the day (list, pageSize=1, civil_time): [type, field, key] */
+/** Raw samples for the day (list, pageSize=1, physical_time): [type, field, key] */
 const SAMPLE_SPECS: [string, string, keyof DaySummary][] = [
   ['vo2-max', 'vo2Max', 'vo2_max'],
   ['heart-rate-variability', 'heartRateVariability', 'hrv_sample'],
@@ -119,7 +119,7 @@ export async function buildSummary(
     });
   }
 
-  // ── Raw samples (civil_time) ──
+  // ── Raw samples (physical_time) ──
   for (const [dt, field, key] of SAMPLE_SPECS) {
     tasks.push(async () => {
       try {

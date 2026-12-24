@@ -748,7 +748,7 @@ func getTrendsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallTo
 		return errResult("end_date must be on or after start_date")
 	}
 
-	apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints:dailyRollUp", base, dataType)
+	apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints:dailyRollUp", baseForType(dataType), dataType)
 	body := map[string]interface{}{
 		"range": map[string]interface{}{
 			"start": map[string]interface{}{"date": dateObj(start)},

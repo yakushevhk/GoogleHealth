@@ -7,12 +7,16 @@
  */
 
 import { AuthState, BASE } from "./auth.ts";
-import { DATA_TYPES, findType, categories, type DataTypeInfo } from "./types.ts";
+import { DATA_TYPES, findType, categories, apiVersionForType, type DataTypeInfo } from "./types.ts";
+import { TOOL_METADATA } from "./tool-metadata.ts";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 /** Percent-encode one query component used in AIP-160 filters and page tokens. */
 export const enc = (s: string) => encodeURIComponent(s);
+
+/** Base URL for user-scoped endpoints in the correct stable/beta channel. */
+export const baseForType = (dataType: string) => `https://health.googleapis.com/${apiVersionForType(dataType)}/users/me`;
 
 /** Remove repetitive provenance and empty nested objects from one API data point. */
 export function simplifyPoint(obj: any) {
@@ -42,31 +46,25 @@ export function paginationHint(v: any) {
  */
 export function buildFilter(dataType: string, since: string, until?: string): string {
   const snake = dataType.replace(/-/g, "_");
-  const civil = (s: string) => s.slice(0, 10);
-  let f: string;
-  if (dataType === "sleep") f = `sleep.interval.end_time >= "${since}"`;
-  else if (["exercise","hydration-log","nutrition-log","irregular-rhythm-notification"].includes(dataType))
-    f = `${snake}.interval.civil_start_time >= "${civil(since)}"`;
-  else if (dataType.startsWith("daily-"))
-    f = `${snake}.date >= "${civil(since)}"`;
-  else if (["heart-rate","weight","height","body-fat","blood-glucose","core-body-temperature","heart-rate-variability","oxygen-saturation","respiratory-rate-sleep-summary","vo2-max","run-vo2-max"].includes(dataType))
-    f = `${snake}.sample_time.physical_time >= "${since}"`;
-  else if (dataType === "electrocardiogram")
-    f = `electrocardiogram.interval.start_time >= "${since}"`;
-  else f = `${snake}.interval.start_time >= "${since}"`;
-
-  if (until) {
-    if (dataType === "sleep") f += ` AND sleep.interval.end_time < "${until}"`;
-    else if (["exercise","hydration-log","nutrition-log","irregular-rhythm-notification"].includes(dataType))
-      f += ` AND ${snake}.interval.civil_start_time < "${civil(until)}"`;
-    else if (dataType.startsWith("daily-")) f += ` AND ${snake}.date < "${civil(until)}"`;
-    else if (["heart-rate","weight","height","body-fat","blood-glucose","core-body-temperature","heart-rate-variability","oxygen-saturation","respiratory-rate-sleep-summary","vo2-max","run-vo2-max"].includes(dataType))
-      f += ` AND ${snake}.sample_time.physical_time < "${until}"`;
-    else if (dataType !== "electrocardiogram") f += ` AND ${snake}.interval.start_time < "${until}"`;
-  }
-  return f;
+  const timeField = findType(dataType)?.time_field ?? "interval_start";
+  if (timeField === "none") return "";
+  const civilSince = since.slice(0, 10);
+  const civilUntil = until?.slice(0, 10);
+  let field: string;
+  let lower = since;
+  let upper = until;
+  if (timeField === "interval_start") field = `${snake}.interval.start_time`;
+  else if (timeField === "interval_civil_start") { field = `${snake}.interval.civil_start_time`; lower = civilSince; upper = civilUntil; }
+  else if (timeField === "interval_end") field = `${snake}.interval.end_time`;
+  else if (timeField === "sample_physical") field = `${snake}.sample_time.physical_time`;
+  else if (timeField === "sample_civil") { field = `${snake}.sample_time.civil_time`; lower = civilSince; upper = civilUntil; }
+  else field = `${snake}.date`;
+  if (timeField === "daily") { lower = civilSince; upper = civilUntil; }
+  let filter = `${field} >= "${lower}"`;
+  // ECG only supports >= filters; no upper bound.
+  if (dataType !== "electrocardiogram" && upper) filter += ` AND ${field} < "${upper}"`;
+  return filter;
 }
-
 /** Convert a UTC-midnight civil date to Google's `{year, month, day}` object. */
 export function dateObj(d: Date) { return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() }; }
 
@@ -118,6 +116,110 @@ export function validUtcOffset(s: unknown): s is string {
   return typeof s === "string" && /^[+-]?\d+(?:\.\d{1,9})?s$/.test(s);
 }
 
+/** Whether the canonical registry documents an operation for a data type. */
+export function typeSupports(dataType: string, operation: string): boolean {
+  return findType(dataType)?.operations.includes(operation) ?? true;
+}
+
+/** Return a tool error when a catalogued type does not expose an upstream operation. */
+export function operationErr(dataType: string, operation: string): ToolResult | null {
+  return typeSupports(dataType, operation) ? null : err(`data type '${dataType}' does not support ${operation}; use list_data_types or describe_data_type to inspect supported operations`);
+}
+
+/** Validate positive list/reconcile page sizes against the catalogued upstream cap. */
+export function pageSizeErr(dataType: string, pageSize?: number): string | null {
+  if (pageSize === undefined || pageSize === null) return null;
+  const cap = findType(dataType)?.page_cap ?? 10000;
+  if (!Number.isInteger(pageSize) || pageSize <= 0) return "page_size must be positive";
+  if (pageSize > cap) return `page_size ${pageSize} exceeds the ${cap} maximum for data type '${dataType}'`;
+  return null;
+}
+
+/** Validate the full resource URI form required for data-source-family filtering. */
+export function dataSourceFamilyErr(value: string, dataType?: string, operation?: string): string | null {
+  if (!value.startsWith("users/") || value.length <= "users/".length) return "data_source_family must be a full resource URI such as users/me/dataSourceFamilies/all-sources";
+  if (!/^[A-Za-z0-9/_-]+$/.test(value)) return "data_source_family contains unsupported characters";
+  if (!/^users\/(me|\d+)\/dataSourceFamilies\/(all-sources|google-wearables|google-sources|self-sources)$/.test(value)) return "data_source_family must be users/{me-or-numeric-user-id}/dataSourceFamilies/{all-sources|google-wearables|google-sources|self-sources}";
+  if (operation === "list" && ["sleep", "food", "food-measurement-unit"].includes(dataType ?? "")) return `data_source_family is not supported for list on data type '${dataType}'`;
+  return null;
+}
+
+/** Validate common locally determinable AIP-160 filter failures. */
+export function filterErr(dataType: string, filter: string): string | null {
+  const f = filter.trim();
+  if (!f) return "filter must not be empty when provided";
+  const info = findType(dataType);
+  if (info?.time_field === "none") return `data type '${dataType}' does not support filters`;
+  if (dataType !== "sleep" && f.split(/\s+/).some((tok) => tok.toUpperCase() === "OR")) return "filter does not support OR for this data type; sleep end-time filters are the documented exception";
+  if (dataType.includes("-") && f.includes(`${dataType}.`)) return `filter identifiers use snake_case ('${dataType.replaceAll("-", "_")}'), not kebab-case ('${dataType}')`;
+  if (info && !f.includes(`${info.filter_name}.`)) return `filter must reference '${info.filter_name}' fields for data type '${dataType}'`;
+  if (info) {
+    const validTimeField =
+      info.time_field === "interval_start" ? f.includes(".interval.start_time") :
+      info.time_field === "interval_civil_start" ? f.includes(".interval.civil_start_time") :
+      info.time_field === "interval_end" ? (f.includes(".interval.end_time") || f.includes(".interval.civil_end_time")) :
+      info.time_field === "sample_physical" ? f.includes(".sample_time.physical_time") :
+      info.time_field === "sample_civil" ? f.includes(".sample_time.civil_time") :
+      info.time_field === "daily" ? f.includes(".date") : false;
+    if (!validTimeField) return `filter uses an unsupported time field for data type '${dataType}'; expected ${info.time_field}`;
+  }
+  const hasPhysical = f.includes(".sample_time.physical_time") || f.includes(".interval.start_time");
+  const hasCivil = f.includes(".interval.civil_start_time") || f.includes(".interval.civil_end_time") || f.includes(".sample_time.civil_time");
+  if (hasPhysical && hasCivil) return "filter cannot mix physical and civil time restrictions";
+  if (dataType === "electrocardiogram" && f.includes("<")) return "electrocardiogram filters support only >=; upper bounds are not supported";
+  let inQuote = false;
+  for (let i = 0; i < f.length; i++) {
+    const ch = f[i];
+    if (ch === '"' && f[i - 1] !== "\\") { inQuote = !inQuote; continue; }
+    if (inQuote) continue;
+    if (ch === "<" && f[i + 1] === "=") return "filter operator <= is not supported; use < as an exclusive upper bound";
+    if (ch === ">" && f[i + 1] !== "=") return "filter operator > is not supported; use >= as an inclusive lower bound";
+    if (ch === "=" && f[i - 1] !== ">") return "filter equality is not supported for time ranges; use >= and < boundaries";
+  }
+  return null;
+}
+
+/** Whether this process explicitly opted in to upstream write operations. */
+export function writesEnabled(): boolean {
+  return ["1", "true", "yes", "on"].includes((process.env.GOOGLE_HEALTH_ENABLE_WRITES || "").toLowerCase());
+}
+
+/** Enforce process-level write opt-in plus explicit per-call confirmation. */
+export function writeGate(args: any): ToolResult | null {
+  if (args?.dry_run === true) return null;
+  if (!writesEnabled()) return err("write operations are disabled by default; set GOOGLE_HEALTH_ENABLE_WRITES=true to enable them, or use dry_run=true to preview the request");
+  if (args?.confirm_write !== true) return err("write operations require explicit confirmation; call again with confirm_write=true, or use dry_run=true to preview the request");
+  return null;
+}
+
+/** Parse protobuf-style duration strings such as 60s or 1.5s. */
+export function durationSeconds(value: string): number | null {
+  if (!/^\d+(?:\.\d+)?s$/.test(value)) return null;
+  const parsed = Number(value.slice(0, -1));
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+const NUTRIENT_TYPES = new Set(["BIOTIN","CAFFEINE","CALCIUM","CHLORIDE","CARBOHYDRATES","CHOLESTEROL","CHROMIUM","COPPER","DIETARY_FIBER","FOLIC_ACID","IODINE","IRON","MAGNESIUM","MANGANESE","MOLYBDENUM","MONOUNSATURATED_FAT","NIACIN","PANTOTHENIC_ACID","PHOSPHORUS","POLYUNSATURATED_FAT","POTASSIUM","PROTEIN","RIBOFLAVIN","SATURATED_FAT","SELENIUM","SODIUM","SUGAR","THIAMIN","TRANS_FAT","UNSATURATED_FAT","VITAMIN_A","VITAMIN_B12","VITAMIN_B6","VITAMIN_C","VITAMIN_D","VITAMIN_E","VITAMIN_K","ZINC","FOLATE"]);
+
+/** Validate a 0..100000 Google quantity scalar. */
+export function quantityErr(value: number, name: string): string | null {
+  return Number.isFinite(value) && value >= 0 && value <= 100000 ? null : `${name} must be a finite number between 0 and 100000`;
+}
+
+/** Validate detailed nutrient entries before constructing a nutrition write. */
+export function nutrientsErr(value: any): string | null {
+  if (!Array.isArray(value)) return "nutrients must be a JSON array";
+  for (const [index, item] of value.entries()) {
+    if (typeof item?.nutrient !== "string") return `nutrients[${index}].nutrient must be a string`;
+    if (!NUTRIENT_TYPES.has(item.nutrient)) return `nutrients[${index}].nutrient '${item.nutrient}' is not a supported Google Health nutrient enum`;
+    const grams = item?.quantity?.grams;
+    if (typeof grams !== "number") return `nutrients[${index}].quantity.grams must be a number`;
+    const bad = quantityErr(grams, `nutrients[${index}].quantity.grams`);
+    if (bad) return bad;
+  }
+  return null;
+}
+
 function round1(n: number) { return Math.round(n * 10) / 10; }
 function round2(n: number) { return Math.round(n * 100) / 100; }
 /** Normalize JSON numbers and Google's string-encoded integer fields to numbers. */
@@ -157,7 +259,7 @@ function apiErr(e: string): ToolResult {
   const steps = (msg: string, s: string[]) => ({ content: [{ type: "text" as const, text: JSON.stringify({ error: msg, next_steps: s }, null, 2) }], isError: true });
   if (e.includes("HTTP 403") || lower.includes("forbidden") || lower.includes("permission")) return steps(e, ["Check OAuth scopes include the required permission", "Run oauth_health.py to re-authorize"]);
   if (lower.includes("filter")) return steps(e, ["Call describe_data_type for the correct filter syntax", "Use start_time/end_time params instead of manual filter"]);
-  if (e.includes("HTTP 404") || lower.includes("not found")) return steps(e, ["Call list_data_types to see all 39 supported types", "Check the type ID is kebab-case (e.g. heart-rate, not heartRate)"]);
+  if (e.includes("HTTP 404") || lower.includes("not found")) return steps(e, ["Call list_data_types to see all 50 supported types", "Check the type ID is kebab-case (e.g. heart-rate, not heartRate)"]);
   if (e.includes("HTTP 400")) return steps(e, ["Check the request body format", "Call describe_data_type for field names"]);
   return err(e);
 }
@@ -174,51 +276,22 @@ export const tools: Record<string, { description: string; inputSchema: any; hand
  * which prevents schema drift between discovery and execution.
  */
 function reg(name: string, description: string, inputSchema: any, handler: Handler) {
-  tools[name] = { description, inputSchema, handler };
+  const canonical = TOOL_METADATA[name];
+  tools[name] = {
+    description: canonical?.description ?? description,
+    inputSchema: canonical?.inputSchema ?? inputSchema,
+    handler,
+  };
 }
 
 // ─── Tool metadata (title + annotations) ────────────────────────────────────
 
-export const toolMeta: Record<string, { title: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean } }> = {
-  list_data_types: { title: "List Data Types", annotations: { readOnlyHint: true } },
-  describe_data_type: { title: "Describe Data Type", annotations: { readOnlyHint: true } },
-  list_data_points: { title: "List Data Points", annotations: { readOnlyHint: true } },
-  get_data_point: { title: "Get Data Point", annotations: { readOnlyHint: true } },
-  reconcile_data_points: { title: "Reconcile Data Points", annotations: { readOnlyHint: true } },
-  sync_data_points: { title: "Sync Data Points (Incremental Sync)", annotations: { readOnlyHint: true } },
-  rollup_data_points: { title: "RollUp Data Points", annotations: { readOnlyHint: true } },
-  daily_rollup_data_points: { title: "Daily RollUp Data Points", annotations: { readOnlyHint: true } },
-  create_data_point: { title: "Create Data Point", annotations: { readOnlyHint: false, destructiveHint: false } },
-  add_weight_sample: { title: "Add Weight Sample", annotations: { readOnlyHint: false } },
-  add_hydration_log: { title: "Add Hydration Log", annotations: { readOnlyHint: false } },
-  add_sleep_session: { title: "Add Sleep Session", annotations: { readOnlyHint: false } },
-  add_exercise_session: { title: "Add Exercise Session", annotations: { readOnlyHint: false } },
-  add_nutrition_log: { title: "Add Nutrition Log", annotations: { readOnlyHint: false } },
-  compare_health_periods: { title: "Compare Health Periods", annotations: { readOnlyHint: true } },
-  get_hrv_recovery_trend: { title: "Get HRV & Recovery Trend", annotations: { readOnlyHint: true } },
-  get_temperature_summary: { title: "Get Temperature Summary", annotations: { readOnlyHint: true } },
-  patch_data_point: { title: "Patch Data Point", annotations: { readOnlyHint: false, destructiveHint: false } },
-  delete_data_point: { title: "Delete Data Point", annotations: { readOnlyHint: false, destructiveHint: true } },
-  batch_delete_data_points: { title: "Batch Delete Data Points", annotations: { readOnlyHint: false, destructiveHint: true } },
-  export_exercise_tcx: { title: "Export Exercise TCX", annotations: { readOnlyHint: true } },
-  get_profile: { title: "Get Profile", annotations: { readOnlyHint: true } },
-  update_profile: { title: "Update Profile", annotations: { readOnlyHint: false } },
-  get_settings: { title: "Get Settings", annotations: { readOnlyHint: true } },
-  update_settings: { title: "Update Settings", annotations: { readOnlyHint: false } },
-  get_identity: { title: "Get Identity", annotations: { readOnlyHint: true } },
-  get_irn_profile: { title: "Get IRN Profile", annotations: { readOnlyHint: true } },
-  list_paired_devices: { title: "List Paired Devices", annotations: { readOnlyHint: true } },
-  get_paired_device: { title: "Get Paired Device", annotations: { readOnlyHint: true } },
-  clear_cache: { title: "Clear Response Cache", annotations: { readOnlyHint: false } },
-  summary: { title: "Daily Summary", annotations: { readOnlyHint: true } },
-  today: { title: "Today Summary", annotations: { readOnlyHint: true } },
-  yesterday: { title: "Yesterday Summary", annotations: { readOnlyHint: true } },
-  get_trends: { title: "Get Health Trends", annotations: { readOnlyHint: true } },
-  delete_by_filter: { title: "Delete Data Points by Filter", annotations: { readOnlyHint: false, destructiveHint: true } },
-};
+export const toolMeta: Record<string, { title: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean } }> = Object.fromEntries(
+  Object.entries(TOOL_METADATA).map(([name, meta]) => [name, { title: meta.title, annotations: meta.annotations }]),
+);
 
 // Discovery
-reg("list_data_types", "List all 39 supported Google Health API v4 data types with their categories, supported operations, and key fields. Use this to discover what data is available before calling other tools.", {"properties": {"category": {"description": "Optional category filter (activity, cardiac, body, sleep, nutrition, respiratory, oxygen, temperature, clinical)","type": ["string","null"]}},"type": "object"}, async (_auth, { category }) => {
+reg("list_data_types", "List all 50 supported Google Health API v4/v4beta data types with their categories, supported operations, and key fields. Use this to discover what data is available before calling other tools.", {"properties": {"category": {"description": "Optional category filter (activity, cardiac, body, sleep, nutrition, respiratory, oxygen, temperature, clinical)","type": ["string","null"]}},"type": "object"}, async (_auth, { category }) => {
   const cat = (category || "").toLowerCase().trim();
   const matches = DATA_TYPES.filter((t) => !cat || t.category === cat);
   if (cat && matches.length === 0) return err(`Unknown category '${cat}'. Valid: ${categories().join(", ")}`);
@@ -227,7 +300,7 @@ reg("list_data_types", "List all 39 supported Google Health API v4 data types wi
 
 reg("describe_data_type", "Get detailed information about a specific data type: supported operations, filter syntax, page limits, rollup range, key response fields, and gotchas.", {"properties": {"data_type": {"description": "Data type ID (kebab-case, e.g. \"heart-rate\", \"daily-resting-heart-rate\")","type": "string"}},"required": ["data_type"],"type": "object"}, async (_auth, { data_type }) => {
   const info = findType(data_type?.trim());
-  if (!info) return err(`Unknown data type '${data_type}'. Use list_data_types to see all 39 valid kebab-case IDs.`);
+  if (!info) return err(`Unknown data type '${data_type}'. Use list_data_types to see all 50 valid kebab-case IDs.`);
   const labels: Record<string, string> = {
     interval_start: "interval.start_time (RFC3339)", interval_civil_start: "interval.civil_start_time (date)",
     interval_end: "interval.end_time / civil_end_time", sample_physical: "sample_time.physical_time (RFC3339)",
@@ -248,12 +321,25 @@ reg("describe_data_type", "Get detailed information about a specific data type: 
 reg("list_data_points", "List data points for any Google Health data type. Filter syntax depends on record type: Interval types use '{type}.interval.start_time >= \"RFC3339\" AND {type}.interval.start_time < \"RFC3339\"'; Sample types use '{type}.sample_time.physical_time >= \"RFC3339\"'; Daily types use '{type}.date >= \"YYYY-MM-DD\"'; Sleep uses 'sleep.interval.end_time'; Exercise/hydration-log/nutrition-log/irregular-rhythm-notification use '{type}.interval.civil_start_time >= \"YYYY-MM-DD\"'; ECG uses 'electrocardiogram.interval.start_time >= \"RFC3339\"' (only >=). In filters use snake_case (heart_rate), in data_type use kebab-case (heart-rate). Types without list support: floors, calories-in-heart-rate-zone, total-calories (use rollup instead). food and food-measurement-unit do not support filters. TIP: Use list_data_types to discover available types. Use dailyRollUp for steps/distance/floors totals (list returns intervals without values).", {"properties": {"data_type": {"description": "Data type ID (kebab-case): steps, sleep, heart-rate, active-energy-burned, oxygen-saturation, distance, exercise, weight, height, body-fat, blood-glucose, core-body-temperature, heart-rate-variability, daily-resting-heart-rate, daily-heart-rate-variability, daily-heart-rate-zones, daily-oxygen-saturation, daily-respiratory-rate, daily-sleep-temperature-derivations, daily-vo2-max, vo2-max, run-vo2-max, active-minutes, active-zone-minutes, activity-level, altitude, electrocardiogram, food, food-measurement-unit, hydration-log, irregular-rhythm-notification, nutrition-log, respiratory-rate-sleep-summary, sedentary-period, swim-lengths-data, time-in-heart-rate-zone","type": "string"},"end_time": {"description": "Optional end time (RFC3339 or YYYY-MM-DD). Used with start_time.","type": ["string","null"]},"filter": {"description": "Filter expression (AIP-160 syntax). Leave empty for types that don't support filters (food, food-measurement-unit). If provided, overrides any auto-built filter from start_time/end_time.","type": ["string","null"]},"page_size": {"description": "Page size (default 1440, max 10000; exercise/sleep max 25)","type": ["integer","null"]},"page_token": {"description": "Page token for pagination","type": ["string","null"]},"raw": {"description": "If true, return the full raw API response. Default false returns simplified output (strips dataSource/createTime/updateTime and empty objects from each point).","type": ["boolean","null"]},"start_time": {"description": "Optional start time (RFC3339 or YYYY-MM-DD). If provided with end_time, builds the filter automatically.","type": ["string","null"]}},"required": ["data_type"],"type": "object"}, async (auth, a) => {
   const bad = segErr(a.data_type, "data_type");
   if (bad) return bad;
-  let url = `${BASE}/dataTypes/${a.data_type}/dataPoints`;
+  const unsupported = operationErr(a.data_type, "list");
+  if (unsupported) return unsupported;
+  const badPage = pageSizeErr(a.data_type, a.page_size);
+  if (badPage) return err(badPage);
+  let url = `${baseForType(a.data_type)}/dataTypes/${a.data_type}/dataPoints`;
   const params: string[] = [];
   const f = a.filter || (a.start_time ? buildFilter(a.data_type, a.start_time, a.end_time) : "");
-  if (f) params.push(`filter=${enc(f)}`);
+  if (f) {
+    const badFilter = filterErr(a.data_type, f);
+    if (badFilter) return err(badFilter);
+    params.push(`filter=${enc(f)}`);
+  }
   if (a.page_size) params.push(`pageSize=${a.page_size}`);
   if (a.page_token) params.push(`pageToken=${enc(a.page_token)}`);
+  if (a.data_source_family) {
+    const badFamily = dataSourceFamilyErr(a.data_source_family, a.data_type, "list");
+    if (badFamily) return err(badFamily);
+    params.push(`dataSourceFamily=${enc(a.data_source_family)}`);
+  }
   if (params.length) url += "?" + params.join("&");
   try {
     const v = await auth.apiGet(url);
@@ -265,9 +351,11 @@ reg("list_data_points", "List data points for any Google Health data type. Filte
 reg("get_data_point", "Get a single data point by its ID.", {"properties": {"data_point_id": {"description": "Data point ID (from the name field of a listed data point)","type": "string"},"data_type": {"description": "Data type ID (kebab-case)","type": "string"},"raw": {"description": "If true, return the full raw API response. Default false returns simplified output.","type": ["boolean","null"]}},"required": ["data_type","data_point_id"],"type": "object"}, async (auth, a) => {
   const bad = segErr(a.data_type, "data_type") || pointIdErr(a.data_point_id);
   if (bad) return bad;
+  const unsupported = operationErr(a.data_type, "get");
+  if (unsupported) return unsupported;
   const url = a.data_point_id.startsWith("users/")
-    ? `https://health.googleapis.com/v4/${a.data_point_id}`
-    : `${BASE}/dataTypes/${a.data_type}/dataPoints/${a.data_point_id}`;
+    ? `https://health.googleapis.com/${apiVersionForType(a.data_type)}/${a.data_point_id}`
+    : `${baseForType(a.data_type)}/dataTypes/${a.data_type}/dataPoints/${a.data_point_id}`;
   try { const v = await auth.apiGet(url); if (!a.raw) simplify(v); return ok(v); }
   catch (e: any) { return apiErr(e.message); }
 });
@@ -275,12 +363,24 @@ reg("get_data_point", "Get a single data point by its ID.", {"properties": {"dat
 reg("reconcile_data_points", "Reconcile (deduplicate/merge) data points for a data type. Same filter syntax as list. Supports dataSourceFamily filter. This is a read-only operation (GET request).", {"properties": {"data_source_family": {"description": "Data source family: users/me/dataSourceFamilies/all-sources (default), users/me/dataSourceFamilies/google-wearables, users/me/dataSourceFamilies/google-sources","type": ["string","null"]},"data_type": {"description": "Data type ID (kebab-case)","type": "string"},"filter": {"description": "Filter expression (same syntax as list)","type": ["string","null"]},"page_size": {"description": "Page size","type": ["integer","null"]},"page_token": {"description": "Page token","type": ["string","null"]},"raw": {"description": "If true, return the full raw API response. Default false returns simplified output.","type": ["boolean","null"]}},"required": ["data_type"],"type": "object"}, async (auth, a) => {
   const bad = segErr(a.data_type, "data_type");
   if (bad) return bad;
-  let url = `${BASE}/dataTypes/${a.data_type}/dataPoints:reconcile`;
+  const unsupported = operationErr(a.data_type, "reconcile");
+  if (unsupported) return unsupported;
+  const badPage = pageSizeErr(a.data_type, a.page_size);
+  if (badPage) return err(badPage);
+  let url = `${baseForType(a.data_type)}/dataTypes/${a.data_type}/dataPoints:reconcile`;
   const params: string[] = [];
-  if (a.filter) params.push(`filter=${enc(a.filter)}`);
+  if (a.filter) {
+    const badFilter = filterErr(a.data_type, a.filter);
+    if (badFilter) return err(badFilter);
+    params.push(`filter=${enc(a.filter)}`);
+  }
   if (a.page_size) params.push(`pageSize=${a.page_size}`);
   if (a.page_token) params.push(`pageToken=${enc(a.page_token)}`);
-  if (a.data_source_family) params.push(`dataSourceFamily=${enc(a.data_source_family)}`);
+  if (a.data_source_family) {
+    const badFamily = dataSourceFamilyErr(a.data_source_family);
+    if (badFamily) return err(badFamily);
+    params.push(`dataSourceFamily=${enc(a.data_source_family)}`);
+  }
   if (params.length) url += "?" + params.join("&");
   try { const v = await auth.apiGet(url); paginationHint(v); if (!a.raw) simplify(v); return ok(v); }
   catch (e: any) { return apiErr(e.message); }
@@ -289,11 +389,19 @@ reg("reconcile_data_points", "Reconcile (deduplicate/merge) data points for a da
 reg("sync_data_points", "Perform incremental synchronization (Delta Sync) for a data type using the reconcile endpoint. Automatically builds time filter for data created or updated after `since_time`. This is a read-only operation.", {"properties": {"data_source_family": {"description": "Data source family filter (optional)","type": ["string","null"]},"data_type": {"description": "Data type ID (kebab-case), e.g. steps, heart-rate, sleep, weight","type": "string"},"page_size": {"description": "Page size for pagination","type": ["integer","null"]},"page_token": {"description": "Page token for pagination","type": ["string","null"]},"raw": {"description": "If true, return the full raw API response. Default false returns simplified output.","type": ["boolean","null"]},"since_time": {"description": "Start timestamp for incremental sync (RFC3339, e.g. 2026-07-26T00:00:00Z or YYYY-MM-DD for daily types)","type": "string"},"until_time": {"description": "Optional end timestamp for sync window (RFC3339 or YYYY-MM-DD)","type": ["string","null"]}},"required": ["data_type","since_time"],"type": "object"}, async (auth, a) => {
   const bad = segErr(a.data_type, "data_type");
   if (bad) return bad;
+  const unsupported = operationErr(a.data_type, "reconcile");
+  if (unsupported) return unsupported;
+  const badPage = pageSizeErr(a.data_type, a.page_size);
+  if (badPage) return err(badPage);
   const f = buildFilter(a.data_type, a.since_time, a.until_time);
-  let url = `${BASE}/dataTypes/${a.data_type}/dataPoints:reconcile?filter=${enc(f)}`;
+  let url = `${baseForType(a.data_type)}/dataTypes/${a.data_type}/dataPoints:reconcile?filter=${enc(f)}`;
   if (a.page_size) url += `&pageSize=${a.page_size}`;
   if (a.page_token) url += `&pageToken=${enc(a.page_token)}`;
-  if (a.data_source_family) url += `&dataSourceFamily=${enc(a.data_source_family)}`;
+  if (a.data_source_family) {
+    const badFamily = dataSourceFamilyErr(a.data_source_family);
+    if (badFamily) return err(badFamily);
+    url += `&dataSourceFamily=${enc(a.data_source_family)}`;
+  }
   try { const v = await auth.apiGet(url); paginationHint(v); if (!a.raw) simplify(v); return ok(v); }
   catch (e: any) { return apiErr(e.message); }
 });
@@ -301,11 +409,25 @@ reg("sync_data_points", "Perform incremental synchronization (Delta Sync) for a 
 reg("rollup_data_points", "Aggregate data points into time buckets. Body: range (Interval with startTime/endTime RFC3339), windowSize (duration e.g. '3600s', '86400s'). Max range: 14 days for heart-rate/active-minutes/total-calories/calories-in-heart-rate-zone, 90 days for others. Response field: rollupDataPoints. Note: heart-rate, active-minutes, total-calories, calories-in-heart-rate-zone have a 14-day range limit.", {"properties": {"data_source_family": {"description": "Data source family (optional)","type": ["string","null"]},"data_type": {"description": "Data type ID (kebab-case): steps, heart-rate, active-energy-burned, distance, weight, altitude, body-fat, floors, total-calories, active-zone-minutes, sedentary-period, run-vo2-max, calories-in-heart-rate-zone, activity-level, nutrition-log, hydration-log, time-in-heart-rate-zone, active-minutes, swim-lengths-data, core-body-temperature, blood-glucose","type": "string"},"end_time": {"description": "Range end time (RFC3339, e.g. 2026-07-22T00:00:00Z)","type": "string"},"page_size": {"description": "Page size (default 1440, max 10000)","type": ["integer","null"]},"page_token": {"description": "Page token","type": ["string","null"]},"raw": {"description": "If true, return the full raw API response. Default false returns simplified output.","type": ["boolean","null"]},"start_time": {"description": "Range start time (RFC3339, e.g. 2026-07-15T00:00:00Z)","type": "string"},"window_size": {"description": "Window size as duration string (e.g. 3600s for hourly, 86400s for daily)","type": "string"}},"required": ["data_type","start_time","end_time","window_size"],"type": "object"}, async (auth, a) => {
   const bad = segErr(a.data_type, "data_type");
   if (bad) return bad;
+  const unsupported = operationErr(a.data_type, "rollup");
+  if (unsupported) return unsupported;
+  if (!validRfc3339(a.start_time)) return err("Invalid start_time RFC3339");
+  if (!validRfc3339(a.end_time)) return err("Invalid end_time RFC3339");
+  const startMs = Date.parse(a.start_time), endMs = Date.parse(a.end_time);
+  if (endMs <= startMs) return err("end_time must be after start_time");
+  if ((durationSeconds(a.window_size) ?? 0) < 1) return err("window_size must be a positive duration string of at least 1s");
+  const maxDays = findType(a.data_type)?.rollup_range_days ?? 90;
+  if (endMs - startMs > maxDays * 86400000) return err(`rollup range exceeds the ${maxDays}-day maximum for data type '${a.data_type}'`);
+  if (a.page_size !== undefined && (!Number.isInteger(a.page_size) || a.page_size < 1 || a.page_size > 10000)) return err("page_size must be between 1 and 10000");
   const body: any = { range: { startTime: a.start_time, endTime: a.end_time }, windowSize: a.window_size };
   if (a.page_size) body.pageSize = a.page_size;
   if (a.page_token) body.pageToken = a.page_token;
-  if (a.data_source_family) body.dataSourceFamily = a.data_source_family;
-  try { const v = await auth.apiPostIdempotent(`${BASE}/dataTypes/${a.data_type}/dataPoints:rollUp`, body); paginationHint(v); if (!a.raw) simplify(v); return ok(v); }
+  if (a.data_source_family) {
+    const badFamily = dataSourceFamilyErr(a.data_source_family);
+    if (badFamily) return err(badFamily);
+    body.dataSourceFamily = a.data_source_family;
+  }
+  try { const v = await auth.apiPostIdempotent(`${baseForType(a.data_type)}/dataTypes/${a.data_type}/dataPoints:rollUp`, body); paginationHint(v); if (!a.raw) simplify(v); return ok(v); }
   catch (e: any) { return apiErr(e.message); }
 });
 
@@ -313,13 +435,28 @@ reg("daily_rollup_data_points", "Aggregate data points into daily buckets using 
   const bad = segErr(a.data_type, "data_type");
   if (bad) return bad;
   try {
+    const unsupported = operationErr(a.data_type, "dailyRollup");
+    if (unsupported) return unsupported;
     const start = parseDate(a.start_date), end = parseDate(a.end_date);
+    if (end <= start) return err("end_date must be after start_date");
+    const maxDays = findType(a.data_type)?.rollup_range_days ?? 90;
+    const rangeDays = Math.round((end.getTime() - start.getTime()) / 86400000);
+    if (rangeDays > maxDays) return err(`daily rollup range exceeds the ${maxDays}-day maximum for data type '${a.data_type}'; split the request into chunks`);
+    const windowDays = a.window_size_days ?? 1;
+    if (!Number.isInteger(windowDays) || windowDays <= 0) return err("window_size_days must be positive");
+    const pageSize = a.page_size ?? maxDays;
+    if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > maxDays) return err(`page_size must be between 1 and the ${maxDays}-day maximum for data type '${a.data_type}'`);
+    if (windowDays * pageSize > maxDays) return err(`window_size_days * page_size must not exceed ${maxDays} days for data type '${a.data_type}'`);
     const body: any = { range: { start: { date: dateObj(start) }, end: { date: dateObj(end) } } };
     if (a.window_size_days) body.windowSizeDays = a.window_size_days;
     if (a.page_size) body.pageSize = a.page_size;
     if (a.page_token) body.pageToken = a.page_token;
-    if (a.data_source_family) body.dataSourceFamily = a.data_source_family;
-    const v = await auth.apiPostIdempotent(`${BASE}/dataTypes/${a.data_type}/dataPoints:dailyRollUp`, body);
+    if (a.data_source_family) {
+      const badFamily = dataSourceFamilyErr(a.data_source_family);
+      if (badFamily) return err(badFamily);
+      body.dataSourceFamily = a.data_source_family;
+    }
+    const v = await auth.apiPostIdempotent(`${baseForType(a.data_type)}/dataTypes/${a.data_type}/dataPoints:dailyRollUp`, body);
     paginationHint(v); if (!a.raw) simplify(v);
     return ok(v);
   } catch (e: any) { return e.message.includes("Invalid date") ? err(e.message) : apiErr(e.message); }
@@ -329,13 +466,19 @@ reg("daily_rollup_data_points", "Aggregate data points into daily buckets using 
 reg("create_data_point", "Create a new data point. Supported types: sleep, exercise, weight, height, body-fat, hydration-log, nutrition-log. Provide the DataPoint body as a JSON object. Example for weight: {\"weight\":{\"sampleTime\":{\"physicalTime\":\"2026-07-22T08:00:00Z\",\"utcOffset\":\"0s\"},\"weightGrams\":70000}}", {"properties": {"body": {"description": "The DataPoint body as JSON"},"data_type": {"description": "Data type ID (kebab-case): sleep, exercise, weight, height, body-fat, hydration-log, nutrition-log","type": "string"},"dry_run": {"description": "If true, show the API request that would be made without executing it.","type": ["boolean","null"]}},"required": ["data_type","body"],"type": "object"}, async (auth, a) => {
   const bad = segErr(a.data_type, "data_type");
   if (bad) return bad;
-  const url = `${BASE}/dataTypes/${a.data_type}/dataPoints`;
+  const gate = writeGate(a);
+  if (gate) return gate;
+  const unsupported = operationErr(a.data_type, "create");
+  if (unsupported) return unsupported;
+  const url = `${baseForType(a.data_type)}/dataTypes/${a.data_type}/dataPoints`;
   if (a.dry_run) return ok({ dry_run: true, method: "POST", url, body: a.body });
   try { const v = await auth.apiPost(url, a.body); auth.cache.clear(); return ok(v); }
   catch (e: any) { return apiErr(e.message); }
 });
 
 reg("add_weight_sample", "Add a weight measurement in kg.", {"properties": {"dry_run": {"description": "If true, show the API request that would be made without executing it.","type": ["boolean","null"]},"timestamp": {"description": "Timestamp in RFC3339 format (defaults to current time if omitted)","type": ["string","null"]},"utc_offset": {"description": "UTC offset string (e.g. \"0s\", \"3600s\"). Default \"0s\".","type": ["string","null"]},"weight_kg": {"description": "Weight in kilograms (e.g. 70.0)","type": "number"}},"required": ["weight_kg"],"type": "object"}, async (auth, a) => {
+  const gate = writeGate(a);
+  if (gate) return gate;
   if (a.weight_kg <= 0 || a.weight_kg > 500) return err("weight_kg must be between 0 and 500 kg");
   if (a.timestamp && !validRfc3339(a.timestamp)) return err("Invalid timestamp RFC3339");
   const ts = a.timestamp || new Date().toISOString();
@@ -349,6 +492,9 @@ reg("add_weight_sample", "Add a weight measurement in kg.", {"properties": {"dry
 });
 
 reg("add_hydration_log", "Log a hydration event (time of drinking). Note: Google Health API v4 does not support recording volume.", {"properties": {"dry_run": {"description": "If true, show the API request that would be made without executing it.","type": ["boolean","null"]},"end_time": {"description": "End timestamp in RFC3339 format (defaults to start_time)","type": ["string","null"]},"start_time": {"description": "Start timestamp in RFC3339 format (defaults to current time)","type": ["string","null"]},"utc_offset": {"description": "UTC offset string (e.g. \"0s\", \"3600s\"). Default \"0s\".","type": ["string","null"]}},"type": "object"}, async (auth, a) => {
+  const gate = writeGate(a);
+  if (gate) return gate;
+  if (!Number.isFinite(a.amount_milliliters) || a.amount_milliliters < 0 || a.amount_milliliters > 100000) return err("amount_milliliters must be a finite number between 0 and 100000");
   if (a.start_time && !validRfc3339(a.start_time)) return err("Invalid start_time RFC3339");
   if (a.end_time && !validRfc3339(a.end_time)) return err("Invalid end_time RFC3339");
   const start = a.start_time || new Date().toISOString();
@@ -357,7 +503,7 @@ reg("add_hydration_log", "Log a hydration event (time of drinking). Note: Google
   if (new Date(start) >= new Date(end)) return err("end_time must be after start_time");
   const off = a.utc_offset || "0s";
   if (!validUtcOffset(off)) return err("utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\"");
-  const body = { hydrationLog: { interval: { startTime: start, startUtcOffset: off, endTime: end, endUtcOffset: off } } };
+  const body = { hydrationLog: { amountConsumed: { milliliters: a.amount_milliliters }, interval: { startTime: start, startUtcOffset: off, endTime: end, endUtcOffset: off } } };
   const url = `${BASE}/dataTypes/hydration-log/dataPoints`;
   if (a.dry_run) return ok({ dry_run: true, method: "POST", url, body });
   try { const v = await auth.apiPost(url, body); auth.cache.clear(); return ok(v); }
@@ -365,6 +511,8 @@ reg("add_hydration_log", "Log a hydration event (time of drinking). Note: Google
 });
 
 reg("add_sleep_session", "Log a sleep session specifying start and end times. The API does not support titles/notes on sleep sessions.", {"properties": {"dry_run": {"description": "If true, show the API request without executing it.","type": ["boolean","null"]},"end_time": {"description": "End timestamp in RFC3339 format (e.g. 2026-07-26T07:00:00Z)","type": "string"},"start_time": {"description": "Start timestamp in RFC3339 format (e.g. 2026-07-25T23:00:00Z)","type": "string"},"utc_offset": {"description": "UTC offset string (e.g. \"0s\", \"3600s\"). Default \"0s\".","type": ["string","null"]}},"required": ["start_time","end_time"],"type": "object"}, async (auth, a) => {
+  const gate = writeGate(a);
+  if (gate) return gate;
   if (!validRfc3339(a.start_time)) return err("Invalid start_time RFC3339");
   if (!validRfc3339(a.end_time)) return err("Invalid end_time RFC3339");
   if (new Date(a.start_time) >= new Date(a.end_time)) return err("end_time must be after start_time");
@@ -378,12 +526,17 @@ reg("add_sleep_session", "Log a sleep session specifying start and end times. Th
 });
 
 reg("add_exercise_session", "Log an exercise session (workout). Exercise types: RUNNING, WALKING, CYCLING, STRENGTH_TRAINING, SWIMMING, YOGA, TREADMILL, HIIT, etc. The API does not support titles/notes on exercise sessions.", {"properties": {"dry_run": {"description": "If true, show the API request without executing it.","type": ["boolean","null"]},"end_time": {"description": "End timestamp in RFC3339 format (e.g. 2026-07-26T10:30:00Z)","type": "string"},"exercise_type": {"description": "Exercise type (e.g. RUNNING, WALKING, CYCLING, STRENGTH_TRAINING, SWIMMING)","type": "string"},"start_time": {"description": "Start timestamp in RFC3339 format (e.g. 2026-07-26T10:00:00Z)","type": "string"},"utc_offset": {"description": "UTC offset string (e.g. \"0s\", \"3600s\"). Default \"0s\".","type": ["string","null"]}},"required": ["exercise_type","start_time","end_time"],"type": "object"}, async (auth, a) => {
+  const gate = writeGate(a);
+  if (gate) return gate;
   if (!validRfc3339(a.start_time)) return err("Invalid start_time RFC3339");
   if (!validRfc3339(a.end_time)) return err("Invalid end_time RFC3339");
   if (new Date(a.start_time) >= new Date(a.end_time)) return err("end_time must be after start_time");
   const off = a.utc_offset || "0s";
   if (!validUtcOffset(off)) return err("utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\"");
-  const body = { exercise: { exerciseType: a.exercise_type.toUpperCase(), interval: { startTime: a.start_time, startUtcOffset: off, endTime: a.end_time, endUtcOffset: off } } };
+  if (a.metrics_summary !== undefined && a.metrics_summary !== null && (typeof a.metrics_summary !== "object" || Array.isArray(a.metrics_summary))) return err("metrics_summary must be a complete MetricsSummary JSON object");
+  const exerciseType = a.exercise_type.toUpperCase();
+  const displayName = a.display_name || exerciseType.split("_").filter(Boolean).map((part: string) => part[0] + part.slice(1).toLowerCase()).join(" ");
+  const body = { exercise: { exerciseType, displayName, metricsSummary: a.metrics_summary ?? {}, interval: { startTime: a.start_time, startUtcOffset: off, endTime: a.end_time, endUtcOffset: off } } };
   const url = `${BASE}/dataTypes/exercise/dataPoints`;
   if (a.dry_run) return ok({ dry_run: true, method: "POST", url, body });
   try { const v = await auth.apiPost(url, body); auth.cache.clear(); return ok(v); }
@@ -391,8 +544,25 @@ reg("add_exercise_session", "Log an exercise session (workout). Exercise types: 
 });
 
 reg("add_nutrition_log", "Log a meal by type and time. The API only supports mealType and interval; nutrient details and food names are not supported.", {"properties": {"dry_run": {"description": "If true, show the API request without executing it.","type": ["boolean","null"]},"end_time": {"description": "End timestamp in RFC3339 format (defaults to start_time + 30min)","type": ["string","null"]},"meal_type": {"description": "Meal type: BREAKFAST, LUNCH, DINNER, SNACK","type": "string"},"start_time": {"description": "Start timestamp in RFC3339 format (defaults to current time)","type": ["string","null"]},"utc_offset": {"description": "UTC offset string (e.g. \"0s\", \"3600s\"). Default \"0s\".","type": ["string","null"]}},"required": ["meal_type"],"type": "object"}, async (auth, a) => {
+  const gate = writeGate(a);
+  if (gate) return gate;
   const valid = ["BREAKFAST","LUNCH","DINNER","SNACK"];
   if (!valid.includes(a.meal_type?.toUpperCase())) return err("meal_type must be one of: BREAKFAST, LUNCH, DINNER, SNACK");
+  if (!a.food && !a.food_display_name) return err("either food or food_display_name is required for a nutrition log");
+  for (const [value, name] of [[a.energy_kcal,"energy_kcal"],[a.energy_from_fat_kcal,"energy_from_fat_kcal"],[a.total_carbohydrate_grams,"total_carbohydrate_grams"],[a.total_fat_grams,"total_fat_grams"]] as const) {
+    if (value !== undefined && value !== null) {
+      const badQuantity = quantityErr(value, name);
+      if (badQuantity) return err(badQuantity);
+    }
+  }
+  if (a.nutrients !== undefined && a.nutrients !== null) {
+    const badNutrients = nutrientsErr(a.nutrients);
+    if (badNutrients) return err(badNutrients);
+  }
+  if (a.serving !== undefined && a.serving !== null) {
+    if (typeof a.serving !== "object" || Array.isArray(a.serving)) return err("serving must be a complete FoodServing JSON object");
+    if (typeof a.serving.foodMeasurementUnit !== "string" || a.serving.foodMeasurementUnit.length === 0) return err("serving.foodMeasurementUnit must be a non-empty string");
+  }
   if (a.start_time && !validRfc3339(a.start_time)) return err("Invalid start_time RFC3339");
   if (a.end_time && !validRfc3339(a.end_time)) return err("Invalid end_time RFC3339");
   const start = a.start_time || new Date().toISOString();
@@ -401,7 +571,16 @@ reg("add_nutrition_log", "Log a meal by type and time. The API only supports mea
   if (new Date(start) >= new Date(end)) return err("end_time must be after start_time");
   const off = a.utc_offset || "0s";
   if (!validUtcOffset(off)) return err("utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\"");
-  const body = { nutritionLog: { mealType: a.meal_type.toUpperCase(), interval: { startTime: start, startUtcOffset: off, endTime: end, endUtcOffset: off } } };
+  const nutritionLog: any = { mealType: a.meal_type.toUpperCase(), interval: { startTime: start, startUtcOffset: off, endTime: end, endUtcOffset: off } };
+  if (a.food_display_name) nutritionLog.foodDisplayName = a.food_display_name;
+  if (a.food) nutritionLog.food = a.food;
+  if (a.energy_kcal !== undefined && a.energy_kcal !== null) nutritionLog.energy = { kcal: a.energy_kcal };
+  if (a.energy_from_fat_kcal !== undefined && a.energy_from_fat_kcal !== null) nutritionLog.energyFromFat = { kcal: a.energy_from_fat_kcal };
+  if (a.total_carbohydrate_grams !== undefined && a.total_carbohydrate_grams !== null) nutritionLog.totalCarbohydrate = { grams: a.total_carbohydrate_grams };
+  if (a.total_fat_grams !== undefined && a.total_fat_grams !== null) nutritionLog.totalFat = { grams: a.total_fat_grams };
+  if (a.nutrients !== undefined && a.nutrients !== null) nutritionLog.nutrients = a.nutrients;
+  if (a.serving !== undefined && a.serving !== null) nutritionLog.serving = a.serving;
+  const body = { nutritionLog };
   const url = `${BASE}/dataTypes/nutrition-log/dataPoints`;
   if (a.dry_run) return ok({ dry_run: true, method: "POST", url, body });
   try { const v = await auth.apiPost(url, body); auth.cache.clear(); return ok(v); }
@@ -411,9 +590,14 @@ reg("add_nutrition_log", "Log a meal by type and time. The API only supports mea
 reg("patch_data_point", "Update an existing data point. Provide data type, data point ID, and the fields to update as a JSON object.", {"properties": {"body": {"description": "Fields to update as JSON (DataPoint structure)"},"data_point_id": {"description": "Data point ID","type": "string"},"data_type": {"description": "Data type ID (kebab-case)","type": "string"}},"required": ["data_type","data_point_id","body"],"type": "object"}, async (auth, a) => {
   const bad = segErr(a.data_type, "data_type") || pointIdErr(a.data_point_id);
   if (bad) return bad;
+  const gate = writeGate(a);
+  if (gate) return gate;
+  const unsupported = operationErr(a.data_type, "update");
+  if (unsupported) return unsupported;
   const url = a.data_point_id.startsWith("users/")
-    ? `https://health.googleapis.com/v4/${a.data_point_id}`
-    : `${BASE}/dataTypes/${a.data_type}/dataPoints/${a.data_point_id}`;
+    ? `https://health.googleapis.com/${apiVersionForType(a.data_type)}/${a.data_point_id}`
+    : `${baseForType(a.data_type)}/dataTypes/${a.data_type}/dataPoints/${a.data_point_id}`;
+  if (a.dry_run) return ok({ dry_run: true, method: "PATCH", url, body: a.body });
   try { const v = await auth.apiPatch(url, a.body); auth.cache.clear(); return ok(v); }
   catch (e: any) { return apiErr(e.message); }
 });
@@ -422,30 +606,48 @@ reg("patch_data_point", "Update an existing data point. Provide data type, data 
 reg("delete_data_point", "Delete a single data point by its data type and data point ID.", {"properties": {"data_point_id": {"description": "Data point ID (from listed data point name or ID)","type": "string"},"data_type": {"description": "Data type ID (kebab-case)","type": "string"}},"required": ["data_type","data_point_id"],"type": "object"}, async (auth, a) => {
   const bad = segErr(a.data_type, "data_type") || pointIdErr(a.data_point_id);
   if (bad) return bad;
+  const gate = writeGate(a);
+  if (gate) return gate;
   const name = a.data_point_id.startsWith("users/") ? a.data_point_id : `users/me/dataTypes/${a.data_type}/dataPoints/${a.data_point_id}`;
-  try { const v = await auth.apiPostIdempotent(`${BASE}/dataTypes/${a.data_type}/dataPoints:batchDelete`, { names: [name] }); auth.cache.clear(); return ok(v); }
+  const url = `${baseForType(a.data_type)}/dataTypes/${a.data_type}/dataPoints:batchDelete`;
+  const body = { names: [name] };
+  if (a.dry_run) return ok({ dry_run: true, method: "POST", url, body });
+  try { const v = await auth.apiPostIdempotent(url, body); auth.cache.clear(); return ok(v); }
   catch (e: any) { return apiErr(e.message); }
 });
 
 reg("batch_delete_data_points", "Delete multiple data points by their full resource names. Max 10000 per request. Supported types: sleep, exercise, weight, height, body-fat, hydration-log, nutrition-log.", {"properties": {"data_type": {"description": "Data type ID (kebab-case), or '-' for cross-type delete","type": "string"},"names": {"description": "List of full resource names to delete (e.g. [\"users/me/dataTypes/weight/dataPoints/123456\"])","items": {"type": "string"},"type": "array"}},"required": ["data_type","names"],"type": "object"}, async (auth, a) => {
   const bad = segErr(a.data_type, "data_type");
   if (bad) return bad;
+  const gate = writeGate(a);
+  if (gate) return gate;
+  if (a.data_type !== "-") {
+    const unsupported = operationErr(a.data_type, "batchDelete");
+    if (unsupported) return unsupported;
+  }
   for (const n of a.names || []) {
     if (!RESOURCE_NAME_RE.test(n)) return err(`names must have the form users/{user}/dataTypes/{type}/dataPoints/{id}: ${JSON.stringify(n)}`);
   }
-  try { const v = await auth.apiPostIdempotent(`${BASE}/dataTypes/${a.data_type}/dataPoints:batchDelete`, { names: a.names }); auth.cache.clear(); return ok(v); }
+  const url = `${baseForType(a.data_type)}/dataTypes/${a.data_type}/dataPoints:batchDelete`;
+  const body = { names: a.names };
+  if (a.dry_run) return ok({ dry_run: true, method: "POST", url, body });
+  try { const v = await auth.apiPostIdempotent(url, body); auth.cache.clear(); return ok(v); }
   catch (e: any) { return apiErr(e.message); }
 });
 
 reg("delete_by_filter", "Delete all data points matching a filter. Use with caution - this is destructive.", {"properties": {"data_type": {"description": "Data type (kebab-case)","type": "string"},"filter": {"description": "AIP-160 filter expression","type": "string"},"max_count": {"description": "Maximum number of points to delete (default 100, max 10000)","type": ["integer","null"]}},"required": ["data_type","filter"],"type": "object"}, async (auth, a) => {
   const bad = segErr(a.data_type, "data_type");
   if (bad) return bad;
+  const gate = writeGate(a);
+  if (gate) return gate;
+  const badFilter = filterErr(a.data_type, a.filter);
+  if (badFilter) return err(badFilter);
   const maxCount = Math.min(Math.max(a.max_count || 100, 1), 10000);
   const names: string[] = [];
   let pageToken: string | undefined;
   while (true) {
     const ps = ["sleep","exercise"].includes(a.data_type) ? 25 : 100;
-    let url = `${BASE}/dataTypes/${a.data_type}/dataPoints?filter=${enc(a.filter)}&pageSize=${ps}`;
+    let url = `${baseForType(a.data_type)}/dataTypes/${a.data_type}/dataPoints?filter=${enc(a.filter)}&pageSize=${ps}`;
     if (pageToken) url += `&pageToken=${enc(pageToken)}`;
     let v: any;
     try { v = await auth.apiGet(url); } catch (e: any) { return apiErr(e.message); }
@@ -454,10 +656,11 @@ reg("delete_by_filter", "Delete all data points matching a filter. Use with caut
     pageToken = v.nextPageToken;
   }
   if (!names.length) return ok({ deleted_count: 0, message: "No data points matched the filter" });
+  if (a.dry_run) return ok({ dry_run: true, matched_count: names.length, names, message: "No data was deleted. Call again with dry_run=false, confirm_write=true, and GOOGLE_HEALTH_ENABLE_WRITES=true to execute." });
   let deleted = 0;
   for (let i = 0; i < names.length; i += 10000) {
     const chunk = names.slice(i, i + 10000);
-    try { await auth.apiPostIdempotent(`${BASE}/dataTypes/${a.data_type}/dataPoints:batchDelete`, { names: chunk }); deleted += chunk.length; }
+    try { await auth.apiPostIdempotent(`${baseForType(a.data_type)}/dataTypes/${a.data_type}/dataPoints:batchDelete`, { names: chunk }); deleted += chunk.length; }
     catch (e: any) { return ok({ deleted_count: deleted, error: `Batch delete failed after ${deleted}: ${e.message}` }); }
   }
   auth.cache.clear();
@@ -493,11 +696,19 @@ reg("get_paired_device", "Get details of a specific paired device.", {"propertie
 });
 
 reg("update_profile", "Update the user's Google Health profile fields. Provide fields as a JSON object.", {"properties": {"body": {"description": "Profile fields to update as JSON"}},"required": ["body"],"type": "object"}, async (auth, a) => {
-  try { return ok(await auth.apiPatch(`${BASE}/profile`, a.body)); } catch (e: any) { return apiErr(e.message); }
+  const gate = writeGate(a);
+  if (gate) return gate;
+  const url = `${BASE}/profile`;
+  if (a.dry_run) return ok({ dry_run: true, method: "PATCH", url, body: a.body });
+  try { const v = await auth.apiPatch(url, a.body); auth.cache.clear(); return ok(v); } catch (e: any) { return apiErr(e.message); }
 });
 
 reg("update_settings", "Update the user's Google Health settings. Provide fields as a JSON object.", {"properties": {"body": {"description": "Settings fields to update as JSON"}},"required": ["body"],"type": "object"}, async (auth, a) => {
-  try { return ok(await auth.apiPatch(`${BASE}/settings`, a.body)); } catch (e: any) { return apiErr(e.message); }
+  const gate = writeGate(a);
+  if (gate) return gate;
+  const url = `${BASE}/settings`;
+  if (a.dry_run) return ok({ dry_run: true, method: "PATCH", url, body: a.body });
+  try { const v = await auth.apiPatch(url, a.body); auth.cache.clear(); return ok(v); } catch (e: any) { return apiErr(e.message); }
 });
 
 // Analytics
@@ -524,7 +735,7 @@ reg("get_trends", "Get daily time series for a health metric over a date range. 
     const start = parseDate(a.start_date), end = parseDate(a.end_date);
     if (start > end) return err("end_date must be on or after start_date");
     const body = { range: { start: { date: dateObj(start) }, end: { date: dateObj(addDays(end, 1)) } }, windowSizeDays: 1 };
-    const v = await auth.apiPostIdempotent(`${BASE}/dataTypes/${a.data_type}/dataPoints:dailyRollUp`, body);
+    const v = await auth.apiPostIdempotent(`${baseForType(a.data_type)}/dataTypes/${a.data_type}/dataPoints:dailyRollUp`, body);
     const camel = a.data_type.replace(/-/g, "_").replace(/_([a-z])/g, (_: any, c: string) => c.toUpperCase());
     const series = (v.rollupDataPoints || []).map((p: any) => ({
       date: p.civilStartTime?.date ? `${p.civilStartTime.date.year}-${String(p.civilStartTime.date.month).padStart(2,"0")}-${String(p.civilStartTime.date.day).padStart(2,"0")}` : "",
@@ -555,7 +766,7 @@ async function periodSummary(auth: AuthState, start: Date, end: Date): Promise<a
   const days = Math.round((end.getTime() - start.getTime()) / 86400000) + 1;
   const metrics = [["steps","countSum"],["active-energy-burned","kcalSum"],["total-calories","kcalSum"],["distance","millimetersSum"],["floors","countSum"],["heart-rate","beatsPerMinuteAvg"]];
   const rollups = await Promise.all(metrics.map(([dt]) =>
-    auth.apiPostIdempotent(`${BASE}/dataTypes/${dt}/dataPoints:dailyRollUp`, { range: { start: { date: dateObj(start) }, end: { date: dateObj(addDays(end, 1)) } } }).catch(() => null)
+    auth.apiPostIdempotent(`${baseForType(dt)}/dataTypes/${dt}/dataPoints:dailyRollUp`, { range: { start: { date: dateObj(start) }, end: { date: dateObj(addDays(end, 1)) } } }).catch(() => null)
   ));
   const sum = (i: number, path: string) => (rollups[i]?.rollupDataPoints || []).reduce((s: number, p: any) => s + num(getPath(p, path)), 0);
   const avg = (i: number, path: string) => { const pts = rollups[i]?.rollupDataPoints || []; const vals = pts.map((p: any) => num(getPath(p, path))).filter((v: number) => v > 0); return vals.length ? vals.reduce((a: number, b: number) => a + b, 0) / vals.length : 0; };
@@ -716,19 +927,19 @@ async function buildDailySummary(auth: AuthState, date: Date): Promise<any> {
 
   for (const [dt, field, key] of ROLLUP_SPECS) {
     allTasks.push(async () => {
-      try { const v = await auth.apiPostIdempotent(`${BASE}/dataTypes/${dt}/dataPoints:dailyRollUp`, body); summary[key] = v.rollupDataPoints?.[0]?.[field] ?? null; }
+      try { const v = await auth.apiPostIdempotent(`${baseForType(dt)}/dataTypes/${dt}/dataPoints:dailyRollUp`, body); summary[key] = v.rollupDataPoints?.[0]?.[field] ?? null; }
       catch (e: any) { errors.push(`${dt}: ${e.message}`); }
     });
   }
   for (const [dt, ff, df, key] of DAILY_SPECS) {
     allTasks.push(async () => {
-      try { const v = await auth.apiGet(`${BASE}/dataTypes/${dt}/dataPoints?filter=${enc(`${ff}.date >= "${ds}" AND ${ff}.date < "${ns}"`)}&pageSize=1`); summary[key] = v.dataPoints?.[0]?.[df] ?? null; }
+      try { const v = await auth.apiGet(`${baseForType(dt)}/dataTypes/${dt}/dataPoints?filter=${enc(`${ff}.date >= "${ds}" AND ${ff}.date < "${ns}"`)}&pageSize=1`); summary[key] = v.dataPoints?.[0]?.[df] ?? null; }
       catch (e: any) { errors.push(`${dt}: ${e.message}`); }
     });
   }
   for (const [dt, ff, df, key] of SAMPLE_SPECS) {
     allTasks.push(async () => {
-      try { const v = await auth.apiGet(`${BASE}/dataTypes/${dt}/dataPoints?filter=${enc(`${ff}.sample_time.civil_time >= "${ds}" AND ${ff}.sample_time.civil_time < "${ns}"`)}&pageSize=1`); summary[key] = v.dataPoints?.[0]?.[df] ?? null; }
+      try { const v = await auth.apiGet(`${baseForType(dt)}/dataTypes/${dt}/dataPoints?filter=${enc(`${ff}.sample_time.civil_time >= "${ds}" AND ${ff}.sample_time.civil_time < "${ns}"`)}&pageSize=1`); summary[key] = v.dataPoints?.[0]?.[df] ?? null; }
       catch (e: any) { errors.push(`${dt}: ${e.message}`); }
     });
   }

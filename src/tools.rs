@@ -18,6 +18,14 @@ use std::sync::Arc;
 
 pub(crate) const BASE: &str = "https://health.googleapis.com/v4/users/me";
 
+/// Base URL for user-scoped endpoints in the correct stable/beta channel for a data type.
+fn base_for_type(data_type: &str) -> String {
+    format!(
+        "https://health.googleapis.com/{}/users/me",
+        crate::types::api_version_for_type(data_type)
+    )
+}
+
 /// Wrap a successful JSON payload in both text and MCP structured-content forms.
 ///
 /// Text keeps the result readable for simple clients; `structuredContent` is populated only
@@ -110,7 +118,7 @@ fn api_err(e: &str) -> Result<CallToolResult, CallToolError> {
         return err_with_steps(
             e,
             vec![
-                "Call list_data_types to see all 39 supported types",
+                "Call list_data_types to see all 50 supported types",
                 "Check the type ID is kebab-case (e.g. heart-rate, not heartRate)",
             ],
         );
@@ -149,12 +157,12 @@ fn add_pagination_hint(v: &mut Value) {
 #[mcp_tool(
     name = "list_data_types",
     title = "List Data Types",
-    description = "List all 39 supported Google Health API v4 data types with their categories, supported operations, and key fields. Use this to discover what data is available before calling other tools.",
+    description = "List all 50 catalogued Google Health API v4/v4beta data types with their categories, supported operations, API channel, key fields, and OAuth scopes. Use this to discover what data is available before calling other tools.",
     read_only_hint = true
 )]
 #[derive(Debug, ::serde::Deserialize, ::serde::Serialize, JsonSchema)]
 pub struct ListDataTypes {
-    /// Optional category filter (activity, cardiac, body, sleep, nutrition, respiratory, oxygen, temperature, clinical)
+    /// Optional category filter (activity, cardiac, body, sleep, nutrition, respiratory, oxygen, temperature, clinical, mindfulness, reproductive, symptoms)
     #[serde(default)]
     pub category: Option<String>,
 }
@@ -212,7 +220,7 @@ impl DescribeDataType {
             Some(t) => t,
             None => {
                 return err(&format!(
-                    "Unknown data type '{}'. Use list_data_types to see all 39 valid kebab-case IDs.",
+                    "Unknown data type '{}'. Use list_data_types to see all 50 valid kebab-case IDs.",
                     self.data_type
                 ));
             }
@@ -307,6 +315,221 @@ fn is_resource_name(s: &str) -> bool {
         && is_segment(parts[5])
 }
 
+/// Whether the canonical registry documents an operation for a data type.
+/// Unknown future types are left open so Google can add types before the registry is refreshed.
+fn type_supports(data_type: &str, operation: &str) -> bool {
+    crate::types::find_type(data_type)
+        .map(|t| t.operations.contains(&operation))
+        .unwrap_or(true)
+}
+
+/// Err result when a catalogued type does not support the requested upstream operation.
+fn check_operation(
+    data_type: &str,
+    operation: &str,
+) -> Option<Result<CallToolResult, CallToolError>> {
+    if type_supports(data_type, operation) {
+        None
+    } else {
+        Some(err(&format!(
+            "data type '{data_type}' does not support {operation}; use list_data_types or describe_data_type to inspect supported operations"
+        )))
+    }
+}
+
+/// Validate the common AIP-160 failure modes that can be determined locally.
+/// This is intentionally conservative syntax checking, not a replacement for upstream validation.
+fn validate_data_source_family(value: &str) -> Result<(), String> {
+    if !value.starts_with("users/") || value.len() <= "users/".len() {
+        return Err("data_source_family must be a full resource URI such as users/me/dataSourceFamilies/all-sources".into());
+    }
+    if !value
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '-' | '_'))
+    {
+        return Err("data_source_family contains unsupported characters".into());
+    }
+    let parts: Vec<&str> = value.split('/').collect();
+    let valid_shape = parts.len() == 4
+        && parts[0] == "users"
+        && (parts[1] == "me"
+            || !parts[1].is_empty() && parts[1].chars().all(|c| c.is_ascii_digit()))
+        && parts[2] == "dataSourceFamilies"
+        && matches!(
+            parts[3],
+            "all-sources" | "google-wearables" | "google-sources" | "self-sources"
+        );
+    if !valid_shape {
+        return Err("data_source_family must be users/{me-or-numeric-user-id}/dataSourceFamilies/{all-sources|google-wearables|google-sources|self-sources}".into());
+    }
+    Ok(())
+}
+
+fn validate_list_data_source_family(data_type: &str, value: &str) -> Result<(), String> {
+    validate_data_source_family(value)?;
+    if matches!(data_type, "sleep" | "food" | "food-measurement-unit") {
+        return Err(format!(
+            "data_source_family is not supported for list on data type '{data_type}'"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_filter(data_type: &str, filter: &str) -> Result<(), String> {
+    let f = filter.trim();
+    if f.is_empty() {
+        return Err("filter must not be empty when provided".into());
+    }
+    let info = crate::types::find_type(data_type);
+    if info.is_some_and(|t| t.time_field == crate::types::TimeField::None) {
+        return Err(format!("data type '{data_type}' does not support filters"));
+    }
+    if data_type != "sleep"
+        && f.split_whitespace()
+            .any(|tok| tok.eq_ignore_ascii_case("OR"))
+    {
+        return Err("filter does not support OR for this data type; sleep end-time filters are the documented exception".into());
+    }
+    if data_type.contains('-') && f.contains(&format!("{data_type}.")) {
+        return Err(format!(
+            "filter identifiers use snake_case ('{}'), not kebab-case ('{data_type}')",
+            data_type.replace('-', "_")
+        ));
+    }
+    if let Some(info) = info {
+        if !f.contains(&format!("{}.", info.filter_name)) {
+            return Err(format!(
+                "filter must reference '{}' fields for data type '{data_type}'",
+                info.filter_name
+            ));
+        }
+        let valid_time_field = match info.time_field {
+            crate::types::TimeField::IntervalStart => f.contains(".interval.start_time"),
+            crate::types::TimeField::IntervalCivilStart => f.contains(".interval.civil_start_time"),
+            crate::types::TimeField::IntervalEnd => {
+                f.contains(".interval.end_time") || f.contains(".interval.civil_end_time")
+            }
+            crate::types::TimeField::SamplePhysical => f.contains(".sample_time.physical_time"),
+            crate::types::TimeField::SampleCivil => f.contains(".sample_time.civil_time"),
+            crate::types::TimeField::Daily => f.contains(".date"),
+            crate::types::TimeField::None => false,
+        };
+        if !valid_time_field {
+            return Err(format!(
+                "filter uses an unsupported time field for data type '{data_type}'; expected {}",
+                info.time_field.label()
+            ));
+        }
+    }
+    let has_physical =
+        f.contains(".sample_time.physical_time") || f.contains(".interval.start_time");
+    let has_civil = f.contains(".interval.civil_start_time")
+        || f.contains(".interval.civil_end_time")
+        || f.contains(".sample_time.civil_time");
+    if has_physical && has_civil {
+        return Err("filter cannot mix physical and civil time restrictions".into());
+    }
+
+    if data_type == "electrocardiogram" && f.contains('<') {
+        return Err(
+            "electrocardiogram filters support only >=; upper bounds are not supported".into(),
+        );
+    }
+
+    // Operators are meaningful only outside quoted literals. Google Health supports
+    // exactly >= and < for time boundaries.
+    let chars: Vec<char> = f.chars().collect();
+    let mut in_quote = false;
+    for (i, &ch) in chars.iter().enumerate() {
+        if ch == '"' && (i == 0 || chars[i - 1] != '\\') {
+            in_quote = !in_quote;
+            continue;
+        }
+        if in_quote {
+            continue;
+        }
+        let next = chars.get(i + 1).copied();
+        let prev = if i > 0 { Some(chars[i - 1]) } else { None };
+        match ch {
+            '<' if next == Some('=') => {
+                return Err(
+                    "filter operator <= is not supported; use < as an exclusive upper bound".into(),
+                )
+            }
+            '>' if next != Some('=') => {
+                return Err(
+                    "filter operator > is not supported; use >= as an inclusive lower bound".into(),
+                )
+            }
+            '=' if prev != Some('>') => {
+                return Err(
+                    "filter equality is not supported for time ranges; use >= and < boundaries"
+                        .into(),
+                )
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// Validate positive list/reconcile page sizes against the catalogued upstream cap.
+fn validate_page_size(data_type: &str, page_size: Option<u32>) -> Result<(), String> {
+    if let Some(size) = page_size {
+        if size == 0 {
+            return Err("page_size must be positive".into());
+        }
+        let cap = crate::types::find_type(data_type)
+            .map(|t| t.page_cap)
+            .unwrap_or(10000);
+        if size > cap {
+            return Err(format!(
+                "page_size {size} exceeds the {cap} maximum for data type '{data_type}'"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Whether this server process explicitly opts in to upstream write operations.
+/// Reads remain available by default; writes require a deliberate process-level choice.
+fn writes_enabled() -> bool {
+    std::env::var("GOOGLE_HEALTH_ENABLE_WRITES")
+        .map(|v| matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on"))
+        .unwrap_or(false)
+}
+
+/// Enforce the two write-safety gates: process opt-in and per-call confirmation.
+/// Dry-run previews are read-only and therefore do not require either gate.
+fn check_write_allowed(
+    confirm_write: Option<bool>,
+    dry_run: Option<bool>,
+) -> Option<Result<CallToolResult, CallToolError>> {
+    if dry_run.unwrap_or(false) {
+        return None;
+    }
+    if !writes_enabled() {
+        return Some(err(
+            "write operations are disabled by default; set GOOGLE_HEALTH_ENABLE_WRITES=true to enable them, or use dry_run=true to preview the request",
+        ));
+    }
+    if confirm_write != Some(true) {
+        return Some(err(
+            "write operations require explicit confirmation; call again with confirm_write=true, or use dry_run=true to preview the request",
+        ));
+    }
+    None
+}
+
+/// Parse a protobuf-style duration string such as `60s` or `1.5s`.
+fn duration_seconds(value: &str) -> Option<f64> {
+    let number = value.strip_suffix('s')?;
+    if number.is_empty() || number.starts_with('+') || number.contains(char::is_whitespace) {
+        return None;
+    }
+    number.parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
 /// Err result if `s` isn't a safe URL path segment.
 fn check_segment(s: &str, what: &str) -> Option<Result<CallToolResult, CallToolError>> {
     if is_segment(s) {
@@ -343,12 +566,12 @@ fn check_point_id(id: &str) -> Option<Result<CallToolResult, CallToolError>> {
 #[mcp_tool(
     name = "list_data_points",
     title = "List Data Points",
-    description = "List data points for any Google Health data type. Filter syntax depends on record type: Interval types use '{type}.interval.start_time >= \"RFC3339\" AND {type}.interval.start_time < \"RFC3339\"'; Sample types use '{type}.sample_time.physical_time >= \"RFC3339\"'; Daily types use '{type}.date >= \"YYYY-MM-DD\"'; Sleep uses 'sleep.interval.end_time'; Exercise/hydration-log/nutrition-log/irregular-rhythm-notification use '{type}.interval.civil_start_time >= \"YYYY-MM-DD\"'; ECG uses 'electrocardiogram.interval.start_time >= \"RFC3339\"' (only >=). In filters use snake_case (heart_rate), in data_type use kebab-case (heart-rate). Types without list support: floors, calories-in-heart-rate-zone, total-calories (use rollup instead). food and food-measurement-unit do not support filters. TIP: Use list_data_types to discover available types. Use dailyRollUp for steps/distance/floors totals (list returns intervals without values).",
+    description = "List data points for any Google Health data type. Filter syntax depends on record type: Interval types use '{type}.interval.start_time >= \"RFC3339\" AND {type}.interval.start_time < \"RFC3339\"'; Sample types use '{type}.sample_time.physical_time >= \"RFC3339\"'; Daily types use '{type}.date >= \"YYYY-MM-DD\"'; Sleep uses 'sleep.interval.end_time'; Exercise/hydration-log/nutrition-log/irregular-rhythm-notification/mindfulness-session use '{type}.interval.civil_start_time >= \"YYYY-MM-DD\"'; ECG uses 'electrocardiogram.interval.start_time >= \"RFC3339\"' (only >=). In filters use snake_case (heart_rate), in data_type use kebab-case (heart-rate). Types without list support: floors, calories-in-heart-rate-zone, total-calories (rollup-only) and menstrual-period, moods, ovulation-test, symptoms (write-only). food and food-measurement-unit do not support filters. v4beta types are routed automatically. TIP: Use list_data_types to discover available types. Use dailyRollUp for steps/distance/floors totals (list returns intervals without values).",
     read_only_hint = true
 )]
 #[derive(Debug, ::serde::Deserialize, ::serde::Serialize, JsonSchema)]
 pub struct ListDataPoints {
-    /// Data type ID (kebab-case): steps, sleep, heart-rate, active-energy-burned, oxygen-saturation, distance, exercise, weight, height, body-fat, blood-glucose, core-body-temperature, heart-rate-variability, daily-resting-heart-rate, daily-heart-rate-variability, daily-heart-rate-zones, daily-oxygen-saturation, daily-respiratory-rate, daily-sleep-temperature-derivations, daily-vo2-max, vo2-max, run-vo2-max, active-minutes, active-zone-minutes, activity-level, altitude, electrocardiogram, food, food-measurement-unit, hydration-log, irregular-rhythm-notification, nutrition-log, respiratory-rate-sleep-summary, sedentary-period, swim-lengths-data, time-in-heart-rate-zone
+    /// Data type ID (kebab-case). Use list_data_types to discover the current catalog; stable v4 and beta v4beta types are routed automatically.
     pub data_type: String,
     /// Filter expression (AIP-160 syntax). Leave empty for types that don't support filters (food, food-measurement-unit). If provided, overrides any auto-built filter from start_time/end_time.
     #[serde(default)]
@@ -365,6 +588,9 @@ pub struct ListDataPoints {
     /// Page token for pagination
     #[serde(default)]
     pub page_token: Option<String>,
+    /// Data source family: users/{user}/dataSourceFamilies/{all-sources|google-wearables|google-sources|self-sources}; all-sources is default and user may be me or the numeric Health User ID. Not supported for sleep, food, or food-measurement-unit.
+    #[serde(default)]
+    pub data_source_family: Option<String>,
     /// If true, return the full raw API response. Default false returns simplified output (strips dataSource/createTime/updateTime and empty objects from each point).
     #[serde(default)]
     pub raw: Option<bool>,
@@ -375,7 +601,17 @@ impl ListDataPoints {
         if let Some(e) = check_segment(&self.data_type, "data_type") {
             return e;
         }
-        let mut url = format!("{BASE}/dataTypes/{}/dataPoints", self.data_type);
+        if let Some(e) = check_operation(&self.data_type, "list") {
+            return e;
+        }
+        if let Err(e) = validate_page_size(&self.data_type, self.page_size) {
+            return err(&e);
+        }
+        let mut url = format!(
+            "{}/dataTypes/{}/dataPoints",
+            base_for_type(&self.data_type),
+            self.data_type
+        );
         let mut params = vec![];
         // If an explicit filter is provided, use it directly. Otherwise, if
         // start_time and end_time are both set, build the filter automatically
@@ -395,6 +631,9 @@ impl ListDataPoints {
             },
         };
         if let Some(f) = &effective_filter {
+            if let Err(e) = validate_filter(&self.data_type, f) {
+                return err(&e);
+            }
             params.push(format!("filter={}", urlenc(f)));
         }
         if let Some(ps) = self.page_size {
@@ -402,6 +641,12 @@ impl ListDataPoints {
         }
         if let Some(pt) = &self.page_token {
             params.push(format!("pageToken={}", urlenc(pt)));
+        }
+        if let Some(dsf) = &self.data_source_family {
+            if let Err(e) = validate_list_data_source_family(&self.data_type, dsf) {
+                return err(&e);
+            }
+            params.push(format!("dataSourceFamily={}", urlenc(dsf)));
         }
         if !params.is_empty() {
             url = format!("{url}?{}", params.join("&"));
@@ -450,12 +695,21 @@ impl GetDataPoint {
         if let Some(e) = check_point_id(&self.data_point_id) {
             return e;
         }
+        if let Some(e) = check_operation(&self.data_type, "get") {
+            return e;
+        }
         let url = if self.data_point_id.starts_with("users/") {
-            format!("https://health.googleapis.com/v4/{}", self.data_point_id)
+            format!(
+                "https://health.googleapis.com/{}/{}",
+                crate::types::api_version_for_type(&self.data_type),
+                self.data_point_id
+            )
         } else {
             format!(
-                "{BASE}/dataTypes/{}/dataPoints/{}",
-                self.data_type, self.data_point_id
+                "{}/dataTypes/{}/dataPoints/{}",
+                base_for_type(&self.data_type),
+                self.data_type,
+                self.data_point_id
             )
         };
         match auth.api_get(&url).await {
@@ -495,7 +749,7 @@ pub struct ReconcileDataPoints {
     /// Page token
     #[serde(default)]
     pub page_token: Option<String>,
-    /// Data source family: users/me/dataSourceFamilies/all-sources (default), users/me/dataSourceFamilies/google-wearables, users/me/dataSourceFamilies/google-sources
+    /// Data source family: users/{user}/dataSourceFamilies/{all-sources|google-wearables|google-sources|self-sources}; all-sources is default and user may be me or the numeric Health User ID
     #[serde(default)]
     pub data_source_family: Option<String>,
     /// If true, return the full raw API response. Default false returns simplified output.
@@ -508,9 +762,22 @@ impl ReconcileDataPoints {
         if let Some(e) = check_segment(&self.data_type, "data_type") {
             return e;
         }
-        let mut url = format!("{BASE}/dataTypes/{}/dataPoints:reconcile", self.data_type);
+        if let Some(e) = check_operation(&self.data_type, "reconcile") {
+            return e;
+        }
+        if let Err(e) = validate_page_size(&self.data_type, self.page_size) {
+            return err(&e);
+        }
+        let mut url = format!(
+            "{}/dataTypes/{}/dataPoints:reconcile",
+            base_for_type(&self.data_type),
+            self.data_type
+        );
         let mut params = vec![];
         if let Some(f) = &self.filter {
+            if let Err(e) = validate_filter(&self.data_type, f) {
+                return err(&e);
+            }
             params.push(format!("filter={}", urlenc(f)));
         }
         if let Some(ps) = self.page_size {
@@ -520,6 +787,9 @@ impl ReconcileDataPoints {
             params.push(format!("pageToken={}", urlenc(pt)));
         }
         if let Some(dsf) = &self.data_source_family {
+            if let Err(e) = validate_data_source_family(dsf) {
+                return err(&e);
+            }
             params.push(format!("dataSourceFamily={}", urlenc(dsf)));
         }
         if !params.is_empty() {
@@ -565,7 +835,7 @@ pub struct SyncDataPoints {
     /// Page token for pagination
     #[serde(default)]
     pub page_token: Option<String>,
-    /// Data source family filter (optional)
+    /// Data source family: users/{user}/dataSourceFamilies/{all-sources|google-wearables|google-sources|self-sources}; all-sources is default and user may be me or the numeric Health User ID
     #[serde(default)]
     pub data_source_family: Option<String>,
     /// If true, return the full raw API response. Default false returns simplified output.
@@ -581,79 +851,52 @@ impl SyncDataPoints {
     /// function is the canonical mapping used by list/sync tooling in every implementation.
     pub fn build_filter(data_type: &str, since_time: &str, until_time: Option<&str>) -> String {
         let snake_type = data_type.replace('-', "_");
-        let mut filter = match data_type {
-            "sleep" => format!("sleep.interval.end_time >= \"{since_time}\""),
-            "exercise" | "hydration-log" | "nutrition-log" | "irregular-rhythm-notification" => {
-                let civil_date = since_time.get(..10).unwrap_or(since_time);
-                format!("{snake_type}.interval.civil_start_time >= \"{civil_date}\"")
-            }
-            "daily-resting-heart-rate"
-            | "daily-heart-rate-variability"
-            | "daily-heart-rate-zones"
-            | "daily-oxygen-saturation"
-            | "daily-respiratory-rate"
-            | "daily-sleep-temperature-derivations"
-            | "daily-vo2-max" => {
-                let civil_date = since_time.get(..10).unwrap_or(since_time);
-                format!("{snake_type}.date >= \"{civil_date}\"")
-            }
-            "heart-rate"
-            | "weight"
-            | "height"
-            | "body-fat"
-            | "blood-glucose"
-            | "core-body-temperature"
-            | "heart-rate-variability"
-            | "oxygen-saturation"
-            | "respiratory-rate-sleep-summary"
-            | "vo2-max"
-            | "run-vo2-max" => {
-                format!("{snake_type}.sample_time.physical_time >= \"{since_time}\"")
-            }
-            "electrocardiogram" => {
-                format!("electrocardiogram.interval.start_time >= \"{since_time}\"")
-            }
-            _ => format!("{snake_type}.interval.start_time >= \"{since_time}\""),
+        let time_field = crate::types::find_type(data_type)
+            .map(|t| t.time_field)
+            .unwrap_or(crate::types::TimeField::IntervalStart);
+        if time_field == crate::types::TimeField::None {
+            return String::new();
+        }
+        let civil_since = since_time.get(..10).unwrap_or(since_time);
+        let (field, lower_value, upper_value) = match time_field {
+            crate::types::TimeField::IntervalStart => (
+                format!("{snake_type}.interval.start_time"),
+                since_time,
+                until_time,
+            ),
+            crate::types::TimeField::IntervalCivilStart => (
+                format!("{snake_type}.interval.civil_start_time"),
+                civil_since,
+                until_time.map(|u| u.get(..10).unwrap_or(u)),
+            ),
+            crate::types::TimeField::IntervalEnd => (
+                format!("{snake_type}.interval.end_time"),
+                since_time,
+                until_time,
+            ),
+            crate::types::TimeField::SamplePhysical => (
+                format!("{snake_type}.sample_time.physical_time"),
+                since_time,
+                until_time,
+            ),
+            crate::types::TimeField::SampleCivil => (
+                format!("{snake_type}.sample_time.civil_time"),
+                civil_since,
+                until_time.map(|u| u.get(..10).unwrap_or(u)),
+            ),
+            crate::types::TimeField::Daily => (
+                format!("{snake_type}.date"),
+                civil_since,
+                until_time.map(|u| u.get(..10).unwrap_or(u)),
+            ),
+            crate::types::TimeField::None => (snake_type.clone(), since_time, until_time),
         };
-
-        if let Some(until) = until_time {
-            let add_until = match data_type {
-                "sleep" => format!(" AND sleep.interval.end_time < \"{until}\""),
-                "exercise"
-                | "hydration-log"
-                | "nutrition-log"
-                | "irregular-rhythm-notification" => {
-                    let civil_date = until.get(..10).unwrap_or(until);
-                    format!(" AND {snake_type}.interval.civil_start_time < \"{civil_date}\"")
-                }
-                "daily-resting-heart-rate"
-                | "daily-heart-rate-variability"
-                | "daily-heart-rate-zones"
-                | "daily-oxygen-saturation"
-                | "daily-respiratory-rate"
-                | "daily-sleep-temperature-derivations"
-                | "daily-vo2-max" => {
-                    let civil_date = until.get(..10).unwrap_or(until);
-                    format!(" AND {snake_type}.date < \"{civil_date}\"")
-                }
-                "heart-rate"
-                | "weight"
-                | "height"
-                | "body-fat"
-                | "blood-glucose"
-                | "core-body-temperature"
-                | "heart-rate-variability"
-                | "oxygen-saturation"
-                | "respiratory-rate-sleep-summary"
-                | "vo2-max"
-                | "run-vo2-max" => {
-                    format!(" AND {snake_type}.sample_time.physical_time < \"{until}\"")
-                }
-                // ECG only supports >= filters; no upper bound.
-                "electrocardiogram" => String::new(),
-                _ => format!(" AND {snake_type}.interval.start_time < \"{until}\""),
-            };
-            filter.push_str(&add_until);
+        let mut filter = format!("{field} >= \"{lower_value}\"");
+        // ECG only supports >= filters; no upper bound.
+        if data_type != "electrocardiogram" && time_field != crate::types::TimeField::None {
+            if let Some(until) = upper_value {
+                filter.push_str(&format!(" AND {field} < \"{until}\""));
+            }
         }
         filter
     }
@@ -690,7 +933,7 @@ impl SyncDataPoints {
 )]
 #[derive(Debug, ::serde::Deserialize, ::serde::Serialize, JsonSchema)]
 pub struct RollUpDataPoints {
-    /// Data type ID (kebab-case): steps, heart-rate, active-energy-burned, distance, weight, altitude, body-fat, floors, total-calories, active-zone-minutes, sedentary-period, run-vo2-max, calories-in-heart-rate-zone, activity-level, nutrition-log, hydration-log, time-in-heart-rate-zone, active-minutes, swim-lengths-data, core-body-temperature, blood-glucose
+    /// Data type ID (kebab-case): steps, active-energy-burned, distance, active-minutes, active-zone-minutes, altitude, sedentary-period, swim-lengths-data, time-in-heart-rate-zone, heart-rate, weight, body-fat, blood-glucose, core-body-temperature, run-vo2-max, running-vertical-oscillation, stride-length, step-cadence, speed, mindfulness-session, hydration-log, nutrition-log, floors, total-calories, calories-in-heart-rate-zone
     pub data_type: String,
     /// Range start time (RFC3339, e.g. 2026-07-15T00:00:00Z)
     pub start_time: String,
@@ -704,7 +947,7 @@ pub struct RollUpDataPoints {
     /// Page token
     #[serde(default)]
     pub page_token: Option<String>,
-    /// Data source family (optional)
+    /// Data source family: users/{user}/dataSourceFamilies/{all-sources|google-wearables|google-sources|self-sources}; all-sources is default and user may be me or the numeric Health User ID
     #[serde(default)]
     pub data_source_family: Option<String>,
     /// If true, return the full raw API response. Default false returns simplified output.
@@ -717,7 +960,44 @@ impl RollUpDataPoints {
         if let Some(e) = check_segment(&self.data_type, "data_type") {
             return e;
         }
-        let url = format!("{BASE}/dataTypes/{}/dataPoints:rollUp", self.data_type);
+        if let Some(e) = check_operation(&self.data_type, "rollup") {
+            return e;
+        }
+        let start_dt = match chrono::DateTime::parse_from_rfc3339(&self.start_time) {
+            Ok(dt) => dt,
+            Err(e) => return err(&format!("Invalid start_time RFC3339: {e}")),
+        };
+        let end_dt = match chrono::DateTime::parse_from_rfc3339(&self.end_time) {
+            Ok(dt) => dt,
+            Err(e) => return err(&format!("Invalid end_time RFC3339: {e}")),
+        };
+        if end_dt <= start_dt {
+            return err("end_time must be after start_time");
+        }
+        let window_secs = match duration_seconds(&self.window_size) {
+            Some(v) if v >= 1.0 => v,
+            _ => return err("window_size must be a positive duration string of at least 1s"),
+        };
+        let max_days = crate::types::find_type(&self.data_type)
+            .map(|t| t.rollup_range_days)
+            .unwrap_or(90);
+        if (end_dt - start_dt).num_seconds() > i64::from(max_days) * 86_400 {
+            return err(&format!(
+                "rollup range exceeds the {max_days}-day maximum for data type '{}'",
+                self.data_type
+            ));
+        }
+        if let Some(size) = self.page_size {
+            if size == 0 || size > 10000 {
+                return err("page_size must be between 1 and 10000");
+            }
+        }
+        let _ = window_secs;
+        let url = format!(
+            "{}/dataTypes/{}/dataPoints:rollUp",
+            base_for_type(&self.data_type),
+            self.data_type
+        );
         let mut body = json!({
             "range": {
                 "startTime": self.start_time,
@@ -732,6 +1012,9 @@ impl RollUpDataPoints {
             body["pageToken"] = json!(pt);
         }
         if let Some(dsf) = &self.data_source_family {
+            if let Err(e) = validate_data_source_family(dsf) {
+                return err(&e);
+            }
             body["dataSourceFamily"] = json!(dsf);
         }
         match auth.api_post_idempotent(&url, &body).await {
@@ -776,7 +1059,7 @@ pub struct DailyRollUpDataPoints {
     /// Page token
     #[serde(default)]
     pub page_token: Option<String>,
-    /// Data source family (optional)
+    /// Data source family: users/{user}/dataSourceFamilies/{all-sources|google-wearables|google-sources|self-sources}; all-sources is default and user may be me or the numeric Health User ID
     #[serde(default)]
     pub data_source_family: Option<String>,
     /// If true, return the full raw API response. Default false returns simplified output.
@@ -789,7 +1072,11 @@ impl DailyRollUpDataPoints {
         if let Some(e) = check_segment(&self.data_type, "data_type") {
             return e;
         }
-        let url = format!("{BASE}/dataTypes/{}/dataPoints:dailyRollUp", self.data_type);
+        let url = format!(
+            "{}/dataTypes/{}/dataPoints:dailyRollUp",
+            base_for_type(&self.data_type),
+            self.data_type
+        );
         let start = match parse_civil_date(&self.start_date) {
             Ok(d) => d,
             Err(e) => return err(&e),
@@ -798,6 +1085,39 @@ impl DailyRollUpDataPoints {
             Ok(d) => d,
             Err(e) => return err(&e),
         };
+        if let Some(e) = check_operation(&self.data_type, "dailyRollup") {
+            return e;
+        }
+        if end <= start {
+            return err("end_date must be after start_date");
+        }
+        let max_days = crate::types::find_type(&self.data_type)
+            .map(|t| t.rollup_range_days)
+            .unwrap_or(90);
+        let range_days = (end - start).num_days();
+        if range_days > i64::from(max_days) {
+            return err(&format!(
+                "daily rollup range exceeds the {max_days}-day maximum for data type '{}'; split the request into chunks",
+                self.data_type
+            ));
+        }
+        let window_days = self.window_size_days.unwrap_or(1);
+        if window_days == 0 {
+            return err("window_size_days must be positive");
+        }
+        let page_size = self.page_size.unwrap_or(max_days);
+        if page_size == 0 || page_size > max_days {
+            return err(&format!(
+                "page_size must be between 1 and the {max_days}-day maximum for data type '{}'",
+                self.data_type
+            ));
+        }
+        if u64::from(window_days) * u64::from(page_size) > u64::from(max_days) {
+            return err(&format!(
+                "window_size_days * page_size must not exceed {max_days} days for data type '{}'",
+                self.data_type
+            ));
+        }
         let mut body = json!({
             "range": {
                 "start": { "date": date_obj(start) },
@@ -814,6 +1134,9 @@ impl DailyRollUpDataPoints {
             body["pageToken"] = json!(pt);
         }
         if let Some(dsf) = &self.data_source_family {
+            if let Err(e) = validate_data_source_family(dsf) {
+                return err(&e);
+            }
             body["dataSourceFamily"] = json!(dsf);
         }
         match auth.api_post_idempotent(&url, &body).await {
@@ -838,19 +1161,22 @@ impl DailyRollUpDataPoints {
 #[mcp_tool(
     name = "create_data_point",
     title = "Create Data Point",
-    description = "Create a new data point. Supported types: sleep, exercise, weight, height, body-fat, hydration-log, nutrition-log. Provide the DataPoint body as a JSON object. Example for weight: {\"weight\":{\"sampleTime\":{\"physicalTime\":\"2026-07-22T08:00:00Z\",\"utcOffset\":\"0s\"},\"weightGrams\":70000}}",
+    description = "Create a new data point. Writable stable types include sleep, exercise, weight, height, body-fat, hydration-log, nutrition-log, menstrual-period, moods, ovulation-test, and symptoms. Provide the DataPoint body as a JSON object. Example for weight: {\"weight\":{\"sampleTime\":{\"physicalTime\":\"2026-07-22T08:00:00Z\",\"utcOffset\":\"0s\"},\"weightGrams\":70000}}",
     read_only_hint = false,
     destructive_hint = false
 )]
 #[derive(Debug, ::serde::Deserialize, ::serde::Serialize, JsonSchema)]
 pub struct CreateDataPoint {
-    /// Data type ID (kebab-case): sleep, exercise, weight, height, body-fat, hydration-log, nutrition-log
+    /// Data type ID (kebab-case): weight, height, body-fat, sleep, exercise, hydration-log, nutrition-log, menstrual-period, moods, ovulation-test, symptoms
     pub data_type: String,
     /// The DataPoint body as JSON
     pub body: Value,
     /// If true, show the API request that would be made without executing it.
     #[serde(default)]
     pub dry_run: Option<bool>,
+    /// Must be true to execute a real write. Omit or use false for a safe rejection.
+    #[serde(default)]
+    pub confirm_write: Option<bool>,
 }
 
 impl CreateDataPoint {
@@ -858,7 +1184,17 @@ impl CreateDataPoint {
         if let Some(e) = check_segment(&self.data_type, "data_type") {
             return e;
         }
-        let url = format!("{BASE}/dataTypes/{}/dataPoints", self.data_type);
+        if let Some(e) = check_write_allowed(self.confirm_write, self.dry_run) {
+            return e;
+        }
+        if let Some(e) = check_operation(&self.data_type, "create") {
+            return e;
+        }
+        let url = format!(
+            "{}/dataTypes/{}/dataPoints",
+            base_for_type(&self.data_type),
+            self.data_type
+        );
         if self.dry_run.unwrap_or(false) {
             return ok(&json!({
                 "dry_run": true,
@@ -875,6 +1211,82 @@ impl CreateDataPoint {
             Err(e) => api_err(&e),
         }
     }
+}
+
+// ─── nutrition validation ───────────────────────────────────────────────────
+
+const NUTRIENT_TYPES: &[&str] = &[
+    "BIOTIN",
+    "CAFFEINE",
+    "CALCIUM",
+    "CHLORIDE",
+    "CARBOHYDRATES",
+    "CHOLESTEROL",
+    "CHROMIUM",
+    "COPPER",
+    "DIETARY_FIBER",
+    "FOLIC_ACID",
+    "IODINE",
+    "IRON",
+    "MAGNESIUM",
+    "MANGANESE",
+    "MOLYBDENUM",
+    "MONOUNSATURATED_FAT",
+    "NIACIN",
+    "PANTOTHENIC_ACID",
+    "PHOSPHORUS",
+    "POLYUNSATURATED_FAT",
+    "POTASSIUM",
+    "PROTEIN",
+    "RIBOFLAVIN",
+    "SATURATED_FAT",
+    "SELENIUM",
+    "SODIUM",
+    "SUGAR",
+    "THIAMIN",
+    "TRANS_FAT",
+    "UNSATURATED_FAT",
+    "VITAMIN_A",
+    "VITAMIN_B12",
+    "VITAMIN_B6",
+    "VITAMIN_C",
+    "VITAMIN_D",
+    "VITAMIN_E",
+    "VITAMIN_K",
+    "ZINC",
+    "FOLATE",
+];
+
+fn validate_quantity(value: f64, unit: &str) -> Result<(), String> {
+    if !value.is_finite() || value < 0.0 || value > 100000.0 {
+        return Err(format!(
+            "{unit} must be a finite number between 0 and 100000"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_nutrients(value: &Value) -> Result<(), String> {
+    let items = value
+        .as_array()
+        .ok_or_else(|| "nutrients must be a JSON array".to_string())?;
+    for (index, item) in items.iter().enumerate() {
+        let nutrient = item
+            .get("nutrient")
+            .and_then(Value::as_str)
+            .ok_or_else(|| format!("nutrients[{index}].nutrient must be a string"))?;
+        if !NUTRIENT_TYPES.contains(&nutrient) {
+            return Err(format!(
+                "nutrients[{index}].nutrient '{nutrient}' is not a supported Google Health nutrient enum"
+            ));
+        }
+        let grams = item
+            .pointer("/quantity/grams")
+            .and_then(Value::as_f64)
+            .ok_or_else(|| format!("nutrients[{index}].quantity.grams must be a number"))?;
+        validate_quantity(grams, &format!("nutrients[{index}].quantity.grams"))?;
+    }
+    Ok(())
 }
 
 // ─── high-level writing helpers ──────────────────────────────────────────────
@@ -902,6 +1314,9 @@ pub struct AddWeightSample {
     /// If true, show the API request that would be made without executing it.
     #[serde(default)]
     pub dry_run: Option<bool>,
+    /// Must be true to execute a real write. Omit or use false for a safe rejection.
+    #[serde(default)]
+    pub confirm_write: Option<bool>,
 }
 
 impl AddWeightSample {
@@ -938,6 +1353,7 @@ impl AddWeightSample {
             data_type: "weight".into(),
             body,
             dry_run: self.dry_run,
+            confirm_write: self.confirm_write,
         };
         create_tool.call_tool(auth).await
     }
@@ -950,11 +1366,13 @@ impl AddWeightSample {
 #[mcp_tool(
     name = "add_hydration_log",
     title = "Add Hydration Log",
-    description = "Log a hydration event (time of drinking). Note: Google Health API v4 does not support recording volume.",
+    description = "Log a hydration event with amount consumed in milliliters and the drinking time interval.",
     read_only_hint = false
 )]
 #[derive(Debug, ::serde::Deserialize, ::serde::Serialize, JsonSchema)]
 pub struct AddHydrationLog {
+    /// Amount consumed in milliliters (0 to 100000; for example 250 ml is one cup)
+    pub amount_milliliters: f64,
     /// Start timestamp in RFC3339 format (defaults to current time)
     #[serde(default)]
     pub start_time: Option<String>,
@@ -967,10 +1385,19 @@ pub struct AddHydrationLog {
     /// If true, show the API request that would be made without executing it.
     #[serde(default)]
     pub dry_run: Option<bool>,
+    /// Must be true to execute a real write. Omit or use false for a safe rejection.
+    #[serde(default)]
+    pub confirm_write: Option<bool>,
 }
 
 impl AddHydrationLog {
     pub async fn call_tool(&self, auth: &Arc<AuthState>) -> Result<CallToolResult, CallToolError> {
+        if !self.amount_milliliters.is_finite()
+            || self.amount_milliliters < 0.0
+            || self.amount_milliliters > 100000.0
+        {
+            return err("amount_milliliters must be a finite number between 0 and 100000");
+        }
         if let Some(start) = &self.start_time {
             if let Err(e) = chrono::DateTime::parse_from_rfc3339(start) {
                 return err(&format!("Invalid start_time RFC3339: {e}"));
@@ -1006,6 +1433,9 @@ impl AddHydrationLog {
         }
         let body = json!({
             "hydrationLog": {
+                "amountConsumed": {
+                    "milliliters": self.amount_milliliters
+                },
                 "interval": {
                     "startTime": start,
                     "startUtcOffset": offset,
@@ -1018,6 +1448,7 @@ impl AddHydrationLog {
             data_type: "hydration-log".into(),
             body,
             dry_run: self.dry_run,
+            confirm_write: self.confirm_write,
         };
         create_tool.call_tool(auth).await
     }
@@ -1045,6 +1476,9 @@ pub struct AddSleepSession {
     /// If true, show the API request without executing it.
     #[serde(default)]
     pub dry_run: Option<bool>,
+    /// Must be true to execute a real write. Omit or use false for a safe rejection.
+    #[serde(default)]
+    pub confirm_write: Option<bool>,
 }
 
 impl AddSleepSession {
@@ -1081,6 +1515,7 @@ impl AddSleepSession {
             data_type: "sleep".into(),
             body,
             dry_run: self.dry_run,
+            confirm_write: self.confirm_write,
         };
         create_tool.call_tool(auth).await
     }
@@ -1093,7 +1528,7 @@ impl AddSleepSession {
 #[mcp_tool(
     name = "add_exercise_session",
     title = "Add Exercise Session",
-    description = "Log an exercise session (workout). Exercise types: RUNNING, WALKING, CYCLING, STRENGTH_TRAINING, SWIMMING, YOGA, TREADMILL, HIIT, etc. The API does not support titles/notes on exercise sessions.",
+    description = "Log an exercise session (workout). Exercise types: RUNNING, WALKING, CYCLING, STRENGTH_TRAINING, SWIMMING, YOGA, TREADMILL, HIIT, etc. Legacy title/notes are unsupported; optional raw MetricsSummary is passed through.",
     read_only_hint = false
 )]
 #[derive(Debug, ::serde::Deserialize, ::serde::Serialize, JsonSchema)]
@@ -1107,9 +1542,18 @@ pub struct AddExerciseSession {
     /// UTC offset string (e.g. "0s", "3600s"). Default "0s".
     #[serde(default)]
     pub utc_offset: Option<String>,
+    /// Optional display name. Google overrides this for known exercise types; use it mainly for OTHER/custom exercises.
+    #[serde(default)]
+    pub display_name: Option<String>,
+    /// Optional complete upstream MetricsSummary object. If omitted, an empty schema-valid object is sent because metricsSummary is marked required.
+    #[serde(default)]
+    pub metrics_summary: Option<Value>,
     /// If true, show the API request without executing it.
     #[serde(default)]
     pub dry_run: Option<bool>,
+    /// Must be true to execute a real write. Omit or use false for a safe rejection.
+    #[serde(default)]
+    pub confirm_write: Option<bool>,
 }
 
 impl AddExerciseSession {
@@ -1131,10 +1575,38 @@ impl AddExerciseSession {
                 "utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\"",
             );
         }
-        // The API rejects a `title` field on exercise data points (400 "Unknown
-        // name 'title'"), so only type and interval are sent.
+        if let Some(metrics_summary) = &self.metrics_summary {
+            if !metrics_summary.is_object() {
+                return err("metrics_summary must be a complete MetricsSummary JSON object");
+            }
+        }
+        // The API rejects a legacy `title` field, but the current schema marks
+        // displayName and metricsSummary as required. Known exercise types have
+        // displayName overwritten upstream; empty metricsSummary is schema-valid
+        // because every metric inside it is optional.
+        let exercise_type = self.exercise_type.to_uppercase();
+        let display_name = self.display_name.clone().unwrap_or_else(|| {
+            exercise_type
+                .split('_')
+                .filter(|part| !part.is_empty())
+                .map(|part| {
+                    let mut chars = part.chars();
+                    match chars.next() {
+                        Some(first) => {
+                            first.to_uppercase().collect::<String>()
+                                + &chars.as_str().to_lowercase()
+                        }
+                        None => String::new(),
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(" ")
+        });
+        let metrics_summary = self.metrics_summary.clone().unwrap_or_else(|| json!({}));
         let exercise_obj = json!({
-            "exerciseType": self.exercise_type.to_uppercase(),
+            "exerciseType": exercise_type,
+            "displayName": display_name,
+            "metricsSummary": metrics_summary,
             "interval": {
                 "startTime": self.start_time,
                 "startUtcOffset": offset,
@@ -1147,6 +1619,7 @@ impl AddExerciseSession {
             data_type: "exercise".into(),
             body,
             dry_run: self.dry_run,
+            confirm_write: self.confirm_write,
         };
         create_tool.call_tool(auth).await
     }
@@ -1159,7 +1632,7 @@ impl AddExerciseSession {
 #[mcp_tool(
     name = "add_nutrition_log",
     title = "Add Nutrition Log",
-    description = "Log a meal by type and time. The API only supports mealType and interval; nutrient details and food names are not supported.",
+    description = "Log a meal with type, time, optional display name, energy, macronutrients, raw FoodServing passthrough, and detailed nutrients. Nutrient quantities are in grams.",
     read_only_hint = false
 )]
 #[derive(Debug, ::serde::Deserialize, ::serde::Serialize, JsonSchema)]
@@ -1175,9 +1648,36 @@ pub struct AddNutritionLog {
     /// UTC offset string (e.g. "0s", "3600s"). Default "0s".
     #[serde(default)]
     pub utc_offset: Option<String>,
+    /// Display name for an anonymous food log (required unless `food` is provided)
+    #[serde(default)]
+    pub food_display_name: Option<String>,
+    /// Total energy in kilocalories (0 to 100000)
+    #[serde(default)]
+    pub energy_kcal: Option<f64>,
+    /// Energy from fat in kilocalories (0 to 100000)
+    #[serde(default)]
+    pub energy_from_fat_kcal: Option<f64>,
+    /// Total carbohydrate in grams (0 to 100000)
+    #[serde(default)]
+    pub total_carbohydrate_grams: Option<f64>,
+    /// Total fat in grams (0 to 100000)
+    #[serde(default)]
+    pub total_fat_grams: Option<f64>,
+    /// Detailed nutrients as a JSON array: [{"nutrient":"PROTEIN","quantity":{"grams":25}}]. Quantities are measured in grams.
+    #[serde(default)]
+    pub nutrients: Option<Value>,
+    /// Optional complete upstream FoodServing object. `foodMeasurementUnit` must be the exact unit resource string expected by Google Health; it is passed through without inventing one.
+    #[serde(default)]
+    pub serving: Option<Value>,
+    /// Resource name of an identified Food item. Prefer this over anonymous nutrition data when available.
+    #[serde(default)]
+    pub food: Option<String>,
     /// If true, show the API request without executing it.
     #[serde(default)]
     pub dry_run: Option<bool>,
+    /// Must be true to execute a real write. Omit or use false for a safe rejection.
+    #[serde(default)]
+    pub confirm_write: Option<bool>,
 }
 
 impl AddNutritionLog {
@@ -1185,6 +1685,40 @@ impl AddNutritionLog {
         let valid_meals = ["BREAKFAST", "LUNCH", "DINNER", "SNACK"];
         if !valid_meals.contains(&self.meal_type.to_uppercase().as_str()) {
             return err("meal_type must be one of: BREAKFAST, LUNCH, DINNER, SNACK");
+        }
+        if self.food.as_deref().is_none_or(str::is_empty)
+            && self.food_display_name.as_deref().is_none_or(str::is_empty)
+        {
+            return err("either food or food_display_name is required for a nutrition log");
+        }
+        for (value, name) in [
+            (self.energy_kcal, "energy_kcal"),
+            (self.energy_from_fat_kcal, "energy_from_fat_kcal"),
+            (self.total_carbohydrate_grams, "total_carbohydrate_grams"),
+            (self.total_fat_grams, "total_fat_grams"),
+        ] {
+            if let Some(value) = value {
+                if let Err(e) = validate_quantity(value, name) {
+                    return err(&e);
+                }
+            }
+        }
+        if let Some(nutrients) = &self.nutrients {
+            if let Err(e) = validate_nutrients(nutrients) {
+                return err(&e);
+            }
+        }
+        if let Some(serving) = &self.serving {
+            if !serving.is_object() {
+                return err("serving must be a complete FoodServing JSON object");
+            }
+            if serving
+                .get("foodMeasurementUnit")
+                .and_then(Value::as_str)
+                .is_none_or(str::is_empty)
+            {
+                return err("serving.foodMeasurementUnit must be a non-empty string");
+            }
         }
         if let Some(start) = &self.start_time {
             if let Err(e) = chrono::DateTime::parse_from_rfc3339(start) {
@@ -1220,7 +1754,7 @@ impl AddNutritionLog {
             );
         }
 
-        let nutrition_obj = json!({
+        let mut nutrition_obj = json!({
             "mealType": self.meal_type.to_uppercase(),
             "interval": {
                 "startTime": start,
@@ -1229,12 +1763,37 @@ impl AddNutritionLog {
                 "endUtcOffset": offset
             }
         });
+        if let Some(name) = &self.food_display_name {
+            nutrition_obj["foodDisplayName"] = json!(name);
+        }
+        if let Some(food) = &self.food {
+            nutrition_obj["food"] = json!(food);
+        }
+        if let Some(kcal) = self.energy_kcal {
+            nutrition_obj["energy"] = json!({ "kcal": kcal });
+        }
+        if let Some(kcal) = self.energy_from_fat_kcal {
+            nutrition_obj["energyFromFat"] = json!({ "kcal": kcal });
+        }
+        if let Some(grams) = self.total_carbohydrate_grams {
+            nutrition_obj["totalCarbohydrate"] = json!({ "grams": grams });
+        }
+        if let Some(grams) = self.total_fat_grams {
+            nutrition_obj["totalFat"] = json!({ "grams": grams });
+        }
+        if let Some(nutrients) = &self.nutrients {
+            nutrition_obj["nutrients"] = nutrients.clone();
+        }
+        if let Some(serving) = &self.serving {
+            nutrition_obj["serving"] = serving.clone();
+        }
 
         let body = json!({ "nutritionLog": nutrition_obj });
         let create_tool = CreateDataPoint {
             data_type: "nutrition-log".into(),
             body,
             dry_run: self.dry_run,
+            confirm_write: self.confirm_write,
         };
         create_tool.call_tool(auth).await
     }
@@ -1364,6 +1923,7 @@ async fn build_period_summary(auth: &Arc<AuthState>, start: NaiveDate, end: Naiv
                 end_time: None,
                 page_size: Some(25),
                 page_token: page_token.clone(),
+                data_source_family: None,
                 raw: Some(true),
             };
             let sc = match tool.call_tool(&auth_sleep).await {
@@ -1401,6 +1961,7 @@ async fn build_period_summary(auth: &Arc<AuthState>, start: NaiveDate, end: Naiv
             end_time: None,
             page_size: Some(100),
             page_token: None,
+            data_source_family: None,
             raw: Some(true),
         };
         tool.call_tool(&auth_hrv)
@@ -1422,6 +1983,7 @@ async fn build_period_summary(auth: &Arc<AuthState>, start: NaiveDate, end: Naiv
             end_time: None,
             page_size: Some(100),
             page_token: None,
+            data_source_family: None,
             raw: Some(true),
         };
         tool.call_tool(&auth_rhr)
@@ -1729,6 +2291,7 @@ impl GetHrvRecoveryTrend {
             end_time: None,
             page_size: Some(100),
             page_token: None,
+            data_source_family: None,
             raw: Some(true),
         };
 
@@ -1740,6 +2303,7 @@ impl GetHrvRecoveryTrend {
             end_time: None,
             page_size: Some(100),
             page_token: None,
+            data_source_family: None,
             raw: Some(true),
         };
 
@@ -1991,6 +2555,7 @@ impl GetTemperatureSummary {
             end_time: None,
             page_size: Some(100),
             page_token: None,
+            data_source_family: None,
             raw: Some(true),
         };
 
@@ -2003,6 +2568,7 @@ impl GetTemperatureSummary {
             end_time: None,
             page_size: Some(100),
             page_token: None,
+            data_source_family: None,
             raw: Some(true),
         };
 
@@ -2060,6 +2626,12 @@ pub struct PatchDataPoint {
     pub data_point_id: String,
     /// Fields to update as JSON (DataPoint structure)
     pub body: Value,
+    /// If true, show the API request without executing it.
+    #[serde(default)]
+    pub dry_run: Option<bool>,
+    /// Must be true to execute a real write. Omit or use false for a safe rejection.
+    #[serde(default)]
+    pub confirm_write: Option<bool>,
 }
 
 impl PatchDataPoint {
@@ -2070,14 +2642,34 @@ impl PatchDataPoint {
         if let Some(e) = check_point_id(&self.data_point_id) {
             return e;
         }
+        if let Some(e) = check_write_allowed(self.confirm_write, self.dry_run) {
+            return e;
+        }
+        if let Some(e) = check_operation(&self.data_type, "update") {
+            return e;
+        }
         let url = if self.data_point_id.starts_with("users/") {
-            format!("https://health.googleapis.com/v4/{}", self.data_point_id)
+            format!(
+                "https://health.googleapis.com/{}/{}",
+                crate::types::api_version_for_type(&self.data_type),
+                self.data_point_id
+            )
         } else {
             format!(
-                "{BASE}/dataTypes/{}/dataPoints/{}",
-                self.data_type, self.data_point_id
+                "{}/dataTypes/{}/dataPoints/{}",
+                base_for_type(&self.data_type),
+                self.data_type,
+                self.data_point_id
             )
         };
+        if self.dry_run.unwrap_or(false) {
+            return ok(&json!({
+                "dry_run": true,
+                "method": "PATCH",
+                "url": url,
+                "body": self.body,
+            }));
+        }
         match auth.api_patch(&url, &self.body).await {
             Ok(v) => {
                 auth.cache.clear().await;
@@ -2107,6 +2699,12 @@ pub struct DeleteDataPoint {
     pub data_type: String,
     /// Data point ID (from listed data point name or ID)
     pub data_point_id: String,
+    /// If true, show the batchDelete request without executing it.
+    #[serde(default)]
+    pub dry_run: Option<bool>,
+    /// Must be true to execute a real delete. Omit or use false for a safe rejection.
+    #[serde(default)]
+    pub confirm_write: Option<bool>,
 }
 
 impl DeleteDataPoint {
@@ -2128,6 +2726,8 @@ impl DeleteDataPoint {
         let batch_tool = BatchDeleteDataPoints {
             data_type: self.data_type.clone(),
             names: vec![name],
+            dry_run: self.dry_run,
+            confirm_write: self.confirm_write,
         };
         batch_tool.call_tool(auth).await
     }
@@ -2142,7 +2742,7 @@ impl DeleteDataPoint {
 #[mcp_tool(
     name = "batch_delete_data_points",
     title = "Batch Delete Data Points",
-    description = "Delete multiple data points by their full resource names. Max 10000 per request. Supported types: sleep, exercise, weight, height, body-fat, hydration-log, nutrition-log.",
+    description = "Delete multiple data points by their full resource names. Max 10000 per request. Writable stable types include sleep, exercise, weight, height, body-fat, hydration-log, nutrition-log, menstrual-period, moods, ovulation-test, and symptoms.",
     read_only_hint = false,
     destructive_hint = true
 )]
@@ -2152,12 +2752,26 @@ pub struct BatchDeleteDataPoints {
     pub data_type: String,
     /// List of full resource names to delete (e.g. ["users/me/dataTypes/weight/dataPoints/123456"])
     pub names: Vec<String>,
+    /// If true, show the API request without executing it.
+    #[serde(default)]
+    pub dry_run: Option<bool>,
+    /// Must be true to execute a real delete. Omit or use false for a safe rejection.
+    #[serde(default)]
+    pub confirm_write: Option<bool>,
 }
 
 impl BatchDeleteDataPoints {
     pub async fn call_tool(&self, auth: &Arc<AuthState>) -> Result<CallToolResult, CallToolError> {
         if let Some(e) = check_segment(&self.data_type, "data_type") {
             return e;
+        }
+        if let Some(e) = check_write_allowed(self.confirm_write, self.dry_run) {
+            return e;
+        }
+        if self.data_type != "-" {
+            if let Some(e) = check_operation(&self.data_type, "batchDelete") {
+                return e;
+            }
         }
         for name in &self.names {
             if !is_resource_name(name) {
@@ -2166,8 +2780,20 @@ impl BatchDeleteDataPoints {
                 ));
             }
         }
-        let url = format!("{BASE}/dataTypes/{}/dataPoints:batchDelete", self.data_type);
+        let url = format!(
+            "{}/dataTypes/{}/dataPoints:batchDelete",
+            base_for_type(&self.data_type),
+            self.data_type
+        );
         let body = json!({ "names": self.names });
+        if self.dry_run.unwrap_or(false) {
+            return ok(&json!({
+                "dry_run": true,
+                "method": "POST",
+                "url": url,
+                "body": body,
+            }));
+        }
         match auth.api_post_idempotent(&url, &body).await {
             Ok(v) => {
                 auth.cache.clear().await;
@@ -2262,12 +2888,33 @@ impl GetProfile {
 pub struct UpdateProfile {
     /// Profile fields to update as JSON
     pub body: Value,
+    /// If true, show the API request without executing it.
+    #[serde(default)]
+    pub dry_run: Option<bool>,
+    /// Must be true to execute a real write. Omit or use false for a safe rejection.
+    #[serde(default)]
+    pub confirm_write: Option<bool>,
 }
 
 impl UpdateProfile {
     pub async fn call_tool(&self, auth: &Arc<AuthState>) -> Result<CallToolResult, CallToolError> {
-        match auth.api_patch(&format!("{BASE}/profile"), &self.body).await {
-            Ok(v) => ok(&v),
+        if let Some(e) = check_write_allowed(self.confirm_write, self.dry_run) {
+            return e;
+        }
+        let url = format!("{BASE}/profile");
+        if self.dry_run.unwrap_or(false) {
+            return ok(&json!({
+                "dry_run": true,
+                "method": "PATCH",
+                "url": url,
+                "body": self.body,
+            }));
+        }
+        match auth.api_patch(&url, &self.body).await {
+            Ok(v) => {
+                auth.cache.clear().await;
+                ok(&v)
+            }
             Err(e) => api_err(&e),
         }
     }
@@ -2311,15 +2958,33 @@ impl GetSettings {
 pub struct UpdateSettings {
     /// Settings fields to update as JSON
     pub body: Value,
+    /// If true, show the API request without executing it.
+    #[serde(default)]
+    pub dry_run: Option<bool>,
+    /// Must be true to execute a real write. Omit or use false for a safe rejection.
+    #[serde(default)]
+    pub confirm_write: Option<bool>,
 }
 
 impl UpdateSettings {
     pub async fn call_tool(&self, auth: &Arc<AuthState>) -> Result<CallToolResult, CallToolError> {
-        match auth
-            .api_patch(&format!("{BASE}/settings"), &self.body)
-            .await
-        {
-            Ok(v) => ok(&v),
+        if let Some(e) = check_write_allowed(self.confirm_write, self.dry_run) {
+            return e;
+        }
+        let url = format!("{BASE}/settings");
+        if self.dry_run.unwrap_or(false) {
+            return ok(&json!({
+                "dry_run": true,
+                "method": "PATCH",
+                "url": url,
+                "body": self.body,
+            }));
+        }
+        match auth.api_patch(&url, &self.body).await {
+            Ok(v) => {
+                auth.cache.clear().await;
+                ok(&v)
+            }
             Err(e) => api_err(&e),
         }
     }
@@ -3059,11 +3724,20 @@ pub struct DeleteByFilter {
     /// Maximum number of points to delete (default 100, max 10000)
     #[serde(default)]
     pub max_count: Option<u32>,
+    /// If true, list matching resource names without executing any delete.
+    #[serde(default)]
+    pub dry_run: Option<bool>,
+    /// Must be true to execute real deletes. Omit or use false for a safe rejection.
+    #[serde(default)]
+    pub confirm_write: Option<bool>,
 }
 
 impl DeleteByFilter {
     pub async fn call_tool(&self, auth: &Arc<AuthState>) -> Result<CallToolResult, CallToolError> {
         if let Some(e) = check_segment(&self.data_type, "data_type") {
+            return e;
+        }
+        if let Some(e) = check_write_allowed(self.confirm_write, self.dry_run) {
             return e;
         }
         let max_count = self.max_count.unwrap_or(100).clamp(1, 10000) as usize;
@@ -3087,6 +3761,7 @@ impl DeleteByFilter {
                     },
                 ),
                 page_token: page_token.clone(),
+                data_source_family: None,
                 raw: Some(true),
             };
             let sc = match list_tool.call_tool(auth).await {
@@ -3125,12 +3800,23 @@ impl DeleteByFilter {
             }));
         }
 
+        if self.dry_run.unwrap_or(false) {
+            return ok(&json!({
+                "dry_run": true,
+                "matched_count": names.len(),
+                "names": names,
+                "message": "No data was deleted. Call again with dry_run=false, confirm_write=true, and GOOGLE_HEALTH_ENABLE_WRITES=true to execute.",
+            }));
+        }
+
         // Phase 2: batch delete in chunks of up to 10000 (API limit).
         let mut total_deleted = 0usize;
         for chunk in names.chunks(10000) {
             let batch_tool = BatchDeleteDataPoints {
                 data_type: self.data_type.clone(),
                 names: chunk.to_vec(),
+                dry_run: Some(false),
+                confirm_write: self.confirm_write,
             };
             match batch_tool.call_tool(auth).await {
                 Ok(_) => total_deleted += chunk.len(),
@@ -3247,6 +3933,128 @@ mod tests {
     }
 
     #[test]
+    fn test_filter_validation_rejects_common_invalid_shapes() {
+        assert!(validate_filter("steps", "steps.interval.start_time >= \"2026-07-26T00:00:00Z\" AND steps.interval.start_time < \"2026-07-27T00:00:00Z\"").is_ok());
+        assert!(validate_filter("steps", "steps.interval.start_time >= \"2026-07-26T00:00:00Z\" OR steps.interval.start_time < \"2026-07-27T00:00:00Z\"").is_err());
+        assert!(validate_filter(
+            "heart-rate",
+            "heart-rate.sample_time.physical_time >= \"2026-07-26T00:00:00Z\""
+        )
+        .is_err());
+        assert!(validate_filter(
+            "heart-rate",
+            "steps.sample_time.physical_time >= \"2026-07-26T00:00:00Z\""
+        )
+        .is_err());
+        assert!(validate_filter("heart-rate", "heart_rate.sample_time.physical_time >= \"2026-07-26T00:00:00Z\" AND heart_rate.sample_time.physical_time <= \"2026-07-27T00:00:00Z\"").is_err());
+        assert!(validate_filter("steps", "steps.interval.start_time >= \"2026-07-26T00:00:00Z\" AND steps.interval.civil_start_time.date >= \"2026-07-26\"").is_err());
+        assert!(validate_filter("food", "food.displayName = \"rice\"").is_err());
+    }
+
+    #[test]
+    fn test_page_and_operation_validation() {
+        assert!(validate_page_size("sleep", Some(25)).is_ok());
+        assert!(validate_page_size("sleep", Some(26)).is_err());
+        assert!(validate_page_size("steps", Some(10000)).is_ok());
+        assert!(validate_page_size("steps", Some(10001)).is_err());
+        assert!(check_operation("floors", "list").is_some());
+        assert!(check_operation("speed", "rollup").is_none());
+        assert!(check_operation("moods", "create").is_none());
+        assert!(check_operation("moods", "list").is_some());
+    }
+
+    #[test]
+    fn test_duration_seconds_validation() {
+        assert_eq!(duration_seconds("1s"), Some(1.0));
+        assert_eq!(duration_seconds("1.5s"), Some(1.5));
+        assert_eq!(duration_seconds("-1s"), Some(-1.0));
+        assert_eq!(duration_seconds("1"), None);
+        assert_eq!(duration_seconds("s"), None);
+        assert_eq!(duration_seconds("NaNs"), None);
+    }
+
+    #[tokio::test]
+    async fn test_write_dry_run_and_rich_nutrition_body() {
+        let auth = crate::auth::AuthState::new("id".into(), "secret".into(), "refresh".into());
+        let hydration = AddHydrationLog {
+            amount_milliliters: 250.0,
+            start_time: Some("2026-07-26T08:00:00Z".into()),
+            end_time: Some("2026-07-26T08:01:00Z".into()),
+            utc_offset: Some("0s".into()),
+            dry_run: Some(true),
+            confirm_write: None,
+        };
+        let res = hydration.call_tool(&auth).await.expect("dry run succeeds");
+        let body = res.structured_content.expect("structured dry run");
+        assert_eq!(body["dry_run"], true);
+        assert_eq!(
+            body["body"]["hydrationLog"]["amountConsumed"]["milliliters"],
+            250.0
+        );
+
+        let nutrition = AddNutritionLog {
+            meal_type: "LUNCH".into(),
+            start_time: Some("2026-07-26T12:00:00Z".into()),
+            end_time: Some("2026-07-26T12:30:00Z".into()),
+            utc_offset: Some("0s".into()),
+            food_display_name: Some("synthetic rice bowl".into()),
+            energy_kcal: Some(500.0),
+            energy_from_fat_kcal: Some(120.0),
+            total_carbohydrate_grams: Some(60.0),
+            total_fat_grams: Some(13.0),
+            nutrients: Some(json!([{ "nutrient": "PROTEIN", "quantity": { "grams": 25.0 } }])),
+            serving: Some(json!({
+                "amount": 1.0,
+                "foodMeasurementUnit": "users/me/dataTypes/food-measurement-unit/dataPoints/synthetic-unit"
+            })),
+            food: None,
+            dry_run: Some(true),
+            confirm_write: None,
+        };
+        let res = nutrition.call_tool(&auth).await.expect("nutrition dry run");
+        let body = res
+            .structured_content
+            .expect("structured nutrition dry run");
+        let log = &body["body"]["nutritionLog"];
+        assert_eq!(log["foodDisplayName"], "synthetic rice bowl");
+        assert_eq!(log["energy"]["kcal"], 500.0);
+        assert_eq!(log["nutrients"][0]["nutrient"], "PROTEIN");
+        assert_eq!(log["serving"]["amount"], 1.0);
+        assert_eq!(
+            log["serving"]["foodMeasurementUnit"],
+            "users/me/dataTypes/food-measurement-unit/dataPoints/synthetic-unit"
+        );
+    }
+
+    #[tokio::test]
+    async fn test_exercise_dry_run_schema_shape() {
+        let auth = crate::auth::AuthState::new("id".into(), "secret".into(), "refresh".into());
+        let exercise = AddExerciseSession {
+            exercise_type: "strength_training".into(),
+            start_time: "2026-01-01T18:00:00Z".into(),
+            end_time: "2026-01-01T18:45:00Z".into(),
+            utc_offset: Some("0s".into()),
+            display_name: None,
+            metrics_summary: None,
+            dry_run: Some(true),
+            confirm_write: None,
+        };
+        let res = exercise.call_tool(&auth).await.expect("exercise dry run");
+        let body = res.structured_content.expect("structured exercise dry run");
+        let point = &body["body"]["exercise"];
+        assert_eq!(point["exerciseType"], "STRENGTH_TRAINING");
+        assert_eq!(point["displayName"], "Strength Training");
+        assert_eq!(point["metricsSummary"], json!({}));
+    }
+
+    #[test]
+    fn test_write_confirmation_guard_without_environment() {
+        assert!(check_write_allowed(None, Some(true)).is_none());
+        assert!(check_write_allowed(None, Some(false)).is_some());
+        assert!(check_write_allowed(Some(false), None).is_some());
+    }
+
+    #[test]
     fn test_sync_data_points_build_filter() {
         let f1 = SyncDataPoints::build_filter("heart-rate", "2026-07-26T00:00:00Z", None);
         assert_eq!(
@@ -3266,5 +4074,61 @@ mod tests {
 
         let f4 = SyncDataPoints::build_filter("daily-resting-heart-rate", "2026-07-26", None);
         assert_eq!(f4, "daily_resting_heart_rate.date >= \"2026-07-26\"");
+    }
+    #[test]
+    fn test_sync_filter_uses_registry_time_fields() {
+        assert_eq!(
+            SyncDataPoints::build_filter("speed", "2026-01-01T00:00:00Z", Some("2026-01-02T00:00:00Z")),
+            "speed.sample_time.physical_time >= \"2026-01-01T00:00:00Z\" AND speed.sample_time.physical_time < \"2026-01-02T00:00:00Z\""
+        );
+        assert_eq!(
+            SyncDataPoints::build_filter("mindfulness-session", "2026-01-01T00:00:00Z", None),
+            "mindfulness_session.interval.civil_start_time >= \"2026-01-01\""
+        );
+        assert_eq!(
+            SyncDataPoints::build_filter("exercise", "2026-01-01T12:00:00Z", Some("2026-01-02T12:00:00Z")),
+            "exercise.interval.civil_start_time >= \"2026-01-01\" AND exercise.interval.civil_start_time < \"2026-01-02\""
+        );
+    }
+    #[test]
+    fn test_ecg_filter_rejects_upper_bound() {
+        assert!(validate_filter(
+            "electrocardiogram",
+            "electrocardiogram.interval.start_time >= \"2026-01-01T00:00:00Z\" AND electrocardiogram.interval.start_time < \"2026-01-02T00:00:00Z\""
+        )
+        .unwrap_err()
+        .contains("only >="));
+    }
+    #[test]
+    fn test_sleep_filter_or_exception() {
+        assert!(
+            validate_filter(
+                "sleep",
+                "sleep.interval.end_time >= \"2026-01-01T00:00:00Z\" OR sleep.interval.end_time < \"2026-01-02T00:00:00Z\""
+            )
+            .is_ok()
+        );
+        assert!(
+            validate_filter(
+                "steps",
+                "steps.interval.start_time >= \"2026-01-01T00:00:00Z\" OR steps.interval.start_time < \"2026-01-02T00:00:00Z\""
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn test_data_source_family_validation() {
+        assert!(validate_data_source_family("google-sources").is_err());
+        assert!(validate_list_data_source_family(
+            "sleep",
+            "users/me/dataSourceFamilies/google-sources"
+        )
+        .is_err());
+        assert!(validate_list_data_source_family(
+            "steps",
+            "users/me/dataSourceFamilies/self-sources"
+        )
+        .is_ok());
     }
 }

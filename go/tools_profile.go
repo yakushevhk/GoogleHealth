@@ -59,11 +59,20 @@ func getProfileHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallT
 // updateProfileHandler patches profile fields supplied as a free-form JSON object.
 func updateProfileHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
-	bodyArg := req.GetArguments()["body"]
-	resp, err := auth.APIPatch(fmt.Sprintf("%s/profile", base), bodyArg)
+	args := req.GetArguments()
+	bodyArg := args["body"]
+	if r := checkWriteAllowed(args); r != nil {
+		return r, nil
+	}
+	apiURL := fmt.Sprintf("%s/profile", base)
+	if dryRun, _ := args["dry_run"].(bool); dryRun {
+		return okResult(map[string]interface{}{"dry_run": true, "method": "PATCH", "url": apiURL, "body": bodyArg})
+	}
+	resp, err := auth.APIPatch(apiURL, bodyArg)
 	if err != nil {
 		return apiErr(err.Error())
 	}
+	auth.Cache.Clear()
 	var v map[string]interface{}
 	json.Unmarshal(resp, &v)
 	return okResult(v)
@@ -88,11 +97,20 @@ func getSettingsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.Call
 // updateSettingsHandler patches settings and clears cached responses because units affect interpretation.
 func updateSettingsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
-	bodyArg := req.GetArguments()["body"]
-	resp, err := auth.APIPatch(fmt.Sprintf("%s/settings", base), bodyArg)
+	args := req.GetArguments()
+	bodyArg := args["body"]
+	if r := checkWriteAllowed(args); r != nil {
+		return r, nil
+	}
+	apiURL := fmt.Sprintf("%s/settings", base)
+	if dryRun, _ := args["dry_run"].(bool); dryRun {
+		return okResult(map[string]interface{}{"dry_run": true, "method": "PATCH", "url": apiURL, "body": bodyArg})
+	}
+	resp, err := auth.APIPatch(apiURL, bodyArg)
 	if err != nil {
 		return apiErr(err.Error())
 	}
+	auth.Cache.Clear()
 	var v map[string]interface{}
 	json.Unmarshal(resp, &v)
 	return okResult(v)

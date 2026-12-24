@@ -79,11 +79,12 @@ Get daily time series for a health metric over a date range. Returns per-day agg
 
 ### `list_data_points` (read-only)
 
-List data points for any Google Health data type. Filter syntax depends on record type: Interval types use '{type}.interval.start_time >= "RFC3339" AND {type}.interval.start_time < "RFC3339"'; Sample types use '{type}.sample_time.physical_time >= "RFC3339"'; Daily types use '{type}.date >= "YYYY-MM-DD"'; Sleep uses 'sleep.interval.end_time'; Exercise/hydration-log/nutrition-log/irregular-rhythm-notification use '{type}.interval.civil_start_time >= "YYYY-MM-DD"'; ECG uses 'electrocardiogram.interval.start_time >= "RFC3339"' (only >=). In filters use snake_case (heart_rate), in data_type use kebab-case (heart-rate). Types without list support: floors, calories-in-heart-rate-zone, total-calories (use rollup instead). food and food-measurement-unit do not support filters. TIP: Use list_data_types to discover available types. Use dailyRollUp for steps/distance/floors totals (list returns intervals without values).
+List data points for any Google Health data type. Filter syntax depends on record type: Interval types use '{type}.interval.start_time >= "RFC3339" AND {type}.interval.start_time < "RFC3339"'; Sample types use '{type}.sample_time.physical_time >= "RFC3339"'; Daily types use '{type}.date >= "YYYY-MM-DD"'; Sleep uses 'sleep.interval.end_time'; Exercise/hydration-log/nutrition-log/irregular-rhythm-notification/mindfulness-session use '{type}.interval.civil_start_time >= "YYYY-MM-DD"'; ECG uses 'electrocardiogram.interval.start_time >= "RFC3339"' (only >=). In filters use snake_case (heart_rate), in data_type use kebab-case (heart-rate). Types without list support: floors, calories-in-heart-rate-zone, total-calories (rollup-only) and menstrual-period, moods, ovulation-test, symptoms (write-only). food and food-measurement-unit do not support filters. v4beta types are routed automatically. TIP: Use list_data_types to discover available types. Use dailyRollUp for steps/distance/floors totals (list returns intervals without values).
 
 | Parameter | Type | Required | Description |
 |-----------|------|:--------:|-------------|
-| `data_type` | `string` | yes | Data type ID (kebab-case): steps, sleep, heart-rate, active-energy-burned, oxygen-saturation, distance, exercise, weight, height, body-fat, blood-glucose, core-body-temperature, heart-rate-variability, daily-resting-heart-rate, daily-heart-rate-variability, daily-heart-rate-zones, daily-oxygen-saturation, daily-respiratory-rate, daily-sleep-temperature-derivations, daily-vo2-max, vo2-max, run-vo2-max, active-minutes, active-zone-minutes, activity-level, altitude, electrocardiogram, food, food-measurement-unit, hydration-log, irregular-rhythm-notification, nutrition-log, respiratory-rate-sleep-summary, sedentary-period, swim-lengths-data, time-in-heart-rate-zone |
+| `data_source_family` | `string or null` | no | Data source family: users/{user}/dataSourceFamilies/{all-sources\|google-wearables\|google-sources\|self-sources}; all-sources is default and user may be me or the numeric Health User ID. Not supported for sleep, food, or food-measurement-unit. |
+| `data_type` | `string` | yes | Data type ID (kebab-case). Use list_data_types to discover the current catalog; stable v4 and beta v4beta types are routed automatically. |
 | `end_time` | `string or null` | no | Optional end time (RFC3339 or YYYY-MM-DD). Used with start_time. |
 | `filter` | `string or null` | no | Filter expression (AIP-160 syntax). Leave empty for types that don't support filters (food, food-measurement-unit). If provided, overrides any auto-built filter from start_time/end_time. |
 | `page_size` | `integer or null` | no | Page size (default 1440, max 10000; exercise/sleep max 25) |
@@ -107,7 +108,7 @@ Reconcile (deduplicate/merge) data points for a data type. Same filter syntax as
 
 | Parameter | Type | Required | Description |
 |-----------|------|:--------:|-------------|
-| `data_source_family` | `string or null` | no | Data source family: users/me/dataSourceFamilies/all-sources (default), users/me/dataSourceFamilies/google-wearables, users/me/dataSourceFamilies/google-sources |
+| `data_source_family` | `string or null` | no | Data source family: users/{user}/dataSourceFamilies/{all-sources\|google-wearables\|google-sources\|self-sources}; all-sources is default and user may be me or the numeric Health User ID |
 | `data_type` | `string` | yes | Data type ID (kebab-case) |
 | `filter` | `string or null` | no | Filter expression (same syntax as list) |
 | `page_size` | `integer or null` | no | Page size |
@@ -120,7 +121,7 @@ Perform incremental synchronization (Delta Sync) for a data type using the recon
 
 | Parameter | Type | Required | Description |
 |-----------|------|:--------:|-------------|
-| `data_source_family` | `string or null` | no | Data source family filter (optional) |
+| `data_source_family` | `string or null` | no | Data source family: users/{user}/dataSourceFamilies/{all-sources\|google-wearables\|google-sources\|self-sources}; all-sources is default and user may be me or the numeric Health User ID |
 | `data_type` | `string` | yes | Data type ID (kebab-case), e.g. steps, heart-rate, sleep, weight |
 | `page_size` | `integer or null` | no | Page size for pagination |
 | `page_token` | `string or null` | no | Page token for pagination |
@@ -134,8 +135,8 @@ Aggregate data points into time buckets. Body: range (Interval with startTime/en
 
 | Parameter | Type | Required | Description |
 |-----------|------|:--------:|-------------|
-| `data_source_family` | `string or null` | no | Data source family (optional) |
-| `data_type` | `string` | yes | Data type ID (kebab-case): steps, heart-rate, active-energy-burned, distance, weight, altitude, body-fat, floors, total-calories, active-zone-minutes, sedentary-period, run-vo2-max, calories-in-heart-rate-zone, activity-level, nutrition-log, hydration-log, time-in-heart-rate-zone, active-minutes, swim-lengths-data, core-body-temperature, blood-glucose |
+| `data_source_family` | `string or null` | no | Data source family: users/{user}/dataSourceFamilies/{all-sources\|google-wearables\|google-sources\|self-sources}; all-sources is default and user may be me or the numeric Health User ID |
+| `data_type` | `string` | yes | Data type ID (kebab-case): steps, active-energy-burned, distance, active-minutes, active-zone-minutes, altitude, sedentary-period, swim-lengths-data, time-in-heart-rate-zone, heart-rate, weight, body-fat, blood-glucose, core-body-temperature, run-vo2-max, running-vertical-oscillation, stride-length, step-cadence, speed, mindfulness-session, hydration-log, nutrition-log, floors, total-calories, calories-in-heart-rate-zone |
 | `end_time` | `string` | yes | Range end time (RFC3339, e.g. 2026-07-22T00:00:00Z) |
 | `page_size` | `integer or null` | no | Page size (default 1440, max 10000) |
 | `page_token` | `string or null` | no | Page token |
@@ -149,7 +150,7 @@ Aggregate data points into daily buckets using civil (local) time. Range uses da
 
 | Parameter | Type | Required | Description |
 |-----------|------|:--------:|-------------|
-| `data_source_family` | `string or null` | no | Data source family (optional) |
+| `data_source_family` | `string or null` | no | Data source family: users/{user}/dataSourceFamilies/{all-sources\|google-wearables\|google-sources\|self-sources}; all-sources is default and user may be me or the numeric Health User ID |
 | `data_type` | `string` | yes | Data type ID (kebab-case): same as rollup |
 | `end_date` | `string` | yes | End date (YYYY-MM-DD, exclusive) |
 | `page_size` | `integer or null` | no | Page size |
@@ -162,12 +163,13 @@ Aggregate data points into daily buckets using civil (local) time. Range uses da
 
 ### `create_data_point`
 
-Create a new data point. Supported types: sleep, exercise, weight, height, body-fat, hydration-log, nutrition-log. Provide the DataPoint body as a JSON object. Example for weight: {"weight":{"sampleTime":{"physicalTime":"2026-07-22T08:00:00Z","utcOffset":"0s"},"weightGrams":70000}}
+Create a new data point. Writable stable types include sleep, exercise, weight, height, body-fat, hydration-log, nutrition-log, menstrual-period, moods, ovulation-test, and symptoms. Provide the DataPoint body as a JSON object. Example for weight: {"weight":{"sampleTime":{"physicalTime":"2026-07-22T08:00:00Z","utcOffset":"0s"},"weightGrams":70000}}
 
 | Parameter | Type | Required | Description |
 |-----------|------|:--------:|-------------|
 | `body` | `any` | yes | The DataPoint body as JSON |
-| `data_type` | `string` | yes | Data type ID (kebab-case): sleep, exercise, weight, height, body-fat, hydration-log, nutrition-log |
+| `confirm_write` | `boolean or null` | no | Must be true to execute a real write. Omit or use false for a safe rejection. |
+| `data_type` | `string` | yes | Data type ID (kebab-case): weight, height, body-fat, sleep, exercise, hydration-log, nutrition-log, menstrual-period, moods, ovulation-test, symptoms |
 | `dry_run` | `boolean or null` | no | If true, show the API request that would be made without executing it. |
 
 ### `add_weight_sample`
@@ -176,6 +178,7 @@ Add a weight measurement in kg.
 
 | Parameter | Type | Required | Description |
 |-----------|------|:--------:|-------------|
+| `confirm_write` | `boolean or null` | no | Must be true to execute a real write. Omit or use false for a safe rejection. |
 | `dry_run` | `boolean or null` | no | If true, show the API request that would be made without executing it. |
 | `timestamp` | `string or null` | no | Timestamp in RFC3339 format (defaults to current time if omitted) |
 | `utc_offset` | `string or null` | no | UTC offset string (e.g. "0s", "3600s"). Default "0s". |
@@ -183,10 +186,12 @@ Add a weight measurement in kg.
 
 ### `add_hydration_log`
 
-Log a hydration event (time of drinking). Note: Google Health API v4 does not support recording volume.
+Log a hydration event with amount consumed in milliliters and the drinking time interval.
 
 | Parameter | Type | Required | Description |
 |-----------|------|:--------:|-------------|
+| `amount_milliliters` | `number` | yes | Amount consumed in milliliters (0 to 100000; for example 250 ml is one cup) |
+| `confirm_write` | `boolean or null` | no | Must be true to execute a real write. Omit or use false for a safe rejection. |
 | `dry_run` | `boolean or null` | no | If true, show the API request that would be made without executing it. |
 | `end_time` | `string or null` | no | End timestamp in RFC3339 format (defaults to start_time) |
 | `start_time` | `string or null` | no | Start timestamp in RFC3339 format (defaults to current time) |
@@ -198,6 +203,7 @@ Log a sleep session specifying start and end times. The API does not support tit
 
 | Parameter | Type | Required | Description |
 |-----------|------|:--------:|-------------|
+| `confirm_write` | `boolean or null` | no | Must be true to execute a real write. Omit or use false for a safe rejection. |
 | `dry_run` | `boolean or null` | no | If true, show the API request without executing it. |
 | `end_time` | `string` | yes | End timestamp in RFC3339 format (e.g. 2026-07-26T07:00:00Z) |
 | `start_time` | `string` | yes | Start timestamp in RFC3339 format (e.g. 2026-07-25T23:00:00Z) |
@@ -205,26 +211,38 @@ Log a sleep session specifying start and end times. The API does not support tit
 
 ### `add_exercise_session`
 
-Log an exercise session (workout). Exercise types: RUNNING, WALKING, CYCLING, STRENGTH_TRAINING, SWIMMING, YOGA, TREADMILL, HIIT, etc. The API does not support titles/notes on exercise sessions.
+Log an exercise session (workout). Exercise types: RUNNING, WALKING, CYCLING, STRENGTH_TRAINING, SWIMMING, YOGA, TREADMILL, HIIT, etc. Legacy title/notes are unsupported; optional raw MetricsSummary is passed through.
 
 | Parameter | Type | Required | Description |
 |-----------|------|:--------:|-------------|
+| `confirm_write` | `boolean or null` | no | Must be true to execute a real write. Omit or use false for a safe rejection. |
+| `display_name` | `string or null` | no | Optional display name. Google overrides this for known exercise types; use it mainly for OTHER/custom exercises. |
 | `dry_run` | `boolean or null` | no | If true, show the API request without executing it. |
 | `end_time` | `string` | yes | End timestamp in RFC3339 format (e.g. 2026-07-26T10:30:00Z) |
 | `exercise_type` | `string` | yes | Exercise type (e.g. RUNNING, WALKING, CYCLING, STRENGTH_TRAINING, SWIMMING) |
+| `metrics_summary` | `any` | no | Optional complete upstream MetricsSummary object. If omitted, an empty schema-valid object is sent because metricsSummary is marked required. |
 | `start_time` | `string` | yes | Start timestamp in RFC3339 format (e.g. 2026-07-26T10:00:00Z) |
 | `utc_offset` | `string or null` | no | UTC offset string (e.g. "0s", "3600s"). Default "0s". |
 
 ### `add_nutrition_log`
 
-Log a meal by type and time. The API only supports mealType and interval; nutrient details and food names are not supported.
+Log a meal with type, time, optional display name, energy, macronutrients, raw FoodServing passthrough, and detailed nutrients. Nutrient quantities are in grams.
 
 | Parameter | Type | Required | Description |
 |-----------|------|:--------:|-------------|
+| `confirm_write` | `boolean or null` | no | Must be true to execute a real write. Omit or use false for a safe rejection. |
 | `dry_run` | `boolean or null` | no | If true, show the API request without executing it. |
 | `end_time` | `string or null` | no | End timestamp in RFC3339 format (defaults to start_time + 30min) |
+| `energy_from_fat_kcal` | `number or null` | no | Energy from fat in kilocalories (0 to 100000) |
+| `energy_kcal` | `number or null` | no | Total energy in kilocalories (0 to 100000) |
+| `food` | `string or null` | no | Resource name of an identified Food item. Prefer this over anonymous nutrition data when available. |
+| `food_display_name` | `string or null` | no | Display name for an anonymous food log (required unless `food` is provided) |
 | `meal_type` | `string` | yes | Meal type: BREAKFAST, LUNCH, DINNER, SNACK |
+| `nutrients` | `any` | no | Detailed nutrients as a JSON array: [{"nutrient":"PROTEIN","quantity":{"grams":25}}]. Quantities are measured in grams. |
+| `serving` | `any` | no | Optional complete upstream FoodServing object. `foodMeasurementUnit` must be the exact unit resource string expected by Google Health; it is passed through without inventing one. |
 | `start_time` | `string or null` | no | Start timestamp in RFC3339 format (defaults to current time) |
+| `total_carbohydrate_grams` | `number or null` | no | Total carbohydrate in grams (0 to 100000) |
+| `total_fat_grams` | `number or null` | no | Total fat in grams (0 to 100000) |
 | `utc_offset` | `string or null` | no | UTC offset string (e.g. "0s", "3600s"). Default "0s". |
 
 ### `patch_data_point`
@@ -234,8 +252,10 @@ Update an existing data point. Provide data type, data point ID, and the fields 
 | Parameter | Type | Required | Description |
 |-----------|------|:--------:|-------------|
 | `body` | `any` | yes | Fields to update as JSON (DataPoint structure) |
+| `confirm_write` | `boolean or null` | no | Must be true to execute a real write. Omit or use false for a safe rejection. |
 | `data_point_id` | `string` | yes | Data point ID |
 | `data_type` | `string` | yes | Data type ID (kebab-case) |
+| `dry_run` | `boolean or null` | no | If true, show the API request without executing it. |
 
 ## Deletes
 
@@ -245,16 +265,20 @@ Delete a single data point by its data type and data point ID.
 
 | Parameter | Type | Required | Description |
 |-----------|------|:--------:|-------------|
+| `confirm_write` | `boolean or null` | no | Must be true to execute a real delete. Omit or use false for a safe rejection. |
 | `data_point_id` | `string` | yes | Data point ID (from listed data point name or ID) |
 | `data_type` | `string` | yes | Data type ID (kebab-case) |
+| `dry_run` | `boolean or null` | no | If true, show the batchDelete request without executing it. |
 
 ### `batch_delete_data_points` (destructive)
 
-Delete multiple data points by their full resource names. Max 10000 per request. Supported types: sleep, exercise, weight, height, body-fat, hydration-log, nutrition-log.
+Delete multiple data points by their full resource names. Max 10000 per request. Writable stable types include sleep, exercise, weight, height, body-fat, hydration-log, nutrition-log, menstrual-period, moods, ovulation-test, and symptoms.
 
 | Parameter | Type | Required | Description |
 |-----------|------|:--------:|-------------|
+| `confirm_write` | `boolean or null` | no | Must be true to execute a real delete. Omit or use false for a safe rejection. |
 | `data_type` | `string` | yes | Data type ID (kebab-case), or '-' for cross-type delete |
+| `dry_run` | `boolean or null` | no | If true, show the API request without executing it. |
 | `names` | `array` | yes | List of full resource names to delete (e.g. ["users/me/dataTypes/weight/dataPoints/123456"]) |
 
 ### `delete_by_filter` (destructive)
@@ -263,7 +287,9 @@ Delete all data points matching a filter. Use with caution - this is destructive
 
 | Parameter | Type | Required | Description |
 |-----------|------|:--------:|-------------|
+| `confirm_write` | `boolean or null` | no | Must be true to execute real deletes. Omit or use false for a safe rejection. |
 | `data_type` | `string` | yes | Data type (kebab-case) |
+| `dry_run` | `boolean or null` | no | If true, list matching resource names without executing any delete. |
 | `filter` | `string` | yes | AIP-160 filter expression |
 | `max_count` | `integer or null` | no | Maximum number of points to delete (default 100, max 10000) |
 
@@ -282,6 +308,8 @@ Update the user's Google Health profile fields. Provide fields as a JSON object.
 | Parameter | Type | Required | Description |
 |-----------|------|:--------:|-------------|
 | `body` | `any` | yes | Profile fields to update as JSON |
+| `confirm_write` | `boolean or null` | no | Must be true to execute a real write. Omit or use false for a safe rejection. |
+| `dry_run` | `boolean or null` | no | If true, show the API request without executing it. |
 
 ### `get_settings` (read-only)
 
@@ -296,6 +324,8 @@ Update the user's Google Health settings. Provide fields as a JSON object.
 | Parameter | Type | Required | Description |
 |-----------|------|:--------:|-------------|
 | `body` | `any` | yes | Settings fields to update as JSON |
+| `confirm_write` | `boolean or null` | no | Must be true to execute a real write. Omit or use false for a safe rejection. |
+| `dry_run` | `boolean or null` | no | If true, show the API request without executing it. |
 
 ### `get_identity` (read-only)
 
@@ -336,11 +366,11 @@ Export an exercise data point as TCX (Training Center XML). Requires both activi
 
 ### `list_data_types` (read-only)
 
-List all 39 supported Google Health API v4 data types with their categories, supported operations, and key fields. Use this to discover what data is available before calling other tools.
+List all 50 catalogued Google Health API v4/v4beta data types with their categories, supported operations, API channel, key fields, and OAuth scopes. Use this to discover what data is available before calling other tools.
 
 | Parameter | Type | Required | Description |
 |-----------|------|:--------:|-------------|
-| `category` | `string or null` | no | Optional category filter (activity, cardiac, body, sleep, nutrition, respiratory, oxygen, temperature, clinical) |
+| `category` | `string or null` | no | Optional category filter (activity, cardiac, body, sleep, nutrition, respiratory, oxygen, temperature, clinical, mindfulness, reproductive, symptoms) |
 
 ### `describe_data_type` (read-only)
 

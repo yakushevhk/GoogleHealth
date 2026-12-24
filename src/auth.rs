@@ -64,6 +64,18 @@ impl ResponseCache {
     }
 }
 
+/// Add bounded random jitter to exponential backoff and honor an upstream
+/// Retry-After hint when it is larger. Precision is not security-sensitive;
+/// jitter only prevents synchronized retry storms.
+fn jittered_delay_ms(base_ms: u64, retry_after_ms: Option<u64>) -> u64 {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.subsec_nanos() as u64)
+        .unwrap_or(0);
+    let jittered = base_ms.saturating_add(nanos % base_ms.max(1));
+    jittered.max(retry_after_ms.unwrap_or(0))
+}
+
 /// Shared OAuth and HTTP state used by all MCP tool handlers.
 ///
 /// `AuthState` is immutable configuration plus a small amount of synchronized runtime
@@ -200,7 +212,7 @@ impl AuthState {
         url: &str,
         token: &str,
         payload: Option<&Value>,
-    ) -> Result<(u16, Value), String> {
+    ) -> Result<(u16, Value, Option<u64>), String> {
         let mut req = self
             .http
             .request(method, url)
@@ -210,10 +222,17 @@ impl AuthState {
         }
         let resp = req.send().await.map_err(|e| e.to_string())?;
         let status = resp.status().as_u16();
+        // Retry-After is normally seconds; HTTP-date form is left to the bounded backoff.
+        let retry_after_ms = resp
+            .headers()
+            .get("retry-after")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .map(|seconds| seconds.saturating_mul(1000).min(30_000));
         // Read text first: Google sometimes returns non-JSON error pages.
         let text = resp.text().await.map_err(|e| e.to_string())?;
         let body = serde_json::from_str(&text).unwrap_or_else(|_| json!({ "rawBody": text }));
-        Ok((status, body))
+        Ok((status, body, retry_after_ms))
     }
 
     /// 401 → refresh once → retry. 429/5xx/network retries are limited to
@@ -233,20 +252,21 @@ impl AuthState {
                 Err(e) => {
                     last_err = e;
                     if let Some(&ms) = RETRY_DELAYS_MS.get(attempt) {
-                        tokio::time::sleep(Duration::from_millis(ms)).await;
+                        tokio::time::sleep(Duration::from_millis(jittered_delay_ms(ms, None)))
+                            .await;
                         continue;
                     }
                     return Err(last_err);
                 }
             };
             match self.do_request(method.clone(), url, &token, payload).await {
-                Ok((status, body)) => {
-                    let (status, body) = if status == 401 {
+                Ok((status, body, retry_after_ms)) => {
+                    let (status, body, retry_after_ms) = if status == 401 {
                         let fresh = self.refresh_if_stale(&token).await?;
                         self.do_request(method.clone(), url, &fresh, payload)
                             .await?
                     } else {
-                        (status, body)
+                        (status, body, retry_after_ms)
                     };
                     if (200..300).contains(&status) {
                         return Ok(body);
@@ -254,7 +274,11 @@ impl AuthState {
                     last_err = api_error_message(&body, status);
                     if idempotent && (status == 429 || status >= 500) {
                         if let Some(&ms) = RETRY_DELAYS_MS.get(attempt) {
-                            tokio::time::sleep(Duration::from_millis(ms)).await;
+                            tokio::time::sleep(Duration::from_millis(jittered_delay_ms(
+                                ms,
+                                retry_after_ms,
+                            )))
+                            .await;
                             continue;
                         }
                     }
@@ -264,7 +288,8 @@ impl AuthState {
                     last_err = format!("Google Health API: {e}");
                     if idempotent {
                         if let Some(&ms) = RETRY_DELAYS_MS.get(attempt) {
-                            tokio::time::sleep(Duration::from_millis(ms)).await;
+                            tokio::time::sleep(Duration::from_millis(jittered_delay_ms(ms, None)))
+                                .await;
                             continue;
                         }
                     }

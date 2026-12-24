@@ -3,7 +3,7 @@
 /**
  * Google Health MCP Server — PHP implementation.
  *
- * This is a deliberately partial but functional implementation: 39 data types,
+ * This is a deliberately partial but functional implementation: 50 data types,
  * 15 core tools with canonical metadata, resources/prompts discovery, OAuth2,
  * bounded retry, and explicit idempotency boundaries over stdio or a minimal
  * guarded HTTP transport. The full 35-tool production surface lives in the
@@ -22,49 +22,60 @@ const RETRY_COUNT = 3;
 const PROTOCOL_VERSION = '2025-11-25';
 const VERSION = '0.2.0';
 
-// ─── Data Type Registry (39 types) ──────────────────────────────────────────
+// ─── Data Type Registry (50 types) ──────────────────────────────────────────
 
 /** Registry row layout: [id, category, time_field, listable, rollup, daily_rollup, writable, page_cap, rollup_range_days, description]. */
 const DATA_TYPES = [
-    ['steps', 'activity', 'interval_start', true, true, true, false, 10000, 90,'Step counts over time intervals.'],
-    ['active-energy-burned', 'activity', 'interval_start', true, true, true, false, 10000, 90,'Active (exercise) calories burned over intervals.'],
-    ['distance', 'activity', 'interval_start', true, true, true, false, 10000, 90,'Distance travelled over intervals (millimeters).'],
-    ['active-minutes', 'activity', 'interval_start', true, true, true, false, 10000, 14,'Active minutes bucketed by activity level.'],
-    ['active-zone-minutes', 'activity', 'interval_start', true, true, true, false, 10000, 90,'Minutes spent in fat-burn / cardio / peak heart-rate zones.'],
-    ['activity-level', 'activity', 'interval_start', true, true, true, false, 10000, 90,'Discrete activity-level segments (still, walking, running, ...).'],
-    ['altitude', 'activity', 'interval_start', true, true, true, false, 10000, 90,'Altitude readings over intervals (meters).'],
-    ['sedentary-period', 'activity', 'interval_start', true, true, true, false, 10000, 90,'Continuous sedentary (inactive) periods.'],
-    ['swim-lengths-data', 'activity', 'interval_start', true, true, true, false, 10000, 90,'Swim pool-length counts per interval.'],
-    ['time-in-heart-rate-zone', 'activity', 'interval_start', true, true, true, false, 10000, 90,'Time spent in each heart-rate zone.'],
-    ['heart-rate', 'cardiac', 'sample_physical', true, true, true, false, 10000, 14,'Instantaneous heart-rate samples (BPM).'],
-    ['weight', 'body', 'sample_physical', true, true, true, true, 10000, 90,'Body weight samples (kilograms).'],
-    ['height', 'body', 'sample_physical', true, false, false, false, 10000, 90,'Height samples (meters).'],
-    ['body-fat', 'body', 'sample_physical', true, true, true, false, 10000, 90,'Body fat percentage samples.'],
-    ['blood-glucose', 'nutrition', 'sample_physical', true, true, true, false, 10000, 90,'Blood glucose samples.'],
-    ['core-body-temperature', 'temperature', 'sample_physical', true, true, true, false, 10000, 90,'Core body temperature samples (Celsius).'],
-    ['heart-rate-variability', 'cardiac', 'sample_physical', true, false, false, false, 10000, 90,'HRV (RMSSD) samples in milliseconds.'],
-    ['oxygen-saturation', 'oxygen', 'sample_physical', true, false, false, false, 10000, 90,'Blood oxygen saturation (SpO2) samples, percentage.'],
-    ['respiratory-rate-sleep-summary', 'respiratory', 'sample_physical', true, false, false, false, 10000, 90,'Per-sleep-stage respiratory rate summary (breaths/min).'],
-    ['vo2-max', 'activity', 'sample_physical', true, false, false, false, 10000, 90,'VO2 max samples (ml/min/kg).'],
-    ['run-vo2-max', 'activity', 'sample_physical', true, true, true, false, 10000, 90,'Running-specific VO2 max samples (ml/min/kg).'],
-    ['daily-resting-heart-rate', 'cardiac', 'daily', true, false, false, false, 10000, 90,'Daily resting heart rate (BPM).'],
-    ['daily-heart-rate-variability', 'cardiac', 'daily', true, false, false, false, 10000, 90,'Daily HRV aggregate (RMSSD avg, ms).'],
-    ['daily-heart-rate-zones', 'cardiac', 'daily', true, false, false, false, 10000, 90,'Daily time-in-heart-rate-zone aggregate.'],
-    ['daily-oxygen-saturation', 'oxygen', 'daily', true, false, false, false, 10000, 90,'Daily SpO2 aggregate (percentage avg).'],
-    ['daily-respiratory-rate', 'respiratory', 'daily', true, false, false, false, 10000, 90,'Daily respiratory rate aggregate (breaths/min).'],
-    ['daily-sleep-temperature-derivations', 'sleep', 'daily', true, false, false, false, 10000, 90,'Nightly skin/sleep temperature deviation from baseline (Celsius).'],
-    ['daily-vo2-max', 'activity', 'daily', true, false, false, false, 10000, 90,'Daily VO2 max aggregate (ml/min/kg).'],
-    ['sleep', 'sleep', 'interval_end', true, false, false, true, 25, 90,'Sleep sessions with stages and summary.'],
-    ['exercise', 'activity', 'interval_civil_start', true, false, false, true, 25, 90,'Exercise sessions with type, duration, and metrics.'],
-    ['hydration-log', 'nutrition', 'interval_civil_start', true, true, true, true, 10000, 90,'Hydration events (time only).'],
-    ['nutrition-log', 'nutrition', 'interval_civil_start', true, true, true, true, 10000, 90,'Meal events (meal type and time only).'],
-    ['irregular-rhythm-notification', 'clinical', 'interval_civil_start', true, false, false, false, 10000, 90,'Irregular rhythm (AFib) notification events.'],
-    ['electrocardiogram', 'clinical', 'interval_start', true, false, false, false, 10000, 90,'ECG recordings with classification and signal.'],
-    ['food', 'nutrition', 'none', true, false, false, false, 10000, 90,'Reference catalog of foods.'],
-    ['food-measurement-unit', 'nutrition', 'none', true, false, false, false, 10000, 90,'Reference catalog of food measurement units.'],
-    ['floors', 'activity', 'interval_start', false, true, true, false, 10000, 90,'Floors climbed aggregates.'],
-    ['total-calories', 'nutrition', 'interval_start', false, true, true, false, 10000, 14,'Total (resting + active) calories burned aggregates.'],
-    ['calories-in-heart-rate-zone', 'cardiac', 'interval_start', false, true, true, false, 10000, 14,'Calories burned per heart-rate zone aggregates.'],
+    ['steps', 'activity', 'interval_start', true, true, true, false, 10000, 90, 'Step counts over time intervals.'],
+    ['active-energy-burned', 'activity', 'interval_start', true, true, true, false, 10000, 90, 'Active (exercise) calories burned over intervals.'],
+    ['distance', 'activity', 'interval_start', true, true, true, false, 10000, 90, 'Distance travelled over intervals (millimeters).'],
+    ['active-minutes', 'activity', 'interval_start', true, true, true, false, 10000, 14, 'Active minutes bucketed by activity level.'],
+    ['active-zone-minutes', 'activity', 'interval_start', true, true, true, false, 10000, 90, 'Minutes spent in fat-burn / cardio / peak heart-rate zones.'],
+    ['activity-level', 'activity', 'interval_start', true, false, false, false, 10000, 90, 'Discrete activity-level segments (still, walking, running, ...).'],
+    ['altitude', 'activity', 'interval_start', true, true, true, false, 10000, 90, 'Altitude readings over intervals (meters).'],
+    ['sedentary-period', 'activity', 'interval_start', true, true, true, false, 10000, 90, 'Continuous sedentary (inactive) periods.'],
+    ['swim-lengths-data', 'activity', 'interval_start', true, true, true, false, 10000, 90, 'Swim pool-length counts per interval.'],
+    ['time-in-heart-rate-zone', 'activity', 'interval_start', true, true, true, false, 10000, 90, 'Time spent in each heart-rate zone.'],
+    ['heart-rate', 'cardiac', 'sample_physical', true, true, true, false, 10000, 14, 'Instantaneous heart-rate samples (BPM).'],
+    ['heart-rate-notification', 'cardiac', 'interval_start', true, false, false, false, 10000, 90, 'High or low heart-rate notification episodes.'],
+    ['weight', 'body', 'sample_physical', true, true, true, true, 10000, 90, 'Body weight samples (weightGrams; grams).'],
+    ['height', 'body', 'sample_physical', true, false, false, true, 10000, 90, 'Body height samples (heightMillimeters; millimeters).'],
+    ['body-fat', 'body', 'sample_physical', true, true, true, true, 10000, 90, 'Body fat percentage samples.'],
+    ['blood-glucose', 'nutrition', 'sample_physical', true, true, true, false, 10000, 90, 'Blood glucose samples (mg/dL), with measurement timing/source context.'],
+    ['core-body-temperature', 'temperature', 'sample_physical', true, true, true, false, 10000, 90, 'Core body temperature samples (temperatureCelsius).'],
+    ['skin-temperature-sensors', 'temperature', 'sample_physical', true, false, false, false, 10000, 90, 'Multi-sensor skin temperature readings.'],
+    ['heart-rate-variability', 'cardiac', 'sample_physical', true, false, false, false, 10000, 90, 'HRV (RMSSD) samples in milliseconds.'],
+    ['oxygen-saturation', 'oxygen', 'sample_physical', true, false, false, false, 10000, 90, 'Blood oxygen saturation (SpO2) samples, percentage.'],
+    ['respiratory-rate-sleep-summary', 'respiratory', 'sample_physical', true, false, false, false, 10000, 90, 'Per-sleep-stage respiratory rate summary (breaths/min).'],
+    ['vo2-max', 'activity', 'sample_physical', true, false, false, false, 10000, 90, 'VO2 max samples (ml/min/kg).'],
+    ['run-vo2-max', 'activity', 'sample_physical', true, true, true, false, 10000, 90, 'Running-specific VO2 max samples (ml/min/kg).'],
+    ['running-vertical-oscillation', 'activity', 'sample_physical', true, true, true, false, 10000, 90, 'Running vertical oscillation in millimeters.'],
+    ['stride-length', 'activity', 'sample_physical', true, true, true, false, 10000, 90, 'Stride length samples in millimeters.'],
+    ['step-cadence', 'activity', 'sample_physical', true, true, true, false, 10000, 90, 'Step cadence samples in steps per minute.'],
+    ['speed', 'activity', 'sample_physical', true, true, true, false, 10000, 90, 'Instantaneous speed samples in millimeters per second.'],
+    ['daily-resting-heart-rate', 'cardiac', 'daily', true, false, false, false, 10000, 90, 'Daily resting heart rate (BPM).'],
+    ['daily-heart-rate-variability', 'cardiac', 'daily', true, false, false, false, 10000, 90, 'Daily HRV aggregate (RMSSD avg, ms).'],
+    ['daily-heart-rate-zones', 'cardiac', 'daily', true, false, false, false, 10000, 90, 'Daily time-in-heart-rate-zone aggregate.'],
+    ['daily-oxygen-saturation', 'oxygen', 'daily', true, false, false, false, 10000, 90, 'Daily SpO2 aggregate (percentage avg).'],
+    ['daily-respiratory-rate', 'respiratory', 'daily', true, false, false, false, 10000, 90, 'Daily respiratory rate aggregate (breaths/min).'],
+    ['daily-sleep-temperature-derivations', 'sleep', 'daily', true, false, false, false, 10000, 90, 'Nightly skin/sleep temperature deviation from baseline (Celsius).'],
+    ['daily-vo2-max', 'activity', 'daily', true, false, false, false, 10000, 90, 'Daily VO2 max aggregate (ml/min/kg).'],
+    ['mindfulness-session', 'mindfulness', 'interval_civil_start', true, true, true, false, 10000, 90, 'Mindfulness sessions such as meditation or guided breathing.'],
+    ['sleep', 'sleep', 'interval_end', true, false, false, true, 25, 90, 'Sleep sessions with stages and summary.'],
+    ['exercise', 'activity', 'interval_civil_start', true, false, false, true, 25, 90, 'Exercise sessions with type, duration, and metrics.'],
+    ['hydration-log', 'nutrition', 'interval_civil_start', true, true, true, true, 10000, 90, 'Hydration events with amount consumed and time interval.'],
+    ['nutrition-log', 'nutrition', 'interval_civil_start', true, true, true, true, 10000, 90, 'Meal logs with meal type, foods, serving, energy, and nutrients.'],
+    ['irregular-rhythm-notification', 'clinical', 'interval_civil_start', true, false, false, false, 10000, 90, 'Irregular rhythm (AFib) notification events.'],
+    ['electrocardiogram', 'clinical', 'interval_start', true, false, false, false, 10000, 90, 'ECG recordings with classification and signal.'],
+    ['menstrual-period', 'reproductive', 'interval_start', false, false, false, true, 10000, 90, 'Manually logged menstrual period intervals.'],
+    ['moods', 'mindfulness', 'sample_physical', false, false, false, true, 10000, 90, 'Logged mood and valence samples.'],
+    ['ovulation-test', 'reproductive', 'sample_physical', false, false, false, true, 10000, 90, 'Ovulation test results.'],
+    ['symptoms', 'symptoms', 'sample_physical', false, false, false, true, 10000, 90, 'User-logged physical symptom samples.'],
+    ['food', 'nutrition', 'none', true, false, false, false, 10000, 90, 'Reference catalog of foods.'],
+    ['food-measurement-unit', 'nutrition', 'none', true, false, false, false, 10000, 90, 'Reference catalog of food measurement units.'],
+    ['floors', 'activity', 'interval_start', false, true, true, false, 10000, 90, 'Floors climbed aggregates.'],
+    ['total-calories', 'activity', 'interval_start', false, true, true, false, 10000, 14, 'Total (resting + active) calories burned aggregates.'],
+    ['calories-in-heart-rate-zone', 'activity', 'interval_start', false, true, true, false, 10000, 14, 'Calories burned per heart-rate zone aggregates.'],
 ];
 
 // Canonical wire metadata for the implemented subset lives in metadata.php.
@@ -373,7 +384,7 @@ final class Auth
 
 // ─── Tool handlers ───────────────────────────────────────────────────────────
 
-/** Serialize the complete in-process 39-type registry in the reference response shape. */
+/** Serialize the complete in-process 50-type registry in the reference response shape. */
 function handleListDataTypes(): string
 {
     $types = [];
@@ -470,7 +481,7 @@ function handleListDataPoints(?Auth $auth, array $args): string
     if ($pageToken !== null && $pageToken !== '') {
         $params['pageToken'] = $pageToken;
     }
-    $url = BASE_URL . '/dataTypes/' . $dt . '/dataPoints';
+    $url = baseForType($dt) . '/dataTypes/' . $dt . '/dataPoints';
     if ($params !== []) {
         $url .= '?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
     }
@@ -502,7 +513,8 @@ function handleGetDataPoint(?Auth $auth, array $args): string
         return '{"error":"GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN not configured"}';
     }
     $path = str_starts_with($id, 'users/') ? $id : "dataTypes/$dt/dataPoints/$id";
-    $response = $auth->apiCall('GET', BASE_URL . '/' . $path);
+    $resourceBase = str_starts_with($id, 'users/') ? rootForType($dt) : baseForType($dt);
+    $response = $auth->apiCall('GET', $resourceBase . '/' . $path);
     if ($response === null) {
         return '{"error":"API request failed"}';
     }
@@ -523,9 +535,29 @@ function handleExportTcx(?Auth $auth, array $args): string
     return apiGet($auth, "dataTypes/exercise/dataPoints/$id:exportExerciseTcx?alt=media" . $partial);
 }
 
+/** Mutations require process-level opt-in plus per-call confirmation; dry-run remains safe. */
+function writeGateError(array $args): ?string
+{
+    if (($args['dry_run'] ?? false) === true) {
+        return null;
+    }
+    $enabled = strtolower((string)getenv('GOOGLE_HEALTH_ENABLE_WRITES'));
+    if (!in_array($enabled, ['1', 'true', 'yes', 'on'], true)) {
+        return '{"error":"write operations are disabled by default; set GOOGLE_HEALTH_ENABLE_WRITES=true to enable them, or use dry_run=true to preview the request"}';
+    }
+    if (($args['confirm_write'] ?? false) !== true) {
+        return '{"error":"write operations require explicit confirmation; call again with confirm_write=true, or use dry_run=true to preview the request"}';
+    }
+    return null;
+}
+
 /** Validate and implement add_weight_sample, including timestamp, utc_offset, and dry_run. */
 function handleAddWeight(?Auth $auth, array $args): string
 {
+    $gateError = writeGateError($args);
+    if ($gateError !== null) {
+        return $gateError;
+    }
     $kg = $args['weight_kg'] ?? null;
     if (!is_int($kg) && !is_float($kg)) {
         return '{"error":"Missing weight_kg"}';

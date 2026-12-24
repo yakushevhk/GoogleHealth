@@ -4,9 +4,9 @@ import (
 	"testing"
 )
 
-func TestRegistryHas39Types(t *testing.T) {
-	if len(DataTypes) != 39 {
-		t.Errorf("registry must contain all 39 data types, got %d", len(DataTypes))
+func TestRegistryHas50Types(t *testing.T) {
+	if len(DataTypes) != 50 {
+		t.Errorf("registry must contain all 50 data types, got %d", len(DataTypes))
 	}
 }
 
@@ -165,5 +165,96 @@ func TestTimeFieldLabels(t *testing.T) {
 		if got := tt.tf.Label(); got != tt.label {
 			t.Errorf("TimeField(%s).Label(): got %q, want %q", tt.tf, got, tt.label)
 		}
+	}
+}
+
+func TestAPIVersionForType(t *testing.T) {
+	if got := APIVersionForType("steps"); got != "v4" {
+		t.Errorf("steps api version: got %s", got)
+	}
+	if got := APIVersionForType("speed"); got != "v4beta" {
+		t.Errorf("speed api version: got %s", got)
+	}
+}
+
+func TestOperationAndValidationHelpers(t *testing.T) {
+	if !typeSupports("steps", "list") {
+		t.Error("steps should support list")
+	}
+	if typeSupports("menstrual-period", "list") {
+		t.Error("menstrual-period must not support list")
+	}
+	if validatePageSize("sleep", 26) == "" {
+		t.Error("sleep page size 26 should fail")
+	}
+	if validateFilter("heart-rate", "heart-rate.sample_time.physical_time >= \"2026-01-01T00:00:00Z\"") == "" {
+		t.Error("kebab-case filter prefix should fail")
+	}
+	if got := validateFilter("electrocardiogram", "electrocardiogram.interval.start_time >= \"2026-01-01T00:00:00Z\" AND electrocardiogram.interval.start_time < \"2026-01-02T00:00:00Z\""); got == "" {
+		t.Error("electrocardiogram upper bound should fail")
+	}
+	if validateFilter("sleep", "sleep.interval.end_time >= \"2026-01-01T00:00:00Z\" OR sleep.interval.end_time < \"2026-01-02T00:00:00Z\"") != "" {
+		t.Error("sleep OR filter should pass")
+	}
+	if validateFilter("mindfulness-session", "mindfulness_session.interval.start_time >= \"2026-01-01T00:00:00Z\"") == "" {
+		t.Error("mindfulness physical-time filter should fail")
+	}
+	if validateFilter("mindfulness-session", "mindfulness_session.interval.civil_start_time >= \"2026-01-01\"") != "" {
+		t.Error("mindfulness civil-time filter should pass")
+	}
+	if validateDataSourceFamily("google-sources", "", "") == "" {
+		t.Error("short data source family should fail")
+	}
+	if validateDataSourceFamily("users/me/dataSourceFamilies/google-sources", "sleep", "list") == "" {
+		t.Error("sleep list data source family should fail")
+	}
+	if validateDataSourceFamily("users/me/dataSourceFamilies/self-sources", "steps", "list") != "" {
+		t.Error("valid self-sources family should pass")
+	}
+	if validateDataSourceFamily("users/1234567890/dataSourceFamilies/self-sources", "steps", "list") != "" {
+		t.Error("numeric-user self-sources family should pass")
+	}
+	if validateDataSourceFamily("users/me/dataSourceFamilies/not-real", "", "") == "" {
+		t.Error("unknown data source family should fail")
+	}
+	if seconds, ok := durationSeconds("1s"); !ok || seconds != 1 {
+		t.Error("durationSeconds should parse 1s")
+	}
+	if _, ok := durationSeconds("NaNs"); ok {
+		t.Error("durationSeconds should reject NaNs")
+	}
+	t.Setenv("GOOGLE_HEALTH_ENABLE_WRITES", "")
+	if checkWriteAllowed(map[string]interface{}{}) == nil {
+		t.Error("writes should require process opt-in")
+	}
+	if checkWriteAllowed(map[string]interface{}{"dry_run": true}) != nil {
+		t.Error("dry_run should bypass write rejection")
+	}
+	t.Setenv("GOOGLE_HEALTH_ENABLE_WRITES", "true")
+	if checkWriteAllowed(map[string]interface{}{}) == nil {
+		t.Error("writes should require confirm_write")
+	}
+	if checkWriteAllowed(map[string]interface{}{"confirm_write": true}) != nil {
+		t.Error("confirmed write should pass gate")
+	}
+}
+
+func TestBuildFilterUsesRegistryTimeSemantics(t *testing.T) {
+	until := "2026-01-02T00:00:00Z"
+	got := buildFilter("speed", "2026-01-01T00:00:00Z", &until)
+	want := "speed.sample_time.physical_time >= \"2026-01-01T00:00:00Z\" AND speed.sample_time.physical_time < \"2026-01-02T00:00:00Z\""
+	if got != want {
+		t.Errorf("speed filter: got %q want %q", got, want)
+	}
+	got = buildFilter("mindfulness-session", "2026-01-01T00:00:00Z", nil)
+	want = "mindfulness_session.interval.civil_start_time >= \"2026-01-01\""
+	if got != want {
+		t.Errorf("mindfulness filter: got %q want %q", got, want)
+	}
+	until = "2026-01-02T12:00:00Z"
+	got = buildFilter("exercise", "2026-01-01T12:00:00Z", &until)
+	want = "exercise.interval.civil_start_time >= \"2026-01-01\" AND exercise.interval.civil_start_time < \"2026-01-02\""
+	if got != want {
+		t.Errorf("exercise filter: got %q want %q", got, want)
 	}
 }

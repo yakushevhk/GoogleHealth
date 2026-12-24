@@ -58,8 +58,14 @@ func createDataPointHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 	if r := checkSegment(dataType, "data_type"); r != nil {
 		return r, nil
 	}
+	if r := checkWriteAllowed(args); r != nil {
+		return r, nil
+	}
+	if r := checkOperation(dataType, "create"); r != nil {
+		return r, nil
+	}
 
-	apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints", base, dataType)
+	apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints", baseForType(dataType), dataType)
 	if dryRun {
 		return okResult(map[string]interface{}{
 			"dry_run": true,
@@ -90,6 +96,9 @@ func addWeightSampleHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 	utcOffset, _ := args["utc_offset"].(string)
 	dryRun, _ := args["dry_run"].(bool)
 
+	if r := checkWriteAllowed(args); r != nil {
+		return r, nil
+	}
 	if weightKg <= 0 || weightKg > 500 {
 		return errResult("weight_kg must be between 0 and 500 kg")
 	}
@@ -142,7 +151,14 @@ func addHydrationLogHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 	endTime, _ := args["end_time"].(string)
 	utcOffset, _ := args["utc_offset"].(string)
 	dryRun, _ := args["dry_run"].(bool)
+	amountMilliliters, _ := args["amount_milliliters"].(float64)
 
+	if r := checkWriteAllowed(args); r != nil {
+		return r, nil
+	}
+	if math.IsNaN(amountMilliliters) || math.IsInf(amountMilliliters, 0) || amountMilliliters < 0 || amountMilliliters > 100000 {
+		return errResult("amount_milliliters must be a finite number between 0 and 100000")
+	}
 	if startTime != "" {
 		if _, err := time.Parse(time.RFC3339, startTime); err != nil {
 			return errResult(fmt.Sprintf("Invalid start_time RFC3339: %v", err))
@@ -182,6 +198,7 @@ func addHydrationLogHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 
 	body := map[string]interface{}{
 		"hydrationLog": map[string]interface{}{
+			"amountConsumed": map[string]interface{}{"milliliters": amountMilliliters},
 			"interval": map[string]interface{}{
 				"startTime":      startTime,
 				"startUtcOffset": utcOffset,
@@ -216,6 +233,9 @@ func addSleepSessionHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 	utcOffset, _ := args["utc_offset"].(string)
 	dryRun, _ := args["dry_run"].(bool)
 
+	if r := checkWriteAllowed(args); r != nil {
+		return r, nil
+	}
 	startDt, err := time.Parse(time.RFC3339, startTime)
 	if err != nil {
 		return errResult(fmt.Sprintf("Invalid start_time RFC3339: %v", err))
@@ -262,6 +282,18 @@ func addSleepSessionHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 // ─── Tool: add_exercise_session ──────────────────────────────────────────────
 
 // addExerciseSessionHandler validates exercise type, time ordering, and UTC offsets before creating a session.
+func exerciseDisplayName(exerciseType string) string {
+	parts := strings.Split(exerciseType, "_")
+	for i, part := range parts {
+		if part == "" {
+			continue
+		}
+		part = strings.ToLower(part)
+		parts[i] = strings.ToUpper(part[:1]) + part[1:]
+	}
+	return strings.Join(parts, " ")
+}
+
 func addExerciseSessionHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	auth := ctx.Value(authKey{}).(*AuthState)
 	args := req.GetArguments()
@@ -271,6 +303,9 @@ func addExerciseSessionHandler(ctx context.Context, req mcp.CallToolRequest) (*m
 	utcOffset, _ := args["utc_offset"].(string)
 	dryRun, _ := args["dry_run"].(bool)
 
+	if r := checkWriteAllowed(args); r != nil {
+		return r, nil
+	}
 	startDt, err := time.Parse(time.RFC3339, startTime)
 	if err != nil {
 		return errResult(fmt.Sprintf("Invalid start_time RFC3339: %v", err))
@@ -289,9 +324,25 @@ func addExerciseSessionHandler(ctx context.Context, req mcp.CallToolRequest) (*m
 		return errResult("utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\"")
 	}
 
+	if raw, present := args["metrics_summary"]; present {
+		if _, ok := raw.(map[string]interface{}); !ok {
+			return errResult("metrics_summary must be a complete MetricsSummary JSON object")
+		}
+	}
+	upperExerciseType := strings.ToUpper(exerciseType)
+	displayName, _ := args["display_name"].(string)
+	if displayName == "" {
+		displayName = exerciseDisplayName(upperExerciseType)
+	}
+	metricsSummary := map[string]interface{}{}
+	if raw, present := args["metrics_summary"].(map[string]interface{}); present {
+		metricsSummary = raw
+	}
 	body := map[string]interface{}{
 		"exercise": map[string]interface{}{
-			"exerciseType": strings.ToUpper(exerciseType),
+			"exerciseType":   upperExerciseType,
+			"displayName":    displayName,
+			"metricsSummary": metricsSummary,
 			"interval": map[string]interface{}{
 				"startTime":      startTime,
 				"startUtcOffset": utcOffset,
@@ -326,10 +377,55 @@ func addNutritionLogHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 	endTime, _ := args["end_time"].(string)
 	utcOffset, _ := args["utc_offset"].(string)
 	dryRun, _ := args["dry_run"].(bool)
+	foodDisplayName, _ := args["food_display_name"].(string)
+	food, _ := args["food"].(string)
 
+	if r := checkWriteAllowed(args); r != nil {
+		return r, nil
+	}
 	validMeals := map[string]bool{"BREAKFAST": true, "LUNCH": true, "DINNER": true, "SNACK": true}
 	if !validMeals[strings.ToUpper(mealType)] {
 		return errResult("meal_type must be one of: BREAKFAST, LUNCH, DINNER, SNACK")
+	}
+	if food == "" && foodDisplayName == "" {
+		return errResult("either food or food_display_name is required for a nutrition log")
+	}
+	quantityArgs := []struct {
+		key  string
+		name string
+	}{
+		{"energy_kcal", "energy_kcal"},
+		{"energy_from_fat_kcal", "energy_from_fat_kcal"},
+		{"total_carbohydrate_grams", "total_carbohydrate_grams"},
+		{"total_fat_grams", "total_fat_grams"},
+	}
+	quantities := map[string]float64{}
+	for _, item := range quantityArgs {
+		if raw, present := args[item.key]; present {
+			value, ok := raw.(float64)
+			if !ok {
+				return errResult(item.name + " must be a finite number between 0 and 100000")
+			}
+			if bad := validateQuantity(value, item.name); bad != "" {
+				return errResult(bad)
+			}
+			quantities[item.key] = value
+		}
+	}
+	if raw, present := args["nutrients"]; present {
+		if bad := validateNutrients(raw); bad != "" {
+			return errResult(bad)
+		}
+	}
+	if raw, present := args["serving"]; present {
+		serving, ok := raw.(map[string]interface{})
+		if !ok {
+			return errResult("serving must be a complete FoodServing JSON object")
+		}
+		unit, ok := serving["foodMeasurementUnit"].(string)
+		if !ok || unit == "" {
+			return errResult("serving.foodMeasurementUnit must be a non-empty string")
+		}
 	}
 	if startTime != "" {
 		if _, err := time.Parse(time.RFC3339, startTime); err != nil {
@@ -368,17 +464,40 @@ func addNutritionLogHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 		return errResult("utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\"")
 	}
 
-	body := map[string]interface{}{
-		"nutritionLog": map[string]interface{}{
-			"mealType": strings.ToUpper(mealType),
-			"interval": map[string]interface{}{
-				"startTime":      startTime,
-				"startUtcOffset": utcOffset,
-				"endTime":        endTime,
-				"endUtcOffset":   utcOffset,
-			},
+	nutritionLog := map[string]interface{}{
+		"mealType": strings.ToUpper(mealType),
+		"interval": map[string]interface{}{
+			"startTime":      startTime,
+			"startUtcOffset": utcOffset,
+			"endTime":        endTime,
+			"endUtcOffset":   utcOffset,
 		},
 	}
+	if foodDisplayName != "" {
+		nutritionLog["foodDisplayName"] = foodDisplayName
+	}
+	if food != "" {
+		nutritionLog["food"] = food
+	}
+	if value, ok := quantities["energy_kcal"]; ok {
+		nutritionLog["energy"] = map[string]interface{}{"kcal": value}
+	}
+	if value, ok := quantities["energy_from_fat_kcal"]; ok {
+		nutritionLog["energyFromFat"] = map[string]interface{}{"kcal": value}
+	}
+	if value, ok := quantities["total_carbohydrate_grams"]; ok {
+		nutritionLog["totalCarbohydrate"] = map[string]interface{}{"grams": value}
+	}
+	if value, ok := quantities["total_fat_grams"]; ok {
+		nutritionLog["totalFat"] = map[string]interface{}{"grams": value}
+	}
+	if value, present := args["nutrients"]; present {
+		nutritionLog["nutrients"] = value
+	}
+	if serving, present := args["serving"]; present {
+		nutritionLog["serving"] = serving
+	}
+	body := map[string]interface{}{"nutritionLog": nutritionLog}
 
 	apiURL := fmt.Sprintf("%s/dataTypes/nutrition-log/dataPoints", base)
 	if dryRun {
@@ -410,14 +529,23 @@ func patchDataPointHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.C
 	if r := checkPointID(dataPointID); r != nil {
 		return r, nil
 	}
+	if r := checkWriteAllowed(args); r != nil {
+		return r, nil
+	}
+	if r := checkOperation(dataType, "update"); r != nil {
+		return r, nil
+	}
 
 	var apiURL string
 	if strings.HasPrefix(dataPointID, "users/") {
-		apiURL = fmt.Sprintf("https://health.googleapis.com/v4/%s", dataPointID)
+		apiURL = fmt.Sprintf("https://health.googleapis.com/%s/%s", APIVersionForType(dataType), dataPointID)
 	} else {
-		apiURL = fmt.Sprintf("%s/dataTypes/%s/dataPoints/%s", base, dataType, dataPointID)
+		apiURL = fmt.Sprintf("%s/dataTypes/%s/dataPoints/%s", baseForType(dataType), dataType, dataPointID)
 	}
 
+	if dryRun, _ := args["dry_run"].(bool); dryRun {
+		return okResult(map[string]interface{}{"dry_run": true, "method": "PATCH", "url": apiURL, "body": bodyArg})
+	}
 	resp, err := auth.APIPatch(apiURL, bodyArg)
 	if err != nil {
 		return apiErr(err.Error())

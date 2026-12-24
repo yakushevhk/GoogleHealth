@@ -8,6 +8,7 @@
 # Updates the token file in place and rewrites GOOGLE_REFRESH_TOKEN in .env.
 
 set -euo pipefail
+umask 077
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 TOKEN_FILE="${1:-$SCRIPT_DIR/health_token.json}"
@@ -38,11 +39,12 @@ if 'refresh_token' in new:
     data['refresh_token'] = new['refresh_token']
 with open(os.environ['TOKEN_FILE'], 'w') as f:
     json.dump(data, f, indent=2)
+os.chmod(os.environ['TOKEN_FILE'], 0o600)
 print(data['refresh_token'])
 PY
 )"
   # Portable sed: write to temp then mv (works on both GNU and BSD sed)
-  sed "s|^GOOGLE_REFRESH_TOKEN=.*|GOOGLE_REFRESH_TOKEN=$NEW_RT|" "$ENV_FILE" > "$ENV_FILE.tmp" && mv "$ENV_FILE.tmp" "$ENV_FILE"
+  sed "s|^GOOGLE_REFRESH_TOKEN=.*|GOOGLE_REFRESH_TOKEN=$NEW_RT|" "$ENV_FILE" > "$ENV_FILE.tmp" && chmod 600 "$ENV_FILE.tmp" && mv "$ENV_FILE.tmp" "$ENV_FILE"
   echo "$(date): Token refreshed"
 else
   echo "$(date): ERROR - $RESPONSE"

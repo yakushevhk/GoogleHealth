@@ -1,6 +1,6 @@
 // Package main implements the full-parity Go MCP server for Google Health API v4.
 //
-// The binary mirrors the Rust reference contract: 35 tools, 39 data types,
+// The binary mirrors the Rust reference contract: 35 tools, 50 data types,
 // resources, prompts, OAuth retry semantics, and guarded HTTP transport.
 package main
 
@@ -174,6 +174,19 @@ var exactToolMetadata = map[string]exactToolMeta{
 // wire schema rather than SDK-specific defaults.
 func newTool(name string, opts ...mcp.ToolOption) mcp.Tool {
 	tool := mcp.NewTool(name, opts...)
+	if meta, ok := canonicalToolMetadata[name]; ok {
+		tool.Title = meta.Title
+		tool.Description = meta.Description
+		// RawInputSchema preserves the canonical nullable/anyOf schema exactly.
+		// The builder-produced schema must be cleared because the SDK rejects both forms together.
+		tool.InputSchema = mcp.ToolInputSchema{}
+		tool.RawInputSchema = json.RawMessage(meta.InputSchemaJSON)
+		var annotations mcp.ToolAnnotation
+		if err := json.Unmarshal([]byte(meta.AnnotationsJSON), &annotations); err == nil {
+			tool.Annotations = annotations
+		}
+		return tool
+	}
 	if meta, ok := exactToolMetadata[name]; ok {
 		tool.Title = meta.title
 		tool.Annotations = mcp.ToolAnnotation{
@@ -189,7 +202,7 @@ func registerTools(s *server.MCPServer, withAuth func(func(ctx context.Context, 
 
 	// Discovery / registry
 	s.AddTool(newTool("list_data_types",
-		mcp.WithDescription("List all 39 supported Google Health API v4 data types with their categories, supported operations, and key fields. Use this to discover what data is available before calling other tools."),
+		mcp.WithDescription("List all 50 supported Google Health API v4/v4beta data types with their categories, supported operations, and key fields. Use this to discover what data is available before calling other tools."),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithString("category", mcp.Description("Optional category filter (activity, cardiac, body, sleep, nutrition, respiratory, oxygen, temperature, clinical)")),
 	), withAuth(listDataTypesHandler))

@@ -99,6 +99,7 @@ jobs:
       - run: cd ts && bun install --frozen-lockfile
       - run: cd py && pip install -e .
       - run: cargo build
+      - run: cd go && go build -o google-health-mcp .
       - name: build partial impls (C, Zig) for subset probing
         run: |
           sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
@@ -106,6 +107,8 @@ jobs:
           curl -sSL https://ziglang.org/download/0.16.0/zig-x86_64-linux-0.16.0.tar.xz | tar -xJ -C /tmp
           cd zig && /tmp/zig-x86_64-linux-0.16.0/zig build -Doptimize=ReleaseSmall
       - run: python3 scripts/check-parity.py
+      - run: python3 scripts/check-behavioral-parity.py
+      - run: python3 scripts/smoke-http.py
 
   c:
     name: C
@@ -169,7 +172,7 @@ jobs:
             'import sys, json; lines=[json.loads(l) for l in sys.stdin]; \
              assert lines[0]["result"]["protocolVersion"]; \
              assert len(lines[1]["result"]["tools"]) == 15; \
-             assert json.loads(lines[2]["result"]["content"][0]["text"])["count"] == 39'
+             assert json.loads(lines[2]["result"]["content"][0]["text"])["count"] == 50'
       - name: HTTP mode smoke test
         run: |
           cd php

@@ -1,5 +1,5 @@
 /* Google Health MCP Server — C implementation
- * MCP JSON-RPC 2.0 over stdio (or POST /mcp with --http). 39 data types,
+ * MCP JSON-RPC 2.0 over stdio (or POST /mcp with --http). 50 data types,
  * 15 core tools. Dependencies: cJSON (vendored), libcurl.
  */
 
@@ -8,11 +8,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <time.h>
 #include "cJSON.h"
 #include "auth.h"
 
-/* ─── Data Type Registry (39 types) ───────────────────────────────────────── */
+/* ─── Data Type Registry (50 types) ───────────────────────────────────────── */
 
 /* Immutable registry row for one Google Health data type.
  * Capability bits are compile-time constants because the partial C server has
@@ -39,22 +40,28 @@ static const DataType DATA_TYPES[] = {
     DT("distance","activity","interval_start",1,1,1,0,10000,90,"Distance travelled over intervals (millimeters)."),
     DT("active-minutes","activity","interval_start",1,1,1,0,10000,14,"Active minutes bucketed by activity level."),
     DT("active-zone-minutes","activity","interval_start",1,1,1,0,10000,90,"Minutes spent in fat-burn / cardio / peak heart-rate zones."),
-    DT("activity-level","activity","interval_start",1,1,1,0,10000,90,"Discrete activity-level segments (still, walking, running, ...)."),
+    DT("activity-level","activity","interval_start",1,0,0,0,10000,90,"Discrete activity-level segments (still, walking, running, ...)."),
     DT("altitude","activity","interval_start",1,1,1,0,10000,90,"Altitude readings over intervals (meters)."),
     DT("sedentary-period","activity","interval_start",1,1,1,0,10000,90,"Continuous sedentary (inactive) periods."),
     DT("swim-lengths-data","activity","interval_start",1,1,1,0,10000,90,"Swim pool-length counts per interval."),
     DT("time-in-heart-rate-zone","activity","interval_start",1,1,1,0,10000,90,"Time spent in each heart-rate zone."),
     DT("heart-rate","cardiac","sample_physical",1,1,1,0,10000,14,"Instantaneous heart-rate samples (BPM)."),
-    DT("weight","body","sample_physical",1,1,1,1,10000,90,"Body weight samples (kilograms)."),
-    DT("height","body","sample_physical",1,0,0,0,10000,90,"Height samples (meters)."),
-    DT("body-fat","body","sample_physical",1,1,1,0,10000,90,"Body fat percentage samples."),
-    DT("blood-glucose","nutrition","sample_physical",1,1,1,0,10000,90,"Blood glucose samples."),
-    DT("core-body-temperature","temperature","sample_physical",1,1,1,0,10000,90,"Core body temperature samples (Celsius)."),
+    DT("heart-rate-notification","cardiac","interval_start",1,0,0,0,10000,90,"High or low heart-rate notification episodes."),
+    DT("weight","body","sample_physical",1,1,1,1,10000,90,"Body weight samples (weightGrams; grams)."),
+    DT("height","body","sample_physical",1,0,0,1,10000,90,"Body height samples (heightMillimeters; millimeters)."),
+    DT("body-fat","body","sample_physical",1,1,1,1,10000,90,"Body fat percentage samples."),
+    DT("blood-glucose","nutrition","sample_physical",1,1,1,0,10000,90,"Blood glucose samples (mg/dL), with measurement timing/source context."),
+    DT("core-body-temperature","temperature","sample_physical",1,1,1,0,10000,90,"Core body temperature samples (temperatureCelsius)."),
+    DT("skin-temperature-sensors","temperature","sample_physical",1,0,0,0,10000,90,"Multi-sensor skin temperature readings."),
     DT("heart-rate-variability","cardiac","sample_physical",1,0,0,0,10000,90,"HRV (RMSSD) samples in milliseconds."),
     DT("oxygen-saturation","oxygen","sample_physical",1,0,0,0,10000,90,"Blood oxygen saturation (SpO2) samples, percentage."),
     DT("respiratory-rate-sleep-summary","respiratory","sample_physical",1,0,0,0,10000,90,"Per-sleep-stage respiratory rate summary (breaths/min)."),
     DT("vo2-max","activity","sample_physical",1,0,0,0,10000,90,"VO2 max samples (ml/min/kg)."),
     DT("run-vo2-max","activity","sample_physical",1,1,1,0,10000,90,"Running-specific VO2 max samples (ml/min/kg)."),
+    DT("running-vertical-oscillation","activity","sample_physical",1,1,1,0,10000,90,"Running vertical oscillation in millimeters."),
+    DT("stride-length","activity","sample_physical",1,1,1,0,10000,90,"Stride length samples in millimeters."),
+    DT("step-cadence","activity","sample_physical",1,1,1,0,10000,90,"Step cadence samples in steps per minute."),
+    DT("speed","activity","sample_physical",1,1,1,0,10000,90,"Instantaneous speed samples in millimeters per second."),
     DT("daily-resting-heart-rate","cardiac","daily",1,0,0,0,10000,90,"Daily resting heart rate (BPM)."),
     DT("daily-heart-rate-variability","cardiac","daily",1,0,0,0,10000,90,"Daily HRV aggregate (RMSSD avg, ms)."),
     DT("daily-heart-rate-zones","cardiac","daily",1,0,0,0,10000,90,"Daily time-in-heart-rate-zone aggregate."),
@@ -62,19 +69,24 @@ static const DataType DATA_TYPES[] = {
     DT("daily-respiratory-rate","respiratory","daily",1,0,0,0,10000,90,"Daily respiratory rate aggregate (breaths/min)."),
     DT("daily-sleep-temperature-derivations","sleep","daily",1,0,0,0,10000,90,"Nightly skin/sleep temperature deviation from baseline (Celsius)."),
     DT("daily-vo2-max","activity","daily",1,0,0,0,10000,90,"Daily VO2 max aggregate (ml/min/kg)."),
+    DT("mindfulness-session","mindfulness","interval_civil_start",1,1,1,0,10000,90,"Mindfulness sessions such as meditation or guided breathing."),
     DT("sleep","sleep","interval_end",1,0,0,1,25,90,"Sleep sessions with stages and summary."),
     DT("exercise","activity","interval_civil_start",1,0,0,1,25,90,"Exercise sessions with type, duration, and metrics."),
-    DT("hydration-log","nutrition","interval_civil_start",1,1,1,1,10000,90,"Hydration events (time only)."),
-    DT("nutrition-log","nutrition","interval_civil_start",1,1,1,1,10000,90,"Meal events (meal type and time only)."),
+    DT("hydration-log","nutrition","interval_civil_start",1,1,1,1,10000,90,"Hydration events with amount consumed and time interval."),
+    DT("nutrition-log","nutrition","interval_civil_start",1,1,1,1,10000,90,"Meal logs with meal type, foods, serving, energy, and nutrients."),
     DT("irregular-rhythm-notification","clinical","interval_civil_start",1,0,0,0,10000,90,"Irregular rhythm (AFib) notification events."),
     DT("electrocardiogram","clinical","interval_start",1,0,0,0,10000,90,"ECG recordings with classification and signal."),
+    DT("menstrual-period","reproductive","interval_start",0,0,0,1,10000,90,"Manually logged menstrual period intervals."),
+    DT("moods","mindfulness","sample_physical",0,0,0,1,10000,90,"Logged mood and valence samples."),
+    DT("ovulation-test","reproductive","sample_physical",0,0,0,1,10000,90,"Ovulation test results."),
+    DT("symptoms","symptoms","sample_physical",0,0,0,1,10000,90,"User-logged physical symptom samples."),
     DT("food","nutrition","none",1,0,0,0,10000,90,"Reference catalog of foods."),
     DT("food-measurement-unit","nutrition","none",1,0,0,0,10000,90,"Reference catalog of food measurement units."),
     DT("floors","activity","interval_start",0,1,1,0,10000,90,"Floors climbed aggregates."),
-    DT("total-calories","nutrition","interval_start",0,1,1,0,10000,14,"Total (resting + active) calories burned aggregates."),
-    DT("calories-in-heart-rate-zone","cardiac","interval_start",0,1,1,0,10000,14,"Calories burned per heart-rate zone aggregates."),
+    DT("total-calories","activity","interval_start",0,1,1,0,10000,14,"Total (resting + active) calories burned aggregates."),
+    DT("calories-in-heart-rate-zone","activity","interval_start",0,1,1,0,10000,14,"Calories burned per heart-rate zone aggregates."),
 };
-#define NUM_TYPES 39
+#define NUM_TYPES 50
 
 /* ─── Tool definitions ─────────────────────────────────────────────────────── */
 
@@ -382,16 +394,40 @@ static char *handle_describe_data_type(cJSON *args) {
     return strdup("{\"error\":\"Unknown data type. Use list_data_types.\"}");
 }
 
-/* Join a validated relative API path to the users/me base and execute a GET. */
-static char *handle_api_get(AuthState *auth, const char *path) {
-    size_t len = strlen(BASE_URL) + 1 + strlen(path) + 1;
+/* Beta-only catalog rows must be addressed through the v4beta endpoint. */
+static int is_beta_type(const char *dt) {
+    static const char *const beta[] = {
+        "heart-rate-notification", "mindfulness-session", "running-vertical-oscillation",
+        "skin-temperature-sensors", "speed", "step-cadence", "stride-length",
+    };
+    for (size_t i = 0; i < sizeof(beta) / sizeof(beta[0]); i++) {
+        if (strcmp(dt, beta[i]) == 0) return 1;
+    }
+    return 0;
+}
+
+static const char *base_for_type(const char *dt) {
+    return is_beta_type(dt) ? "https://health.googleapis.com/v4beta/users/me" : BASE_URL;
+}
+
+static const char *root_for_type(const char *dt) {
+    return is_beta_type(dt) ? "https://health.googleapis.com/v4beta" : "https://health.googleapis.com/v4";
+}
+
+/* Join a validated relative API path to a users/me base and execute a GET. */
+static char *handle_api_get_base(AuthState *auth, const char *base, const char *path) {
+    size_t len = strlen(base) + 1 + strlen(path) + 1;
     char *url = malloc(len);
     if (!url) return strdup("{\"error\":\"out of memory\"}");
-    snprintf(url, len, "%s/%s", BASE_URL, path);
+    snprintf(url, len, "%s/%s", base, path);
     char *resp = auth_api_get(auth, url);
     free(url);
     if (!resp) return strdup("{\"error\":\"API request failed\"}");
     return resp;
+}
+
+static char *handle_api_get(AuthState *auth, const char *path) {
+    return handle_api_get_base(auth, BASE_URL, path);
 }
 
 /* Implement list_data_points with safe path construction, manual or generated
@@ -411,13 +447,14 @@ static char *handle_list_data_points(AuthState *auth, cJSON *args) {
         filter = generated_filter;
     }
 
-    size_t cap = strlen(BASE_URL) + strlen("/dataTypes//dataPoints") + strlen(dt) + 64;
+    const char *type_base = base_for_type(dt);
+    size_t cap = strlen(type_base) + strlen("/dataTypes//dataPoints") + strlen(dt) + 64;
     char *url = malloc(cap);
     if (!url) {
         free(generated_filter);
         return strdup("{\"error\":\"out of memory\"}");
     }
-    size_t used = (size_t)snprintf(url, cap, "%s/dataTypes/%s/dataPoints", BASE_URL, dt);
+    size_t used = (size_t)snprintf(url, cap, "%s/dataTypes/%s/dataPoints", type_base, dt);
     int ok = 1;
     if (filter && filter[0]) ok = append_query_param(&url, &cap, &used, "filter", filter);
 
@@ -443,9 +480,27 @@ static char *handle_list_data_points(AuthState *auth, cJSON *args) {
     return shape_api_response(resp, raw);
 }
 
+/* Mutations require process-level opt-in plus per-call confirmation; dry-run remains safe. */
+static char *write_gate_error(cJSON *args) {
+    cJSON *dry_item = cJSON_GetObjectItem(args, "dry_run");
+    if (cJSON_IsTrue(dry_item)) return NULL;
+    const char *enabled = getenv("GOOGLE_HEALTH_ENABLE_WRITES");
+    int writes_enabled = enabled && (!strcmp(enabled, "1") || !strcasecmp(enabled, "true") || !strcasecmp(enabled, "yes") || !strcasecmp(enabled, "on"));
+    if (!writes_enabled) {
+        return strdup("{\"error\":\"write operations are disabled by default; set GOOGLE_HEALTH_ENABLE_WRITES=true to enable them, or use dry_run=true to preview the request\"}");
+    }
+    cJSON *confirm = cJSON_GetObjectItem(args, "confirm_write");
+    if (!cJSON_IsTrue(confirm)) {
+        return strdup("{\"error\":\"write operations require explicit confirmation; call again with confirm_write=true, or use dry_run=true to preview the request\"}");
+    }
+    return NULL;
+}
+
 /* Validate and implement add_weight_sample, including the timestamp,
  * utc_offset, and dry_run behavior advertised by the canonical schema. */
 static char *handle_add_weight_sample(AuthState *auth, cJSON *args) {
+    char *gate_error = write_gate_error(args);
+    if (gate_error) return gate_error;
     cJSON *kg_item = cJSON_GetObjectItem(args, "weight_kg");
     if (!kg_item || !cJSON_IsNumber(kg_item)) return strdup("{\"error\":\"Missing weight_kg\"}");
     double kg = kg_item->valuedouble;
@@ -800,7 +855,8 @@ static char *dispatch_tool(AuthState *auth, const char *name, cJSON *args) {
         if (!path) return strdup("{\"error\":\"out of memory\"}");
         if (strncmp(id, "users/", 6) == 0) snprintf(path, len, "%s", id);
         else snprintf(path, len, "dataTypes/%s/dataPoints/%s", dt, id);
-        char *out = handle_api_get(auth, path);
+        const char *resource_base = strncmp(id, "users/", 6) == 0 ? root_for_type(dt) : base_for_type(dt);
+        char *out = handle_api_get_base(auth, resource_base, path);
         free(path);
         cJSON *raw_item = cJSON_GetObjectItem(args, "raw");
         return shape_api_response(out, cJSON_IsTrue(raw_item));

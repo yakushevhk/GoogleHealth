@@ -1,6 +1,6 @@
 /**
  * GET /api/summary?date=YYYY-MM-DD
- * Full daily summary (~33 metrics, in parallel batches of 10).
+ * Full daily summary (34 metrics, in parallel batches of 10).
  * Response shape = MCP tool today/yesterday shape.
  */
 import type { APIRoute } from 'astro';

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
 )
@@ -28,12 +29,19 @@ func listDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.C
 		pageSize = int(ps)
 	}
 	pageToken, _ := args["page_token"].(string)
+	dataSourceFamily, _ := args["data_source_family"].(string)
 
 	if r := checkSegment(dataType, "data_type"); r != nil {
 		return r, nil
 	}
+	if r := checkOperation(dataType, "list"); r != nil {
+		return r, nil
+	}
+	if bad := validatePageSize(dataType, pageSize); bad != "" {
+		return errResult(bad)
+	}
 
-	apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints", base, dataType)
+	apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints", baseForType(dataType), dataType)
 	var params []string
 
 	// Build effective filter.
@@ -46,6 +54,9 @@ func listDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.C
 		effectiveFilter = buildFilter(dataType, startTime, until)
 	}
 	if effectiveFilter != "" {
+		if bad := validateFilter(dataType, effectiveFilter); bad != "" {
+			return errResult(bad)
+		}
 		params = append(params, "filter="+urlenc(effectiveFilter))
 	}
 	if pageSize > 0 {
@@ -53,6 +64,12 @@ func listDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.C
 	}
 	if pageToken != "" {
 		params = append(params, "pageToken="+urlenc(pageToken))
+	}
+	if dataSourceFamily != "" {
+		if bad := validateDataSourceFamily(dataSourceFamily, dataType, "list"); bad != "" {
+			return errResult(bad)
+		}
+		params = append(params, "dataSourceFamily="+urlenc(dataSourceFamily))
 	}
 	if len(params) > 0 {
 		apiURL += "?" + strings.Join(params, "&")
@@ -88,12 +105,15 @@ func getDataPointHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.Cal
 	if r := checkPointID(dataPointID); r != nil {
 		return r, nil
 	}
+	if r := checkOperation(dataType, "get"); r != nil {
+		return r, nil
+	}
 
 	var apiURL string
 	if strings.HasPrefix(dataPointID, "users/") {
-		apiURL = fmt.Sprintf("https://health.googleapis.com/v4/%s", dataPointID)
+		apiURL = fmt.Sprintf("https://health.googleapis.com/%s/%s", APIVersionForType(dataType), dataPointID)
 	} else {
-		apiURL = fmt.Sprintf("%s/dataTypes/%s/dataPoints/%s", base, dataType, dataPointID)
+		apiURL = fmt.Sprintf("%s/dataTypes/%s/dataPoints/%s", baseForType(dataType), dataType, dataPointID)
 	}
 
 	body, err := auth.APIGet(apiURL)
@@ -129,10 +149,19 @@ func reconcileDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) (*
 	if r := checkSegment(dataType, "data_type"); r != nil {
 		return r, nil
 	}
+	if r := checkOperation(dataType, "reconcile"); r != nil {
+		return r, nil
+	}
+	if bad := validatePageSize(dataType, pageSize); bad != "" {
+		return errResult(bad)
+	}
 
-	apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints:reconcile", base, dataType)
+	apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints:reconcile", baseForType(dataType), dataType)
 	var params []string
 	if filter != "" {
+		if bad := validateFilter(dataType, filter); bad != "" {
+			return errResult(bad)
+		}
 		params = append(params, "filter="+urlenc(filter))
 	}
 	if pageSize > 0 {
@@ -142,6 +171,9 @@ func reconcileDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) (*
 		params = append(params, "pageToken="+urlenc(pageToken))
 	}
 	if dataSourceFamily != "" {
+		if bad := validateDataSourceFamily(dataSourceFamily, "", ""); bad != "" {
+			return errResult(bad)
+		}
 		params = append(params, "dataSourceFamily="+urlenc(dataSourceFamily))
 	}
 	if len(params) > 0 {
@@ -186,11 +218,14 @@ func syncDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.C
 	if r := checkSegment(dataType, "data_type"); r != nil {
 		return r, nil
 	}
+	if r := checkOperation(dataType, "reconcile"); r != nil {
+		return r, nil
+	}
 
 	filter := buildFilter(dataType, sinceTime, untilTime)
 
 	// Delegate to reconcile.
-	apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints:reconcile", base, dataType)
+	apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints:reconcile", baseForType(dataType), dataType)
 	var params []string
 	params = append(params, "filter="+urlenc(filter))
 	if pageSize > 0 {
@@ -200,6 +235,9 @@ func syncDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.C
 		params = append(params, "pageToken="+urlenc(pageToken))
 	}
 	if dataSourceFamily != "" {
+		if bad := validateDataSourceFamily(dataSourceFamily, "", ""); bad != "" {
+			return errResult(bad)
+		}
 		params = append(params, "dataSourceFamily="+urlenc(dataSourceFamily))
 	}
 	apiURL += "?" + strings.Join(params, "&")
@@ -240,8 +278,35 @@ func rollUpDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp
 	if r := checkSegment(dataType, "data_type"); r != nil {
 		return r, nil
 	}
+	if r := checkOperation(dataType, "rollup"); r != nil {
+		return r, nil
+	}
+	startDt, startErr := time.Parse(time.RFC3339, startTime)
+	if startErr != nil {
+		return errResult(fmt.Sprintf("Invalid start_time RFC3339: %v", startErr))
+	}
+	endDt, endErr := time.Parse(time.RFC3339, endTime)
+	if endErr != nil {
+		return errResult(fmt.Sprintf("Invalid end_time RFC3339: %v", endErr))
+	}
+	if !endDt.After(startDt) {
+		return errResult("end_time must be after start_time")
+	}
+	if seconds, ok := durationSeconds(windowSize); !ok || seconds < 1 {
+		return errResult("window_size must be a positive duration string of at least 1s")
+	}
+	maxDays := 90
+	if info := FindType(dataType); info != nil {
+		maxDays = info.RollupRangeDays
+	}
+	if endDt.Sub(startDt) > time.Duration(maxDays)*24*time.Hour {
+		return errResult(fmt.Sprintf("rollup range exceeds the %d-day maximum for data type '%s'", maxDays, dataType))
+	}
+	if pageSize < 0 || pageSize > 10000 {
+		return errResult("page_size must be between 1 and 10000")
+	}
 
-	apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints:rollUp", base, dataType)
+	apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints:rollUp", baseForType(dataType), dataType)
 	body := map[string]interface{}{
 		"range": map[string]interface{}{
 			"startTime": startTime,
@@ -256,6 +321,9 @@ func rollUpDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp
 		body["pageToken"] = pageToken
 	}
 	if dataSourceFamily != "" {
+		if bad := validateDataSourceFamily(dataSourceFamily, "", ""); bad != "" {
+			return errResult(bad)
+		}
 		body["dataSourceFamily"] = dataSourceFamily
 	}
 
@@ -307,8 +375,36 @@ func dailyRollUpDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) 
 	if r := checkSegment(dataType, "data_type"); r != nil {
 		return r, nil
 	}
+	if r := checkOperation(dataType, "dailyRollup"); r != nil {
+		return r, nil
+	}
+	if !end.After(start) {
+		return errResult("end_date must be after start_date")
+	}
+	maxDays := 90
+	if info := FindType(dataType); info != nil {
+		maxDays = info.RollupRangeDays
+	}
+	if int(end.Sub(start).Hours()/24) > maxDays {
+		return errResult(fmt.Sprintf("daily rollup range exceeds the %d-day maximum for data type '%s'; split the request into chunks", maxDays, dataType))
+	}
+	if windowSizeDays == 0 {
+		windowSizeDays = 1
+	}
+	if windowSizeDays < 0 {
+		return errResult("window_size_days must be positive")
+	}
+	if pageSize == 0 {
+		pageSize = maxDays
+	}
+	if pageSize < 0 || pageSize > maxDays {
+		return errResult(fmt.Sprintf("page_size must be between 1 and the %d-day maximum for data type '%s'", maxDays, dataType))
+	}
+	if windowSizeDays*pageSize > maxDays {
+		return errResult(fmt.Sprintf("window_size_days * page_size must not exceed %d days for data type '%s'", maxDays, dataType))
+	}
 
-	apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints:dailyRollUp", base, dataType)
+	apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints:dailyRollUp", baseForType(dataType), dataType)
 	body := map[string]interface{}{
 		"range": map[string]interface{}{
 			"start": map[string]interface{}{"date": dateObj(start)},
@@ -325,6 +421,9 @@ func dailyRollUpDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) 
 		body["pageToken"] = pageToken
 	}
 	if dataSourceFamily != "" {
+		if bad := validateDataSourceFamily(dataSourceFamily, "", ""); bad != "" {
+			return errResult(bad)
+		}
 		body["dataSourceFamily"] = dataSourceFamily
 	}
 

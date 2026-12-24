@@ -126,7 +126,7 @@ def probe(name, cmd, cwd):
             "name": "describe_data_type", "arguments": {},
         }))
         return result, None
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         return None, f"{type(e).__name__}: {e}"
     finally:
         proc.kill()

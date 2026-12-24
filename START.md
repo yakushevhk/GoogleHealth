@@ -8,11 +8,11 @@ For an overview of all implementations (Rust, Go, TypeScript, Python, C, Zig, PH
 
 ## What This Is
 
-An MCP (Model Context Protocol) server that provides read and write access to the **Google Health API v4**. It exposes 35 tools, 4 resources, 3 prompts, and supports 39 health data types.
+An MCP (Model Context Protocol) server that provides read and write access to the **Google Health API v4/v4beta**. It exposes 35 tools, 4 resources, 3 prompts, and supports 50 health data types.
 
 **Key capabilities:**
 - Daily health summaries (~34 metrics fetched in parallel)
-- Read for all 39 data types; write support for sleep, exercise, weight, height, body fat, nutrition, and other writable types
+- Read for all 50 data types; write support for sleep, exercise, weight, height, body fat, nutrition, and other writable types
 - OAuth2 token management with auto-refresh, retry with backoff, and single-flight gate
 - In-memory response cache (120s TTL, cleared on writes)
 - Two transport modes: **stdio** (local MCP clients) and **HTTP/SSE** (production)
@@ -87,19 +87,19 @@ python3 oauth_health.py
 
 This will:
 1. Open your browser for Google authorization
-2. Start a local HTTP server on `localhost:8086` to receive the callback
-3. Exchange the authorization code for tokens
-4. Save the result to `health_token.json`
-5. Print the refresh token to stdout
+2. Start a loopback HTTP server on `127.0.0.1:8086` to receive the callback
+3. Validate the OAuth `state` and use PKCE S256 during the code exchange
+4. Save tokens to `health_token.json` with mode `0600`
+5. Update `GOOGLE_REFRESH_TOKEN` in `.env` with mode `0600` without printing the token
 
-Before running, edit `oauth_health.py` and set your `CLIENT_ID` and `CLIENT_SECRET`.
+Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env` first. The helper requests read-only scopes by default. Add `--write` only when you intentionally need write scopes; runtime writes remain disabled unless `GOOGLE_HEALTH_ENABLE_WRITES=true` and each write call passes `confirm_write=true` (or `dry_run=true` for a preview).
 
 ### Option B: Manual curl
 
 1. Open this URL in a browser (replace `YOUR_CLIENT_ID`):
 
 ```
-https://accounts.google.com/o/oauth2/v2/auth?client_id=YOUR_CLIENT_ID&redirect_uri=http://localhost:8086/callback&response_type=code&scope=https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly%20https://www.googleapis.com/auth/googlehealth.activity_and_fitness.writeonly%20https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly%20https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.writeonly%20https://www.googleapis.com/auth/googlehealth.sleep.readonly%20https://www.googleapis.com/auth/googlehealth.sleep.writeonly%20https://www.googleapis.com/auth/googlehealth.nutrition.readonly%20https://www.googleapis.com/auth/googlehealth.nutrition.writeonly%20https://www.googleapis.com/auth/googlehealth.location.readonly%20https://www.googleapis.com/auth/googlehealth.ecg.readonly%20https://www.googleapis.com/auth/googlehealth.irn.readonly%20https://www.googleapis.com/auth/googlehealth.profile.readonly%20https://www.googleapis.com/auth/googlehealth.profile.writeonly%20https://www.googleapis.com/auth/googlehealth.settings.readonly%20https://www.googleapis.com/auth/googlehealth.settings.writeonly&access_type=offline&prompt=consent
+https://accounts.google.com/o/oauth2/v2/auth?client_id=YOUR_CLIENT_ID&redirect_uri=http://127.0.0.1:8086/callback&response_type=code&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fgooglehealth.activity_and_fitness.readonly%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fgooglehealth.health_metrics_and_measurements.readonly%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fgooglehealth.sleep.readonly%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fgooglehealth.nutrition.readonly%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fgooglehealth.location.readonly%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fgooglehealth.ecg.readonly%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fgooglehealth.irn.readonly%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fgooglehealth.mindfulness.readonly%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fgooglehealth.profile.readonly%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fgooglehealth.settings.readonly&access_type=offline&prompt=consent
 ```
 
 2. Authorize and copy the `code` from the redirect URL
@@ -117,6 +117,8 @@ curl -X POST https://oauth2.googleapis.com/token \
 The response contains `refresh_token` — save it.
 
 > **Important:** `access_type=offline` and `prompt=consent` are required. Without them, Google may not return a refresh token.
+>
+> The generated URL uses least-privilege read-only scopes. Prefer `python3 oauth_health.py` because it also validates state and uses PKCE.
 
 ---
 
@@ -254,10 +256,10 @@ Add to your MCP client configuration:
 |------|-------------|
 | `create_data_point` | Create a data point (generic JSON body) |
 | `add_weight_sample` | Add weight in kg |
-| `add_hydration_log` | Log hydration event (time only, no volume) |
+| `add_hydration_log` | Log hydration event with amount in milliliters |
 | `add_sleep_session` | Log sleep session (start/end times) |
 | `add_exercise_session` | Log exercise (type, start/end) |
-| `add_nutrition_log` | Log meal (meal type + time, no nutrients) |
+| `add_nutrition_log` | Log meal with food/display name, raw FoodServing passthrough, energy, and nutrients |
 | `patch_data_point` | Update an existing data point |
 | `delete_data_point` | Delete a single data point |
 | `batch_delete_data_points` | Delete multiple (max 10,000) |
@@ -283,20 +285,20 @@ Add to your MCP client configuration:
 
 | Tool | Description |
 |------|-------------|
-| `list_data_types` | All 39 data types with metadata |
+| `list_data_types` | All 50 data types with metadata |
 | `describe_data_type` | Detailed info: filters, limits, gotchas |
 
 ---
 
-## 39 Data Types
+## 50 Data Types
 
 ### Interval types (filter: `{type}.interval.start_time`)
 
-`steps`, `active-energy-burned`, `distance`, `active-minutes`, `active-zone-minutes`, `activity-level`, `altitude`, `sedentary-period`, `swim-lengths-data`, `time-in-heart-rate-zone`
+`steps`, `active-energy-burned`, `distance`, `active-minutes`, `active-zone-minutes`, `activity-level`, `altitude`, `sedentary-period`, `swim-lengths-data`, `time-in-heart-rate-zone`, `heart-rate-notification` (v4beta), `mindfulness-session` (v4beta)
 
 ### Sample types (filter: `{type}.sample_time.physical_time`)
 
-`heart-rate`, `weight`, `height`, `body-fat`, `blood-glucose`, `core-body-temperature`, `heart-rate-variability`, `oxygen-saturation`, `respiratory-rate-sleep-summary`, `vo2-max`, `run-vo2-max`
+`heart-rate`, `weight`, `height`, `body-fat`, `blood-glucose`, `core-body-temperature`, `heart-rate-variability`, `oxygen-saturation`, `respiratory-rate-sleep-summary`, `vo2-max`, `run-vo2-max`, `running-vertical-oscillation` (v4beta), `skin-temperature-sensors` (v4beta), `speed` (v4beta), `step-cadence` (v4beta), `stride-length` (v4beta)
 
 ### Daily types (filter: `{type}.date`)
 
@@ -316,6 +318,10 @@ Add to your MCP client configuration:
 ### No filter
 
 `food`, `food-measurement-unit` (reference catalogs)
+
+### Write-only (no list/get support)
+
+`menstrual-period`, `moods`, `ovulation-test`, `symptoms`
 
 ### Rollup-only (no list support)
 
@@ -411,7 +417,7 @@ Token refresh uses a mutex-based single-flight pattern:
 
 ### Retry with Backoff
 
-- **Delays:** 500ms → 1500ms → 4000ms (3 retries)
+- **Delays:** jittered backoff with 500ms → 1500ms → 4000ms bases (3 retries); integer `Retry-After` hints are honored up to a bounded cap
 - **Retryable:** HTTP 429, HTTP 5xx, network errors
 - **401 handling:** Single token refresh + retry (does not count as a backoff retry)
 - **Non-retryable:** 400, 403, 404 (returned immediately with actionable error message)
@@ -455,7 +461,7 @@ src/
 ├── main.rs       # Server entry point, MCP handler registration, tool_box! macro
 ├── auth.rs       # OAuth2 token refresh, retry logic, response cache
 ├── tools.rs      # All 35 tool implementations, helper functions
-└── types.rs      # Data type registry (39 types with metadata)
+└── types.rs      # Data type registry (50 types with metadata)
 ```
 
 **Key dependencies:**

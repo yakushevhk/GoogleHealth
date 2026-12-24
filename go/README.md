@@ -1,6 +1,6 @@
 # Google Health MCP Server — Go Implementation
 
-Full parity with the Rust reference implementation (`src/`). MCP server for Google Health API v4: 35 tools, 39 data types, 4 resources, 3 prompts.
+Full parity with the Rust reference implementation (`src/`). MCP server for Google Health API v4/v4beta: 35 tools, 50 data types, 4 resources, 3 prompts.
 
 ## Quick Start
 
@@ -64,7 +64,7 @@ Content-Type: application/json
 go/
 ├── main.go                 # MCP server: tool, resource, and prompt registration
 ├── auth.go                 # OAuth2 token refresh, retry with backoff, response cache
-├── types.go                # Data type registry (39 types)
+├── types.go                # Data type registry (50 types)
 ├── helpers.go              # Utilities: filter builder, JSON pointer, date helpers
 ├── tools_discovery.go      # list_data_types, describe_data_type
 ├── tools_data.go           # list/get/reconcile/sync/rollup/dailyRollUp
@@ -128,7 +128,7 @@ go/
 ### Discovery
 | Tool | Description |
 |------|-------------|
-| `list_data_types` | All 39 types with metadata |
+| `list_data_types` | All 50 types with metadata |
 | `describe_data_type` | Type details: filters, limits, gotchas |
 
 ## Resources
@@ -151,7 +151,7 @@ go/
 ## Key Features
 
 - **OAuth2 auto-refresh**: single-flight gate, double-check, 401 → refresh → retry
-- **Retry with backoff**: 500ms → 1500ms → 4000ms for 429/5xx/network, but only for idempotent operations after an uncertain outcome
+- **Retry with backoff**: jittered 500ms → 1500ms → 4000ms bases plus capped `Retry-After` handling for 429/5xx/network, but only for idempotent operations after an uncertain outcome
 - **Safe mutation policy**: generic record creation uses the non-replaying POST path; fixed-body rollup/batch-delete and PATCH operations remain retryable
 - **Response cache**: 120s TTL, clear-on-write
 - **Concurrency**: daily summary fetches 34 requests in parallel (limit 10)

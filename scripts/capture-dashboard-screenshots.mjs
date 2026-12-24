@@ -338,8 +338,8 @@ function summaryResponse(day) {
     body_fat: { percentageAvg: 18.4 },
     blood_glucose: { mmolPerLAvg: 5.1 },
     sedentary_period: { durationSum: '21420s' },
-    hydration_log: { count: 7 },
-    nutrition_log: { count: 3 },
+    hydration_log: { amountConsumed: { millilitersSum: 1750, userProvidedUnitLast: 'MILLILITER' } },
+    nutrition_log: { energy: { kcalSum: 2148.6, userProvidedUnitLast: 'KILOCALORIE' }, totalCarbohydrate: { gramsSum: 221.4 }, totalFat: { gramsSum: 74.2 } },
     activity_levels: [
       { activityLevel: 'LIGHT', activeMinutesSum: '342' },
       { activityLevel: 'MODERATE', activeMinutesSum: '68' },
@@ -361,11 +361,11 @@ function listResponse(url) {
   const day = url.searchParams.get('endDate') ?? url.searchParams.get('date') ?? today();
   const make = (id, body) => ({ name: `users/me/dataTypes/${type}/dataPoints/${id}`, dataType: type, ...body });
   if (type === 'hydration-log') {
-    return { dataPoints: [8, 11, 14, 17, 20].map((h, i) => make(`water-${day}-${i}`, { interval: { startTime: utcIso(day, h, 12 + i * 3) }, hydrationLog: { volumeLiters: 0.25 } })) };
+    return { dataPoints: [8, 11, 14, 17, 20].map((h, i) => make(`water-${day}-${i}`, { interval: { startTime: utcIso(day, h, 12 + i * 3) }, hydrationLog: { amountConsumed: { milliliters: 250, userProvidedUnit: 'MILLILITER' } } })) };
   }
   if (type === 'nutrition-log') {
     const meals = [[8, 'BREAKFAST'], [13, 'LUNCH'], [19, 'DINNER']];
-    return { dataPoints: meals.map(([h, meal], i) => make(`meal-${day}-${i}`, { interval: { startTime: utcIso(day, h, 20) }, nutritionLog: { mealType: meal } })) };
+    return { dataPoints: meals.map(([h, meal], i) => make(`meal-${day}-${i}`, { interval: { startTime: utcIso(day, h, 20) }, nutritionLog: { mealType: meal, foodDisplayName: ['Greek yogurt', 'Chicken bowl', 'Salmon, rice, greens'][i] } })) };
   }
   if (type === 'electrocardiogram') {
     return { dataPoints: [make(`ecg-${day}-0`, { interval: { startTime: utcIso(day, 9, 42) }, electrocardiogram: { classification: 'SINUS_RHYTHM' } })] };
@@ -568,7 +568,7 @@ async function capture(page, file, viewport, actions = '') {
   // therefore this capture-only patch makes the browser OAuth guard report
   // configured. It never changes the server or real user behavior.
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
-    source: "try{window.localStorage.setItem('gh:lang','en');const originalGetAttribute=Element.prototype.getAttribute;Element.prototype.getAttribute=function(name){if(name==='data-oauth-configured'&&this.classList?.contains('topbar'))return 'true';return originalGetAttribute.call(this,name)}}catch{}",
+    source: "try{window.localStorage.setItem('gh:lang','en');window.__ghCls=0;new PerformanceObserver((list)=>{for(const entry of list.getEntries()){if(!entry.hadRecentInput)window.__ghCls+=entry.value}}).observe({type:'layout-shift',buffered:true});const originalGetAttribute=Element.prototype.getAttribute;Element.prototype.getAttribute=function(name){if(name==='data-oauth-configured'&&this.classList?.contains('topbar'))return 'true';return originalGetAttribute.call(this,name)}}catch{}",
   });
   await cdp.send('Emulation.setDeviceMetricsOverride', {
     width: viewport.width,
@@ -583,13 +583,14 @@ async function capture(page, file, viewport, actions = '') {
     await new Promise((resolve) => setTimeout(resolve, 1800));
   }
   const layout = await cdp.send('Runtime.evaluate', {
-    expression: "JSON.stringify({ready:document.readyState,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+2,text:document.body.innerText.length})",
+    expression: "JSON.stringify({ready:document.readyState,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+2,text:document.body.innerText.length,cls:window.__ghCls??0})",
     returnByValue: true,
   });
   const layoutState = JSON.parse(layout.result?.value ?? '{}');
   if (layoutState.ready !== 'complete') browserIssues.push(`document not complete: ${layoutState.ready}`);
   if (layoutState.overflow) browserIssues.push('horizontal overflow');
   if ((layoutState.text ?? 0) < 100) browserIssues.push('page rendered without meaningful text');
+  if ((layoutState.cls ?? 0) > 0.1) browserIssues.push(`layout shift too high: ${Number(layoutState.cls).toFixed(3)}`);
   const visibleText = await cdp.send('Runtime.evaluate', {
     expression: 'document.body.innerText.toLowerCase()',
     returnByValue: true,
@@ -617,6 +618,14 @@ const captures = [
   ['/zones', 'dashboard-zones-desktop.png', { width: 1440, height: 1100, mobile: false }, ''],
   ['/inspector', 'dashboard-inspector-desktop.png', { width: 1440, height: 1100, mobile: false }, "document.getElementById('start-filter').value=new Date(Date.now()-6*864e5).toISOString().slice(0,10);document.getElementById('end-filter').value=new Date().toISOString().slice(0,10);document.getElementById('fetch-btn')?.click()"],
 ];
+
+if (process.env.AUDIT_EXTRA) {
+  captures.push(
+    ['/trends', 'audit-trends-mobile.png', { width: 390, height: 1000, mobile: true }, "document.getElementById('run-compare-btn')?.click()"],
+    ['/zones', 'audit-zones-mobile.png', { width: 390, height: 1000, mobile: true }, ''],
+    ['/inspector', 'audit-inspector-mobile.png', { width: 390, height: 1000, mobile: true }, "document.getElementById('fetch-btn')?.click()"],
+  );
+}
 
 for (const [page, file, viewport, actions] of captures) {
   await capture(page, file, viewport, actions);

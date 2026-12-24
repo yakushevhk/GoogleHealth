@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { GhError, GH_BASE, assertResourceName, assertSegment } from '@lib/gh-client';
+import { GhError, GH_BASE, assertResourceName, assertSegment, ghBaseForType } from '@lib/gh-client';
 
 describe('GhError', () => {
   it('has status and message properties', () => {
@@ -34,6 +34,14 @@ describe('GhError', () => {
 describe('GH_BASE', () => {
   it('points to Google Health v4 API', () => {
     expect(GH_BASE).toBe('https://health.googleapis.com/v4/users/me');
+  });
+});
+
+describe('ghBaseForType', () => {
+  it('routes stable types to v4 and beta-only types to v4beta', () => {
+    expect(ghBaseForType('steps')).toBe('https://health.googleapis.com/v4/users/me');
+    expect(ghBaseForType('speed')).toBe('https://health.googleapis.com/v4beta/users/me');
+    expect(ghBaseForType('mindfulness-session')).toBe('https://health.googleapis.com/v4beta/users/me');
   });
 });
 

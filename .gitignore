@@ -9,6 +9,7 @@
 .zcode/
 /go/googlehealth-mcp-go
 /go/go
+/go/google-health-mcp
 /bench/results.txt
 .venv/
 py/.venv/

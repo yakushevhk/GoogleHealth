@@ -3,11 +3,18 @@
     "annotations": {
       "readOnlyHint": true
     },
-    "description": "List data points for any Google Health data type. Filter syntax depends on record type: Interval types use '{type}.interval.start_time >= \"RFC3339\" AND {type}.interval.start_time < \"RFC3339\"'; Sample types use '{type}.sample_time.physical_time >= \"RFC3339\"'; Daily types use '{type}.date >= \"YYYY-MM-DD\"'; Sleep uses 'sleep.interval.end_time'; Exercise/hydration-log/nutrition-log/irregular-rhythm-notification use '{type}.interval.civil_start_time >= \"YYYY-MM-DD\"'; ECG uses 'electrocardiogram.interval.start_time >= \"RFC3339\"' (only >=). In filters use snake_case (heart_rate), in data_type use kebab-case (heart-rate). Types without list support: floors, calories-in-heart-rate-zone, total-calories (use rollup instead). food and food-measurement-unit do not support filters. TIP: Use list_data_types to discover available types. Use dailyRollUp for steps/distance/floors totals (list returns intervals without values).",
+    "description": "List data points for any Google Health data type. Filter syntax depends on record type: Interval types use '{type}.interval.start_time >= \"RFC3339\" AND {type}.interval.start_time < \"RFC3339\"'; Sample types use '{type}.sample_time.physical_time >= \"RFC3339\"'; Daily types use '{type}.date >= \"YYYY-MM-DD\"'; Sleep uses 'sleep.interval.end_time'; Exercise/hydration-log/nutrition-log/irregular-rhythm-notification/mindfulness-session use '{type}.interval.civil_start_time >= \"YYYY-MM-DD\"'; ECG uses 'electrocardiogram.interval.start_time >= \"RFC3339\"' (only >=). In filters use snake_case (heart_rate), in data_type use kebab-case (heart-rate). Types without list support: floors, calories-in-heart-rate-zone, total-calories (rollup-only) and menstrual-period, moods, ovulation-test, symptoms (write-only). food and food-measurement-unit do not support filters. v4beta types are routed automatically. TIP: Use list_data_types to discover available types. Use dailyRollUp for steps/distance/floors totals (list returns intervals without values).",
     "inputSchema": {
       "properties": {
+        "data_source_family": {
+          "description": "Data source family: users/{user}/dataSourceFamilies/{all-sources|google-wearables|google-sources|self-sources}; all-sources is default and user may be me or the numeric Health User ID. Not supported for sleep, food, or food-measurement-unit.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "data_type": {
-          "description": "Data type ID (kebab-case): steps, sleep, heart-rate, active-energy-burned, oxygen-saturation, distance, exercise, weight, height, body-fat, blood-glucose, core-body-temperature, heart-rate-variability, daily-resting-heart-rate, daily-heart-rate-variability, daily-heart-rate-zones, daily-oxygen-saturation, daily-respiratory-rate, daily-sleep-temperature-derivations, daily-vo2-max, vo2-max, run-vo2-max, active-minutes, active-zone-minutes, activity-level, altitude, electrocardiogram, food, food-measurement-unit, hydration-log, irregular-rhythm-notification, nutrition-log, respiratory-rate-sleep-summary, sedentary-period, swim-lengths-data, time-in-heart-rate-zone",
+          "description": "Data type ID (kebab-case). Use list_data_types to discover the current catalog; stable v4 and beta v4beta types are routed automatically.",
           "type": "string"
         },
         "end_time": {
@@ -101,7 +108,7 @@
     "inputSchema": {
       "properties": {
         "data_source_family": {
-          "description": "Data source family: users/me/dataSourceFamilies/all-sources (default), users/me/dataSourceFamilies/google-wearables, users/me/dataSourceFamilies/google-sources",
+          "description": "Data source family: users/{user}/dataSourceFamilies/{all-sources|google-wearables|google-sources|self-sources}; all-sources is default and user may be me or the numeric Health User ID",
           "type": [
             "string",
             "null"
@@ -156,7 +163,7 @@
     "inputSchema": {
       "properties": {
         "data_source_family": {
-          "description": "Data source family filter (optional)",
+          "description": "Data source family: users/{user}/dataSourceFamilies/{all-sources|google-wearables|google-sources|self-sources}; all-sources is default and user may be me or the numeric Health User ID",
           "type": [
             "string",
             "null"
@@ -216,14 +223,14 @@
     "inputSchema": {
       "properties": {
         "data_source_family": {
-          "description": "Data source family (optional)",
+          "description": "Data source family: users/{user}/dataSourceFamilies/{all-sources|google-wearables|google-sources|self-sources}; all-sources is default and user may be me or the numeric Health User ID",
           "type": [
             "string",
             "null"
           ]
         },
         "data_type": {
-          "description": "Data type ID (kebab-case): steps, heart-rate, active-energy-burned, distance, weight, altitude, body-fat, floors, total-calories, active-zone-minutes, sedentary-period, run-vo2-max, calories-in-heart-rate-zone, activity-level, nutrition-log, hydration-log, time-in-heart-rate-zone, active-minutes, swim-lengths-data, core-body-temperature, blood-glucose",
+          "description": "Data type ID (kebab-case): steps, active-energy-burned, distance, active-minutes, active-zone-minutes, altitude, sedentary-period, swim-lengths-data, time-in-heart-rate-zone, heart-rate, weight, body-fat, blood-glucose, core-body-temperature, run-vo2-max, running-vertical-oscillation, stride-length, step-cadence, speed, mindfulness-session, hydration-log, nutrition-log, floors, total-calories, calories-in-heart-rate-zone",
           "type": "string"
         },
         "end_time": {
@@ -279,7 +286,7 @@
     "inputSchema": {
       "properties": {
         "data_source_family": {
-          "description": "Data source family (optional)",
+          "description": "Data source family: users/{user}/dataSourceFamilies/{all-sources|google-wearables|google-sources|self-sources}; all-sources is default and user may be me or the numeric Health User ID",
           "type": [
             "string",
             "null"
@@ -341,14 +348,21 @@
       "destructiveHint": false,
       "readOnlyHint": false
     },
-    "description": "Create a new data point. Supported types: sleep, exercise, weight, height, body-fat, hydration-log, nutrition-log. Provide the DataPoint body as a JSON object. Example for weight: {\"weight\":{\"sampleTime\":{\"physicalTime\":\"2026-07-22T08:00:00Z\",\"utcOffset\":\"0s\"},\"weightGrams\":70000}}",
+    "description": "Create a new data point. Writable stable types include sleep, exercise, weight, height, body-fat, hydration-log, nutrition-log, menstrual-period, moods, ovulation-test, and symptoms. Provide the DataPoint body as a JSON object. Example for weight: {\"weight\":{\"sampleTime\":{\"physicalTime\":\"2026-07-22T08:00:00Z\",\"utcOffset\":\"0s\"},\"weightGrams\":70000}}",
     "inputSchema": {
       "properties": {
         "body": {
           "description": "The DataPoint body as JSON"
         },
+        "confirm_write": {
+          "description": "Must be true to execute a real write. Omit or use false for a safe rejection.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "data_type": {
-          "description": "Data type ID (kebab-case): sleep, exercise, weight, height, body-fat, hydration-log, nutrition-log",
+          "description": "Data type ID (kebab-case): weight, height, body-fat, sleep, exercise, hydration-log, nutrition-log, menstrual-period, moods, ovulation-test, symptoms",
           "type": "string"
         },
         "dry_run": {
@@ -375,6 +389,13 @@
     "description": "Add a weight measurement in kg.",
     "inputSchema": {
       "properties": {
+        "confirm_write": {
+          "description": "Must be true to execute a real write. Omit or use false for a safe rejection.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "dry_run": {
           "description": "If true, show the API request that would be made without executing it.",
           "type": [
@@ -413,9 +434,20 @@
     "annotations": {
       "readOnlyHint": false
     },
-    "description": "Log a hydration event (time of drinking). Note: Google Health API v4 does not support recording volume.",
+    "description": "Log a hydration event with amount consumed in milliliters and the drinking time interval.",
     "inputSchema": {
       "properties": {
+        "amount_milliliters": {
+          "description": "Amount consumed in milliliters (0 to 100000; for example 250 ml is one cup)",
+          "type": "number"
+        },
+        "confirm_write": {
+          "description": "Must be true to execute a real write. Omit or use false for a safe rejection.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "dry_run": {
           "description": "If true, show the API request that would be made without executing it.",
           "type": [
@@ -445,6 +477,9 @@
           ]
         }
       },
+      "required": [
+        "amount_milliliters"
+      ],
       "type": "object"
     },
     "name": "add_hydration_log",
@@ -457,6 +492,13 @@
     "description": "Log a sleep session specifying start and end times. The API does not support titles/notes on sleep sessions.",
     "inputSchema": {
       "properties": {
+        "confirm_write": {
+          "description": "Must be true to execute a real write. Omit or use false for a safe rejection.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "dry_run": {
           "description": "If true, show the API request without executing it.",
           "type": [
@@ -493,9 +535,23 @@
     "annotations": {
       "readOnlyHint": false
     },
-    "description": "Log an exercise session (workout). Exercise types: RUNNING, WALKING, CYCLING, STRENGTH_TRAINING, SWIMMING, YOGA, TREADMILL, HIIT, etc. The API does not support titles/notes on exercise sessions.",
+    "description": "Log an exercise session (workout). Exercise types: RUNNING, WALKING, CYCLING, STRENGTH_TRAINING, SWIMMING, YOGA, TREADMILL, HIIT, etc. Legacy title/notes are unsupported; optional raw MetricsSummary is passed through.",
     "inputSchema": {
       "properties": {
+        "confirm_write": {
+          "description": "Must be true to execute a real write. Omit or use false for a safe rejection.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "display_name": {
+          "description": "Optional display name. Google overrides this for known exercise types; use it mainly for OTHER/custom exercises.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "dry_run": {
           "description": "If true, show the API request without executing it.",
           "type": [
@@ -510,6 +566,17 @@
         "exercise_type": {
           "description": "Exercise type (e.g. RUNNING, WALKING, CYCLING, STRENGTH_TRAINING, SWIMMING)",
           "type": "string"
+        },
+        "metrics_summary": {
+          "anyOf": [
+            {
+              "description": "Optional complete upstream MetricsSummary object. If omitted, an empty schema-valid object is sent because metricsSummary is marked required."
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional complete upstream MetricsSummary object. If omitted, an empty schema-valid object is sent because metricsSummary is marked required."
         },
         "start_time": {
           "description": "Start timestamp in RFC3339 format (e.g. 2026-07-26T10:00:00Z)",
@@ -537,9 +604,16 @@
     "annotations": {
       "readOnlyHint": false
     },
-    "description": "Log a meal by type and time. The API only supports mealType and interval; nutrient details and food names are not supported.",
+    "description": "Log a meal with type, time, optional display name, energy, macronutrients, raw FoodServing passthrough, and detailed nutrients. Nutrient quantities are in grams.",
     "inputSchema": {
       "properties": {
+        "confirm_write": {
+          "description": "Must be true to execute a real write. Omit or use false for a safe rejection.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "dry_run": {
           "description": "If true, show the API request without executing it.",
           "type": [
@@ -554,14 +628,78 @@
             "null"
           ]
         },
+        "energy_from_fat_kcal": {
+          "description": "Energy from fat in kilocalories (0 to 100000)",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "energy_kcal": {
+          "description": "Total energy in kilocalories (0 to 100000)",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "food": {
+          "description": "Resource name of an identified Food item. Prefer this over anonymous nutrition data when available.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "food_display_name": {
+          "description": "Display name for an anonymous food log (required unless `food` is provided)",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "meal_type": {
           "description": "Meal type: BREAKFAST, LUNCH, DINNER, SNACK",
           "type": "string"
+        },
+        "nutrients": {
+          "anyOf": [
+            {
+              "description": "Detailed nutrients as a JSON array: [{\"nutrient\":\"PROTEIN\",\"quantity\":{\"grams\":25}}]. Quantities are measured in grams."
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Detailed nutrients as a JSON array: [{\"nutrient\":\"PROTEIN\",\"quantity\":{\"grams\":25}}]. Quantities are measured in grams."
+        },
+        "serving": {
+          "anyOf": [
+            {
+              "description": "Optional complete upstream FoodServing object. `foodMeasurementUnit` must be the exact unit resource string expected by Google Health; it is passed through without inventing one."
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional complete upstream FoodServing object. `foodMeasurementUnit` must be the exact unit resource string expected by Google Health; it is passed through without inventing one."
         },
         "start_time": {
           "description": "Start timestamp in RFC3339 format (defaults to current time)",
           "type": [
             "string",
+            "null"
+          ]
+        },
+        "total_carbohydrate_grams": {
+          "description": "Total carbohydrate in grams (0 to 100000)",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "total_fat_grams": {
+          "description": "Total fat in grams (0 to 100000)",
+          "type": [
+            "number",
             "null"
           ]
         },
@@ -691,6 +829,13 @@
         "body": {
           "description": "Fields to update as JSON (DataPoint structure)"
         },
+        "confirm_write": {
+          "description": "Must be true to execute a real write. Omit or use false for a safe rejection.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "data_point_id": {
           "description": "Data point ID",
           "type": "string"
@@ -698,6 +843,13 @@
         "data_type": {
           "description": "Data type ID (kebab-case)",
           "type": "string"
+        },
+        "dry_run": {
+          "description": "If true, show the API request without executing it.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       },
       "required": [
@@ -718,6 +870,13 @@
     "description": "Delete a single data point by its data type and data point ID.",
     "inputSchema": {
       "properties": {
+        "confirm_write": {
+          "description": "Must be true to execute a real delete. Omit or use false for a safe rejection.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "data_point_id": {
           "description": "Data point ID (from listed data point name or ID)",
           "type": "string"
@@ -725,6 +884,13 @@
         "data_type": {
           "description": "Data type ID (kebab-case)",
           "type": "string"
+        },
+        "dry_run": {
+          "description": "If true, show the batchDelete request without executing it.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       },
       "required": [
@@ -741,12 +907,26 @@
       "destructiveHint": true,
       "readOnlyHint": false
     },
-    "description": "Delete multiple data points by their full resource names. Max 10000 per request. Supported types: sleep, exercise, weight, height, body-fat, hydration-log, nutrition-log.",
+    "description": "Delete multiple data points by their full resource names. Max 10000 per request. Writable stable types include sleep, exercise, weight, height, body-fat, hydration-log, nutrition-log, menstrual-period, moods, ovulation-test, and symptoms.",
     "inputSchema": {
       "properties": {
+        "confirm_write": {
+          "description": "Must be true to execute a real delete. Omit or use false for a safe rejection.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "data_type": {
           "description": "Data type ID (kebab-case), or '-' for cross-type delete",
           "type": "string"
+        },
+        "dry_run": {
+          "description": "If true, show the API request without executing it.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "names": {
           "description": "List of full resource names to delete (e.g. [\"users/me/dataTypes/weight/dataPoints/123456\"])",
@@ -813,6 +993,20 @@
       "properties": {
         "body": {
           "description": "Profile fields to update as JSON"
+        },
+        "confirm_write": {
+          "description": "Must be true to execute a real write. Omit or use false for a safe rejection.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "dry_run": {
+          "description": "If true, show the API request without executing it.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       },
       "required": [
@@ -844,6 +1038,20 @@
       "properties": {
         "body": {
           "description": "Settings fields to update as JSON"
+        },
+        "confirm_write": {
+          "description": "Must be true to execute a real write. Omit or use false for a safe rejection.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "dry_run": {
+          "description": "If true, show the API request without executing it.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       },
       "required": [
@@ -992,9 +1200,23 @@
     "description": "Delete all data points matching a filter. Use with caution - this is destructive.",
     "inputSchema": {
       "properties": {
+        "confirm_write": {
+          "description": "Must be true to execute real deletes. Omit or use false for a safe rejection.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "data_type": {
           "description": "Data type (kebab-case)",
           "type": "string"
+        },
+        "dry_run": {
+          "description": "If true, list matching resource names without executing any delete.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "filter": {
           "description": "AIP-160 filter expression",
@@ -1021,11 +1243,11 @@
     "annotations": {
       "readOnlyHint": true
     },
-    "description": "List all 39 supported Google Health API v4 data types with their categories, supported operations, and key fields. Use this to discover what data is available before calling other tools.",
+    "description": "List all 50 catalogued Google Health API v4/v4beta data types with their categories, supported operations, API channel, key fields, and OAuth scopes. Use this to discover what data is available before calling other tools.",
     "inputSchema": {
       "properties": {
         "category": {
-          "description": "Optional category filter (activity, cardiac, body, sleep, nutrition, respiratory, oxygen, temperature, clinical)",
+          "description": "Optional category filter (activity, cardiac, body, sleep, nutrition, respiratory, oxygen, temperature, clinical, mindfulness, reproductive, symptoms)",
           "type": [
             "string",
             "null"

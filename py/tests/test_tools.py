@@ -21,12 +21,17 @@ from google_health_mcp.tools import (
     _simplify,
     _valid_utc_offset,
 )
-from google_health_mcp.types import DATA_TYPES, categories, find_type
+from google_health_mcp.types import (
+    DATA_TYPES,
+    api_version_for_type,
+    categories,
+    find_type,
+)
 
 
 class TestRegistry(unittest.TestCase):
-    def test_has_39_types(self):
-        self.assertEqual(len(DATA_TYPES), 39)
+    def test_has_50_types(self):
+        self.assertEqual(len(DATA_TYPES), 50)
 
     def test_ids_unique_and_kebab(self):
         ids = [t.id for t in DATA_TYPES]
@@ -166,3 +171,80 @@ class TestHelpers(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestApiCoverageValidation(unittest.TestCase):
+    def test_beta_and_stable_channels(self):
+        self.assertEqual(api_version_for_type("steps"), "v4")
+        self.assertEqual(api_version_for_type("speed"), "v4beta")
+
+    def test_operation_metadata(self):
+        self.assertIn("list", find_type("steps").operations)
+        self.assertNotIn("list", find_type("menstrual-period").operations)
+        self.assertIn("create", find_type("menstrual-period").operations)
+
+    def test_sync_filter_uses_registry_time_semantics(self):
+        self.assertEqual(
+            _build_filter("speed", "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z"),
+            'speed.sample_time.physical_time >= "2026-01-01T00:00:00Z" AND speed.sample_time.physical_time < "2026-01-02T00:00:00Z"',
+        )
+        self.assertEqual(
+            _build_filter("mindfulness-session", "2026-01-01T00:00:00Z"),
+            'mindfulness_session.interval.civil_start_time >= "2026-01-01"',
+        )
+        self.assertEqual(
+            _build_filter("exercise", "2026-01-01T12:00:00Z", "2026-01-02T12:00:00Z"),
+            'exercise.interval.civil_start_time >= "2026-01-01" AND exercise.interval.civil_start_time < "2026-01-02"',
+        )
+
+    def test_filter_duration_and_write_helpers(self):
+        from google_health_mcp.tools import (
+            _data_source_family_error,
+    _duration_seconds,
+            _filter_error,
+            _page_size_error,
+            _write_gate,
+        )
+        self.assertEqual(_duration_seconds("1s"), 1.0)
+        self.assertIsNone(_duration_seconds("NaNs"))
+        self.assertIsNotNone(_page_size_error("sleep", 26))
+        self.assertIsNotNone(_filter_error("heart-rate", 'heart-rate.sample_time.physical_time >= "2026-01-01T00:00:00Z"'))
+        self.assertIn("only >=", _filter_error("electrocardiogram", 'electrocardiogram.interval.start_time >= "2026-01-01T00:00:00Z" AND electrocardiogram.interval.start_time < "2026-01-02T00:00:00Z"'))
+        self.assertIsNone(_filter_error("sleep", 'sleep.interval.end_time >= "2026-01-01T00:00:00Z" OR sleep.interval.end_time < "2026-01-02T00:00:00Z"'))
+        self.assertIn("unsupported time field", _filter_error("mindfulness-session", 'mindfulness_session.interval.start_time >= "2026-01-01T00:00:00Z"'))
+        self.assertIsNone(_filter_error("mindfulness-session", 'mindfulness_session.interval.civil_start_time >= "2026-01-01"'))
+        self.assertIn("full resource URI", _data_source_family_error("google-sources"))
+        self.assertIn("not supported", _data_source_family_error("users/me/dataSourceFamilies/google-sources", "sleep", "list"))
+        self.assertIsNone(_data_source_family_error("users/me/dataSourceFamilies/self-sources", "steps", "list"))
+        self.assertIsNone(_data_source_family_error("users/1234567890/dataSourceFamilies/self-sources", "steps", "list"))
+        self.assertIn("users/{me-or-numeric-user-id}", _data_source_family_error("users/me/dataSourceFamilies/not-real"))
+        self.assertIsNotNone(_write_gate({}))
+        self.assertIsNone(_write_gate({"dry_run": True}))
+
+
+class TestWritePayloads(unittest.IsolatedAsyncioTestCase):
+    async def test_hydration_and_nutrition_dry_run_bodies(self):
+        from google_health_mcp.tools import add_hydration_log, add_nutrition_log
+        hydration = await add_hydration_log(None, {
+            "amount_milliliters": 250,
+            "start_time": "2026-01-01T08:00:00Z",
+            "end_time": "2026-01-01T08:01:00Z",
+            "dry_run": True,
+        })
+        self.assertEqual(hydration["body"]["hydrationLog"]["amountConsumed"]["milliliters"], 250)
+        nutrition = await add_nutrition_log(None, {
+            "meal_type": "lunch",
+            "food_display_name": "Synthetic salad",
+            "energy_kcal": 450,
+            "serving": {
+                "amount": 1,
+                "foodMeasurementUnit": "users/me/dataTypes/food-measurement-unit/dataPoints/synthetic-unit",
+            },
+            "start_time": "2026-01-01T12:00:00Z",
+            "end_time": "2026-01-01T12:30:00Z",
+            "dry_run": True,
+        })
+        log = nutrition["body"]["nutritionLog"]
+        self.assertEqual(log["foodDisplayName"], "Synthetic salad")
+        self.assertEqual(log["energy"]["kcal"], 450)
+        self.assertEqual(log["serving"]["foodMeasurementUnit"], "users/me/dataTypes/food-measurement-unit/dataPoints/synthetic-unit")

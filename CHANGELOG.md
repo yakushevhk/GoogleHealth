@@ -9,6 +9,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+#### Official API v4/v4beta coverage and write safety
+- Canonical data catalog expanded from 39 to 50 official rows, including seven v4beta types (`heart-rate-notification`, `mindfulness-session`, `running-vertical-oscillation`, `skin-temperature-sensors`, `speed`, `step-cadence`, `stride-length`) and four stable write-only types (`menstrual-period`, `moods`, `ovulation-test`, `symptoms`)
+- Data-type metadata now records official operations, record type, OAuth scopes, key response fields, API channel, page caps, and rollup range limits; all seven implementations expose the same 50-row catalog and the full implementations expose identical generated MCP metadata
+- API-version-aware routing: beta data types use `/v4beta` while stable types continue using `/v4` across Rust, Go, TypeScript, Python, and implemented C/Zig/PHP dynamic reads
+- `list_data_points` now accepts validated full-resource `data_source_family` values and enforces documented list exclusions; the dashboard list proxy applies the same validation
+- Client-side validation now catches unsupported type operations, filter identifier/operator/time-model misuse, page-size overflows, reversed dates, invalid positive windows, electrocardiogram upper bounds, oversized rollup ranges, and `windowSizeDays * pageSize` limit violations before upstream calls
+- Write operations are safe by default: real mutations require both `GOOGLE_HEALTH_ENABLE_WRITES=true` and per-call `confirm_write=true`; `dry_run=true` previews exact requests without upstream mutation
+- Exercise writes now send schema-required `displayName`/`metricsSummary` structure and accept optional raw `MetricsSummary` passthrough; hydration writes now send schema-required `amountConsumed.milliliters`
+- Nutrition writes support schema-accurate food/display name, explicit raw `FoodServing` passthrough, energy, macronutrient totals, and validated detailed nutrient entries without inventing measurement-unit resource IDs
+- `mindfulness-session` filtering now uses documented civil-start semantics, filter validation enforces type-correct physical/civil/date fields with the documented sleep `OR` exception, and data-source-family validation accepts numeric Health User IDs as well as `me`
+- OAuth bootstrap now defaults to least-privilege read-only scopes, uses PKCE S256 plus state validation and loopback redirects, writes token files as mode `0600`, and only requests write scopes with explicit `--write`
+- Retry behavior now adds bounded random jitter and honors capped integer `Retry-After` hints across full implementations
+- `refresh_token.sh` preserves credential-file permissions (`0600`) during rewrites
+- Competitive/official API gap analysis documented in `docs/competitive-gap-analysis.md` with dated source links and a factual comparison matrix
+- Dashboard type catalog and RAW inspector now include the new official types; beta types route to `/v4beta`, activity-level rollup metadata is corrected, and write-only types are excluded from list selection
+- Dashboard mutation APIs now require explicit JSON `confirm:true`; quick-write forms send it only after the user submits the form, hydration records include amount, and nutrition records require a food/display name
+- Reproducible local stdio benchmark harness (`scripts/benchmark-stdio.py`) and documented equal-condition results in `docs/benchmarks.md`
+- Incremental sync filters are now registry-driven in Rust/Go/TypeScript/Python, covering beta sample types automatically; dashboard sample timing metadata was corrected to the official physical-time catalog
+- C/Zig/PHP dynamic type reads now route beta types to `/v4beta`, canonical resource names avoid duplicated `users/me`, and their weight-write helper enforces the same write opt-in/confirmation gate
+- Synthetic behavioral conformance harness (`scripts/check-behavioral-parity.py`) and four-implementation HTTP auth/Host/transport smoke harness (`scripts/smoke-http.py`) added to CI
+
 #### Flexible dashboard date ranges
 - Shared dashboard range parser supporting arbitrary `days`, `weeks`, inclusive `startDate`/`endDate`, and calendar presets (`today`, `yesterday`, `this-week`, `last-week`, `this-month`, `last-month`, `7d`–`90d`), capped and validated at 180 days before upstream calls
 - `/api/history`, `/api/samples`, `/api/list`, `/api/insights`, and analytics HRV/temperature modes now accept the same flexible range contract; 14-day-limited rollup types are transparently chunked instead of silently truncated
@@ -20,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Documentation system: generated MCP tool/data-type/resource references from `spec/`, plus documentation index, language-parity guide, production operations runbook, and development/commenting standards
 
 #### New implementations
-- **PHP** (`php/`, partial) — single-file stdio MCP server mirroring `c/`: OAuth2 refresh via ext-curl, 39-type registry, 15 core tools, path-segment validation; CI lint (`php -l`) + stdio smoke job, probed by the parity check
+- **PHP** (`php/`, partial) — single-file stdio MCP server mirroring `c/`: OAuth2 refresh via ext-curl, 50-type registry, 15 core tools, path-segment validation; CI lint (`php -l`) + stdio smoke job, probed by the parity check
 - **Zig** (`zig/`) promoted from PoC to the same partial level as C — OAuth2 + HTTPS via `std.http.Client`, all 15 core tools, `filter_name`/`filter_field` metadata, path-segment validation
 
 #### Minimal HTTP mode for partial implementations
@@ -29,7 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Release artifacts: static musl Zig binaries (linux x86_64 + aarch64) and an executable `google-health-mcp.phar`, both included in `SHA256SUMS`
 
 #### Cross-implementation conformance
-- `spec/` — canonical snapshots of all 35 tools, 3 resources + 1 resource template, 3 prompts, and 39 data types, generated from the Rust reference
+- `spec/` — canonical snapshots of all 35 tools, 3 resources + 1 resource template, 3 prompts, and 50 data types, generated from the Rust reference
 - `scripts/check-parity.py` — launches every implementation over stdio and diffs tools/resources/prompts/`list_data_types` output against `spec/` (C/Zig/PHP checked as subsets); `make parity` / `make update-spec`
 - TS: `bun:test` suite covering helpers, path validation, and result shaping (`ts/src/tools.test.ts`)
 - Python: `unittest` suite (`py/tests/test_tools.py`)

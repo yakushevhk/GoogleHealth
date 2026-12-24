@@ -68,6 +68,9 @@ When adding a data type or metric:
 
 ## Validation
 
+
+`node scripts/capture-dashboard-screenshots.mjs` is also the deterministic browser smoke harness: it intercepts same-origin API calls with synthetic fixtures, validates console/runtime/HTTP failures, horizontal overflow, meaningful render output, absence of the unconfigured OAuth guard, and Cumulative Layout Shift (`<= 0.1`) on desktop and mobile captures.
+
 ```bash
 cd astrojs
 npm run check

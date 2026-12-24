@@ -8,7 +8,7 @@ import { apiCache, CACHE_PREFIXES } from '@lib/cache';
 import { parseFlexibleRange } from '@lib/date-range';
 import { buildListRangeFilter } from '@lib/filters';
 import { ghList } from '@lib/gh-client';
-import { LISTABLE_TYPES } from '@lib/gh-types';
+import { LISTABLE_TYPES, dataSourceFamilyError } from '@lib/gh-types';
 
 /** API page size limit for session types. */
 const SESSION_LIMIT: Record<string, number> = { exercise: 25, sleep: 25 };
@@ -31,15 +31,20 @@ export const GET: APIRoute = async ({ request }) => {
   const cap = SESSION_LIMIT[type] ?? 10000;
   const pageSize = Math.min(Math.max(requested || 100, 1), cap);
   const pageToken = url.searchParams.get('pageToken') ?? undefined;
+  const dataSourceFamily = url.searchParams.get('dataSourceFamily') ?? undefined;
+  if (dataSourceFamily) {
+    const familyError = dataSourceFamilyError(dataSourceFamily, type, 'list');
+    if (familyError) return json({ error: familyError }, 400);
+  }
 
   try {
     const cacheKey = pageToken
-      ? `${CACHE_PREFIXES.list}${type}:${range.startDate}:${range.endExclusive}:${pageSize}:${pageToken}`
-      : `${CACHE_PREFIXES.list}${type}:${range.startDate}:${range.endExclusive}:${pageSize}`;
+      ? `${CACHE_PREFIXES.list}${type}:${range.startDate}:${range.endExclusive}:${pageSize}:${pageToken}:${dataSourceFamily ?? ''}`
+      : `${CACHE_PREFIXES.list}${type}:${range.startDate}:${range.endExclusive}:${pageSize}:${dataSourceFamily ?? ''}`;
     const filter = buildListRangeFilter(type, range.startDate, range.endExclusive);
     const data = await apiCache.orFetch(
       cacheKey,
-      () => ghList(type, { filter, pageSize, pageToken }),
+      () => ghList(type, { filter, pageSize, pageToken, dataSourceFamily }),
     );
     return json({ ...data, startDate: range.startDate, endDate: range.endDate, days: range.days });
   } catch (e) {

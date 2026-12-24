@@ -1,6 +1,6 @@
 //! Google Health MCP Server — Zig implementation
 //! MCP JSON-RPC 2.0 over stdio (raw POSIX fd) or a deliberately minimal guarded HTTP transport.
-//! The implemented surface is 39 data types, 15 core tools with canonical metadata,
+//! The implemented surface is 50 data types, 15 core tools with canonical metadata,
 //! resources/prompts discovery, OAuth2 refresh, bounded retry, and explicit idempotency boundaries.
 
 const std = @import("std");
@@ -60,7 +60,7 @@ const BASE = "https://health.googleapis.com/v4/users/me";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const RETRY_COUNT = 3;
 
-// ─── Data Type Registry (39 types) ──────────────────────────────────────────
+// ─── Data Type Registry (50 types) ──────────────────────────────────────────
 
 const DataType = struct {
     id: []const u8,
@@ -109,22 +109,28 @@ const DATA_TYPES = [_]DataType{
     mkType("distance", "activity", "interval_start", true, true, true, false, 10000, 90, "Distance travelled over intervals (millimeters)."),
     mkType("active-minutes", "activity", "interval_start", true, true, true, false, 10000, 14, "Active minutes bucketed by activity level."),
     mkType("active-zone-minutes", "activity", "interval_start", true, true, true, false, 10000, 90, "Minutes spent in fat-burn / cardio / peak heart-rate zones."),
-    mkType("activity-level", "activity", "interval_start", true, true, true, false, 10000, 90, "Discrete activity-level segments (still, walking, running, ...)."),
+    mkType("activity-level", "activity", "interval_start", true, false, false, false, 10000, 90, "Discrete activity-level segments (still, walking, running, ...)."),
     mkType("altitude", "activity", "interval_start", true, true, true, false, 10000, 90, "Altitude readings over intervals (meters)."),
     mkType("sedentary-period", "activity", "interval_start", true, true, true, false, 10000, 90, "Continuous sedentary (inactive) periods."),
     mkType("swim-lengths-data", "activity", "interval_start", true, true, true, false, 10000, 90, "Swim pool-length counts per interval."),
     mkType("time-in-heart-rate-zone", "activity", "interval_start", true, true, true, false, 10000, 90, "Time spent in each heart-rate zone."),
     mkType("heart-rate", "cardiac", "sample_physical", true, true, true, false, 10000, 14, "Instantaneous heart-rate samples (BPM)."),
-    mkType("weight", "body", "sample_physical", true, true, true, true, 10000, 90, "Body weight samples (kilograms)."),
-    mkType("height", "body", "sample_physical", true, false, false, false, 10000, 90, "Height samples (meters)."),
-    mkType("body-fat", "body", "sample_physical", true, true, true, false, 10000, 90, "Body fat percentage samples."),
-    mkType("blood-glucose", "nutrition", "sample_physical", true, true, true, false, 10000, 90, "Blood glucose samples."),
-    mkType("core-body-temperature", "temperature", "sample_physical", true, true, true, false, 10000, 90, "Core body temperature samples (Celsius)."),
+    mkType("heart-rate-notification", "cardiac", "interval_start", true, false, false, false, 10000, 90, "High or low heart-rate notification episodes."),
+    mkType("weight", "body", "sample_physical", true, true, true, true, 10000, 90, "Body weight samples (weightGrams; grams)."),
+    mkType("height", "body", "sample_physical", true, false, false, true, 10000, 90, "Body height samples (heightMillimeters; millimeters)."),
+    mkType("body-fat", "body", "sample_physical", true, true, true, true, 10000, 90, "Body fat percentage samples."),
+    mkType("blood-glucose", "nutrition", "sample_physical", true, true, true, false, 10000, 90, "Blood glucose samples (mg/dL), with measurement timing/source context."),
+    mkType("core-body-temperature", "temperature", "sample_physical", true, true, true, false, 10000, 90, "Core body temperature samples (temperatureCelsius)."),
+    mkType("skin-temperature-sensors", "temperature", "sample_physical", true, false, false, false, 10000, 90, "Multi-sensor skin temperature readings."),
     mkType("heart-rate-variability", "cardiac", "sample_physical", true, false, false, false, 10000, 90, "HRV (RMSSD) samples in milliseconds."),
     mkType("oxygen-saturation", "oxygen", "sample_physical", true, false, false, false, 10000, 90, "Blood oxygen saturation (SpO2) samples, percentage."),
     mkType("respiratory-rate-sleep-summary", "respiratory", "sample_physical", true, false, false, false, 10000, 90, "Per-sleep-stage respiratory rate summary (breaths/min)."),
     mkType("vo2-max", "activity", "sample_physical", true, false, false, false, 10000, 90, "VO2 max samples (ml/min/kg)."),
     mkType("run-vo2-max", "activity", "sample_physical", true, true, true, false, 10000, 90, "Running-specific VO2 max samples (ml/min/kg)."),
+    mkType("running-vertical-oscillation", "activity", "sample_physical", true, true, true, false, 10000, 90, "Running vertical oscillation in millimeters."),
+    mkType("stride-length", "activity", "sample_physical", true, true, true, false, 10000, 90, "Stride length samples in millimeters."),
+    mkType("step-cadence", "activity", "sample_physical", true, true, true, false, 10000, 90, "Step cadence samples in steps per minute."),
+    mkType("speed", "activity", "sample_physical", true, true, true, false, 10000, 90, "Instantaneous speed samples in millimeters per second."),
     mkType("daily-resting-heart-rate", "cardiac", "daily", true, false, false, false, 10000, 90, "Daily resting heart rate (BPM)."),
     mkType("daily-heart-rate-variability", "cardiac", "daily", true, false, false, false, 10000, 90, "Daily HRV aggregate (RMSSD avg, ms)."),
     mkType("daily-heart-rate-zones", "cardiac", "daily", true, false, false, false, 10000, 90, "Daily time-in-heart-rate-zone aggregate."),
@@ -132,17 +138,22 @@ const DATA_TYPES = [_]DataType{
     mkType("daily-respiratory-rate", "respiratory", "daily", true, false, false, false, 10000, 90, "Daily respiratory rate aggregate (breaths/min)."),
     mkType("daily-sleep-temperature-derivations", "sleep", "daily", true, false, false, false, 10000, 90, "Nightly skin/sleep temperature deviation from baseline (Celsius)."),
     mkType("daily-vo2-max", "activity", "daily", true, false, false, false, 10000, 90, "Daily VO2 max aggregate (ml/min/kg)."),
+    mkType("mindfulness-session", "mindfulness", "interval_civil_start", true, true, true, false, 10000, 90, "Mindfulness sessions such as meditation or guided breathing."),
     mkType("sleep", "sleep", "interval_end", true, false, false, true, 25, 90, "Sleep sessions with stages and summary."),
     mkType("exercise", "activity", "interval_civil_start", true, false, false, true, 25, 90, "Exercise sessions with type, duration, and metrics."),
-    mkType("hydration-log", "nutrition", "interval_civil_start", true, true, true, true, 10000, 90, "Hydration events (time only)."),
-    mkType("nutrition-log", "nutrition", "interval_civil_start", true, true, true, true, 10000, 90, "Meal events (meal type and time only)."),
+    mkType("hydration-log", "nutrition", "interval_civil_start", true, true, true, true, 10000, 90, "Hydration events with amount consumed and time interval."),
+    mkType("nutrition-log", "nutrition", "interval_civil_start", true, true, true, true, 10000, 90, "Meal logs with meal type, foods, serving, energy, and nutrients."),
     mkType("irregular-rhythm-notification", "clinical", "interval_civil_start", true, false, false, false, 10000, 90, "Irregular rhythm (AFib) notification events."),
     mkType("electrocardiogram", "clinical", "interval_start", true, false, false, false, 10000, 90, "ECG recordings with classification and signal."),
+    mkType("menstrual-period", "reproductive", "interval_start", false, false, false, true, 10000, 90, "Manually logged menstrual period intervals."),
+    mkType("moods", "mindfulness", "sample_physical", false, false, false, true, 10000, 90, "Logged mood and valence samples."),
+    mkType("ovulation-test", "reproductive", "sample_physical", false, false, false, true, 10000, 90, "Ovulation test results."),
+    mkType("symptoms", "symptoms", "sample_physical", false, false, false, true, 10000, 90, "User-logged physical symptom samples."),
     mkType("food", "nutrition", "none", true, false, false, false, 10000, 90, "Reference catalog of foods."),
     mkType("food-measurement-unit", "nutrition", "none", true, false, false, false, 10000, 90, "Reference catalog of food measurement units."),
     mkType("floors", "activity", "interval_start", false, true, true, false, 10000, 90, "Floors climbed aggregates."),
-    mkType("total-calories", "nutrition", "interval_start", false, true, true, false, 10000, 14, "Total (resting + active) calories burned aggregates."),
-    mkType("calories-in-heart-rate-zone", "cardiac", "interval_start", false, true, true, false, 10000, 14, "Calories burned per heart-rate zone aggregates."),
+    mkType("total-calories", "activity", "interval_start", false, true, true, false, 10000, 14, "Total (resting + active) calories burned aggregates."),
+    mkType("calories-in-heart-rate-zone", "activity", "interval_start", false, true, true, false, 10000, 14, "Calories burned per heart-rate zone aggregates."),
 };
 
 // ─── Tool registry ───────────────────────────────────────────────────────────
@@ -545,6 +556,27 @@ fn handleDescribeDataType(alloc: Allocator, type_id: []const u8) ![]u8 {
     return try alloc.dupe(u8, "{\"error\":\"Unknown data type. Use list_data_types.\"}");
 }
 
+// Beta-only catalog rows must be addressed through the v4beta endpoint.
+fn isBetaType(dt: []const u8) bool {
+    const beta = [_][]const u8{
+        "heart-rate-notification",  "mindfulness-session", "running-vertical-oscillation",
+        "skin-temperature-sensors", "speed",               "step-cadence",
+        "stride-length",
+    };
+    for (beta) |id| {
+        if (std.mem.eql(u8, dt, id)) return true;
+    }
+    return false;
+}
+
+fn baseForType(dt: []const u8) []const u8 {
+    return if (isBetaType(dt)) "https://health.googleapis.com/v4beta/users/me" else BASE;
+}
+
+fn rootForType(dt: []const u8) []const u8 {
+    return if (isBetaType(dt)) "https://health.googleapis.com/v4beta" else "https://health.googleapis.com/v4";
+}
+
 // Join a validated relative API path to the users/me base and execute a GET.
 fn handleApiGet(auth: ?*Auth, alloc: Allocator, path: []const u8) ![]u8 {
     const a = auth orelse return alloc.dupe(u8, "{\"error\":\"GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN not configured\"}");
@@ -568,7 +600,7 @@ fn handleListDataPoints(auth: ?*Auth, alloc: Allocator, args: ?json.Value) ![]u8
     }
 
     var url: std.ArrayList(u8) = .empty;
-    try url.appendSlice(alloc, BASE);
+    try url.appendSlice(alloc, baseForType(dt));
     try url.appendSlice(alloc, "/dataTypes/");
     try url.appendSlice(alloc, dt);
     try url.appendSlice(alloc, "/dataPoints");
@@ -598,7 +630,8 @@ fn handleGetDataPoint(auth: ?*Auth, alloc: Allocator, args: ?json.Value) ![]u8 {
     else
         try std.fmt.allocPrint(alloc, "dataTypes/{s}/dataPoints/{s}", .{ dt, id });
     const a = auth orelse return alloc.dupe(u8, "{\"error\":\"GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN not configured\"}");
-    const url = try std.fmt.allocPrint(alloc, "{s}/{s}", .{ BASE, path });
+    const resource_base = if (std.mem.startsWith(u8, id, "users/")) rootForType(dt) else baseForType(dt);
+    const url = try std.fmt.allocPrint(alloc, "{s}/{s}", .{ resource_base, path });
     const response = apiGet(a, alloc, url) orelse return alloc.dupe(u8, "{\"error\":\"API request failed\"}");
     return shapeApiResponse(alloc, response, getBool(args, "raw"));
 }
@@ -612,8 +645,24 @@ fn handleExportTcx(auth: ?*Auth, alloc: Allocator, args: ?json.Value) ![]u8 {
     return handleApiGet(auth, alloc, path);
 }
 
+// Mutations require process-level opt-in plus per-call confirmation; dry-run remains safe.
+fn writeGateError(alloc: Allocator, args: ?json.Value) !?[]u8 {
+    if (getBool(args, "dry_run")) return null;
+    const enabled = getEnv("GOOGLE_HEALTH_ENABLE_WRITES") orelse "";
+    const lower = try std.ascii.allocLowerString(alloc, enabled);
+    const writes_enabled = std.mem.eql(u8, lower, "1") or std.mem.eql(u8, lower, "true") or std.mem.eql(u8, lower, "yes") or std.mem.eql(u8, lower, "on");
+    if (!writes_enabled) {
+        return try alloc.dupe(u8, "{\"error\":\"write operations are disabled by default; set GOOGLE_HEALTH_ENABLE_WRITES=true to enable them, or use dry_run=true to preview the request\"}");
+    }
+    if (!getBool(args, "confirm_write")) {
+        return try alloc.dupe(u8, "{\"error\":\"write operations require explicit confirmation; call again with confirm_write=true, or use dry_run=true to preview the request\"}");
+    }
+    return null;
+}
+
 // Validate and implement add_weight_sample, including timestamp, utc_offset, and dry_run.
 fn handleAddWeight(auth: ?*Auth, alloc: Allocator, args: ?json.Value) ![]u8 {
+    if (try writeGateError(alloc, args)) |gate_error| return gate_error;
     const kg = getNum(args, "weight_kg") orelse return alloc.dupe(u8, "{\"error\":\"Missing weight_kg\"}");
     if (kg <= 0 or kg > 500) return alloc.dupe(u8, "{\"error\":\"weight_kg must be between 0 and 500 kg\"}");
 

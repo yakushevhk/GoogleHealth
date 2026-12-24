@@ -21,6 +21,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from .auth import AuthState
+from .tool_metadata import TOOL_METADATA
 from .tools import TOOL_HANDLERS
 
 # Load .env like the other implementations (dotenvy/godotenv/Bun).
@@ -101,7 +102,7 @@ def _schema(properties: dict, required: list[str] | None = None) -> dict:
 TOOL_SPECS: dict[str, dict] = {
     "list_data_types": {
         "title": "List Data Types",
-        "description": "List all 39 supported Google Health API v4 data types with their categories, supported operations, and key fields. Use this to discover what data is available before calling other tools.",
+        "description": "List all 50 supported Google Health API v4/v4beta data types with their categories, supported operations, and key fields. Use this to discover what data is available before calling other tools.",
         "annotations": {"readOnlyHint": True},
         "inputSchema": _schema({
             "category": _str("Optional category filter (activity, cardiac, body, sleep, nutrition, respiratory, oxygen, temperature, clinical)"),
@@ -457,6 +458,12 @@ TOOL_SPECS: dict[str, dict] = {
     },
 }
 
+# Overlay the canonical generated metadata after the hand-written table. This keeps
+# legacy construction readable while making the served wire contract spec-driven.
+for _name, _meta in TOOL_METADATA.items():
+    if _name in TOOL_SPECS:
+        TOOL_SPECS[_name].update(_meta)
+
 # Register tools: add_tool derives `parameters` from the (empty) function
 # signature, so we patch the declared JSON schema onto the Tool afterwards —
 # ToolManager has no public setter. Title/description/annotations go through
@@ -503,7 +510,7 @@ def _api_err(msg: str) -> dict:
         ]}
     if "HTTP 404" in msg or "not found" in lower:
         return {"error": msg, "next_steps": [
-            "Call list_data_types to see all 39 supported types",
+            "Call list_data_types to see all 50 supported types",
             "Check the type ID is kebab-case (e.g. heart-rate, not heartRate)",
         ]}
     if "HTTP 400" in msg:

@@ -41,6 +41,13 @@ export function jsonError(e: unknown): Response {
   return json({ error: msg }, 500);
 }
 
+/** Require an explicit JSON confirmation field for every upstream mutation route. */
+export function confirmationError(payload: Record<string, unknown>): Response | null {
+  return payload.confirm === true
+    ? null
+    : json({ error: 'Mutation requires explicit confirmation: include confirm:true in the JSON request body' }, 400);
+}
+
 /** Invalidate all read caches after a write/delete operation. */
 export function invalidateReadCache(): void {
   for (const prefix of Object.values(CACHE_PREFIXES)) {

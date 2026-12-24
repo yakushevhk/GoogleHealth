@@ -9,7 +9,7 @@ These files are generated from `spec/` by `scripts/generate-docs.py`; do not edi
 | Document | Contents |
 |----------|----------|
 | [tools.md](tools.md) | All 35 MCP tools, annotations, parameters, and behavior notes |
-| [data-types.md](data-types.md) | All 39 Google Health data types, capabilities, key fields, and gotchas |
+| [data-types.md](data-types.md) | All 50 Google Health API v4/v4beta data types, capabilities, key fields, and gotchas |
 | [mcp-resources-prompts.md](mcp-resources-prompts.md) | MCP resources, resource templates, and prompts |
 
 Regenerate after a canonical Rust/spec change:
@@ -28,6 +28,9 @@ python3 scripts/generate-docs.py
 | [operations.md](operations.md) | Production deployment, reverse proxy, security checklist, reliability behavior, troubleshooting |
 | [dashboard.md](dashboard.md) | Dashboard request flow, security model, UI invariants, extension and validation guidance |
 | [development.md](development.md) | Commenting, documentation, commit-history, and implementation quality standards |
+| [competitive-gap-analysis.md](competitive-gap-analysis.md) | Dated official/competitor feature comparison and remediation matrix |
+| [benchmarks.md](benchmarks.md) | Reproducible local synthetic MCP stdio benchmark method and results |
+| [behavioral-conformance.md](behavioral-conformance.md) | Synthetic cross-language write/validation conformance evidence |
 
 ## Visual assets
 

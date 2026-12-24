@@ -26,6 +26,9 @@ func deleteDataPointHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 	if r := checkPointID(dataPointID); r != nil {
 		return r, nil
 	}
+	if r := checkWriteAllowed(args); r != nil {
+		return r, nil
+	}
 
 	var name string
 	if strings.HasPrefix(dataPointID, "users/") {
@@ -34,8 +37,11 @@ func deleteDataPointHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 		name = fmt.Sprintf("users/me/dataTypes/%s/dataPoints/%s", dataType, dataPointID)
 	}
 
-	apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints:batchDelete", base, dataType)
+	apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints:batchDelete", baseForType(dataType), dataType)
 	body := map[string]interface{}{"names": []string{name}}
+	if dryRun, _ := args["dry_run"].(bool); dryRun {
+		return okResult(map[string]interface{}{"dry_run": true, "method": "POST", "url": apiURL, "body": body})
+	}
 	resp, err := auth.APIPostIdempotent(apiURL, body)
 	if err != nil {
 		return apiErr(err.Error())
@@ -65,14 +71,25 @@ func batchDeleteDataPointsHandler(ctx context.Context, req mcp.CallToolRequest) 
 	if r := checkSegment(dataType, "data_type"); r != nil {
 		return r, nil
 	}
+	if r := checkWriteAllowed(args); r != nil {
+		return r, nil
+	}
+	if dataType != "-" {
+		if r := checkOperation(dataType, "batchDelete"); r != nil {
+			return r, nil
+		}
+	}
 	for _, n := range names {
 		if !isResourceName(n) {
 			return errResult(fmt.Sprintf("names must have the form users/{user}/dataTypes/{type}/dataPoints/{id}: %q", n))
 		}
 	}
 
-	apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints:batchDelete", base, dataType)
+	apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints:batchDelete", baseForType(dataType), dataType)
 	body := map[string]interface{}{"names": names}
+	if dryRun, _ := args["dry_run"].(bool); dryRun {
+		return okResult(map[string]interface{}{"dry_run": true, "method": "POST", "url": apiURL, "body": body})
+	}
 	resp, err := auth.APIPostIdempotent(apiURL, body)
 	if err != nil {
 		return apiErr(err.Error())
@@ -106,6 +123,12 @@ func deleteByFilterHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.C
 	if r := checkSegment(dataType, "data_type"); r != nil {
 		return r, nil
 	}
+	if r := checkWriteAllowed(args); r != nil {
+		return r, nil
+	}
+	if bad := validateFilter(dataType, filter); bad != "" {
+		return errResult(bad)
+	}
 
 	// Phase 1: list data points matching the filter.
 	var names []string
@@ -116,7 +139,7 @@ func deleteByFilterHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.C
 		if dataType == "sleep" || dataType == "exercise" {
 			pageSize = 25
 		}
-		apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints?filter=%s&pageSize=%d", base, dataType, urlenc(filter), pageSize)
+		apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints?filter=%s&pageSize=%d", baseForType(dataType), dataType, urlenc(filter), pageSize)
 		if pageToken != "" {
 			apiURL += "&pageToken=" + urlenc(pageToken)
 		}
@@ -159,6 +182,14 @@ func deleteByFilterHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.C
 			"message":       "No data points matched the filter",
 		})
 	}
+	if dryRun, _ := args["dry_run"].(bool); dryRun {
+		return okResult(map[string]interface{}{
+			"dry_run":       true,
+			"matched_count": len(names),
+			"names":         names,
+			"message":       "No data was deleted. Call again with dry_run=false, confirm_write=true, and GOOGLE_HEALTH_ENABLE_WRITES=true to execute.",
+		})
+	}
 
 	// Phase 2: batch delete in chunks.
 	totalDeleted := 0
@@ -169,7 +200,7 @@ func deleteByFilterHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.C
 		}
 		chunk := names[i:end]
 
-		apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints:batchDelete", base, dataType)
+		apiURL := fmt.Sprintf("%s/dataTypes/%s/dataPoints:batchDelete", baseForType(dataType), dataType)
 		body := map[string]interface{}{"names": chunk}
 		_, err := auth.APIPostIdempotent(apiURL, body)
 		if err != nil {

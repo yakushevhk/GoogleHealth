@@ -6,6 +6,7 @@ import {
   durationSeconds,
   extractAggregates,
   extractZones,
+  findNumericKey,
   firstNumber,
   kebabToCamel,
   pointDate,
@@ -281,4 +282,12 @@ describe('totalOf', () => {
     ).toBe(445));
   it('falls back to zones sum', () => expect(totalOf({ zones: { FAT_BURN: 4, CARDIO: 2 } })).toBe(6));
   it('empty → null', () => expect(totalOf({})).toBeNull());
+});
+
+describe('findNumericKey', () => {
+  it('finds nested schema-accurate hydration and nutrition rollups', () => {
+    expect(findNumericKey({ amountConsumed: { millilitersSum: 1750 } }, 'millilitersSum')).toBe(1750);
+    expect(findNumericKey({ energy: { kcalSum: '2148.6' } }, 'kcalSum')).toBe(2148.6);
+    expect(findNumericKey({ energy: { kcalSum: 1 } }, 'missing')).toBeUndefined();
+  });
 });

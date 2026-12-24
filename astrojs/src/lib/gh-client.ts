@@ -8,8 +8,14 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { CivilDate, ListResponse, RollupPoint, RollupResponse } from './gh-types';
+import { apiVersionForType } from './gh-types';
 
 export const GH_BASE = 'https://health.googleapis.com/v4/users/me';
+
+/** User-scoped base URL in the stable or beta channel required by a data type. */
+export function ghBaseForType(dataType: string): string {
+  return `https://health.googleapis.com/${apiVersionForType(dataType)}/users/me`;
+}
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 
 /**
@@ -113,7 +119,7 @@ function getCredentials(): Promise<Credentials> {
 
 let refreshPromise: Promise<string> | null = null;
 // Negative cache for OAuth failures: with a dead refresh token every request
-// would otherwise make its own POST to oauth2.googleapis.com (~33 for a single /api/summary).
+// would otherwise make its own POST to oauth2.googleapis.com (34 for a single /api/summary).
 let authFailAt = 0;
 let authFailError: GhError | null = null;
 const AUTH_FAIL_BACKOFF_MS = 30_000;
@@ -295,15 +301,16 @@ export function assertResourceName(name: string): void {
 
 export async function ghList(
   dataType: string,
-  opts: { filter?: string | null; pageSize?: number; pageToken?: string } = {},
+  opts: { filter?: string | null; pageSize?: number; pageToken?: string; dataSourceFamily?: string } = {},
 ): Promise<ListResponse> {
   assertSegment(dataType, 'dataType');
   const params = new URLSearchParams();
   if (opts.filter) params.set('filter', opts.filter);
   if (opts.pageSize) params.set('pageSize', String(opts.pageSize));
   if (opts.pageToken) params.set('pageToken', opts.pageToken);
+  if (opts.dataSourceFamily) params.set('dataSourceFamily', opts.dataSourceFamily);
   const qs = params.toString();
-  const url = `${GH_BASE}/dataTypes/${dataType}/dataPoints${qs ? `?${qs}` : ''}`;
+  const url = `${ghBaseForType(dataType)}/dataTypes/${dataType}/dataPoints${qs ? `?${qs}` : ''}`;
   return (await apiFetch(url)) as ListResponse;
 }
 
@@ -339,7 +346,7 @@ export async function ghRollUp(
   },
 ): Promise<RollupResponse> {
   assertSegment(dataType, 'dataType');
-  const url = `${GH_BASE}/dataTypes/${dataType}/dataPoints:rollUp`;
+  const url = `${ghBaseForType(dataType)}/dataTypes/${dataType}/dataPoints:rollUp`;
   const body: Record<string, unknown> = {
     range: { startTime: opts.startTime, endTime: opts.endTime },
     windowSize: opts.windowSize,
@@ -401,7 +408,7 @@ export async function ghDailyRollUp(
   opts: { startDate: string; endDate: string; windowSizeDays?: number },
 ): Promise<RollupResponse> {
   assertSegment(dataType, 'dataType');
-  const url = `${GH_BASE}/dataTypes/${dataType}/dataPoints:dailyRollUp`;
+  const url = `${ghBaseForType(dataType)}/dataTypes/${dataType}/dataPoints:dailyRollUp`;
   const body = {
     range: {
       start: { date: civilDate(opts.startDate) },
@@ -445,7 +452,7 @@ export async function ghPairedDevices(): Promise<unknown> {
 
 export async function ghCreate(dataType: string, body: unknown): Promise<unknown> {
   assertSegment(dataType, 'dataType');
-  const url = `${GH_BASE}/dataTypes/${dataType}/dataPoints`;
+  const url = `${ghBaseForType(dataType)}/dataTypes/${dataType}/dataPoints`;
   return apiFetch(url, {
     method: 'POST',
     body: JSON.stringify(body),
@@ -462,7 +469,7 @@ export async function ghDelete(dataType: string, dataPointId: string): Promise<u
     assertSegment(dataPointId, 'dataPointId');
     name = `users/me/dataTypes/${dataType}/dataPoints/${dataPointId}`;
   }
-  const url = `${GH_BASE}/dataTypes/${dataType}/dataPoints:batchDelete`;
+  const url = `${ghBaseForType(dataType)}/dataTypes/${dataType}/dataPoints:batchDelete`;
   return apiFetch(url, {
     method: 'POST',
     body: JSON.stringify({ names: [name] }),
@@ -473,7 +480,7 @@ export async function ghDelete(dataType: string, dataPointId: string): Promise<u
 export async function ghBatchDelete(dataType: string, names: string[]): Promise<unknown> {
   assertSegment(dataType, 'dataType');
   for (const n of names) assertResourceName(n);
-  const url = `${GH_BASE}/dataTypes/${dataType}/dataPoints:batchDelete`;
+  const url = `${ghBaseForType(dataType)}/dataTypes/${dataType}/dataPoints:batchDelete`;
   return apiFetch(url, {
     method: 'POST',
     body: JSON.stringify({ names }),
@@ -484,7 +491,7 @@ export async function ghBatchDelete(dataType: string, names: string[]): Promise<
 export async function ghGet(dataType: string, dataPointId: string): Promise<unknown> {
   assertSegment(dataType, 'dataType');
   assertSegment(dataPointId, 'dataPointId');
-  const url = `${GH_BASE}/dataTypes/${dataType}/dataPoints/${dataPointId}`;
+  const url = `${ghBaseForType(dataType)}/dataTypes/${dataType}/dataPoints/${dataPointId}`;
   return apiFetch(url);
 }
 
@@ -495,14 +502,14 @@ export async function ghGet(dataType: string, dataPointId: string): Promise<unkn
 export async function ghReconcile(dataType: string, filter?: string): Promise<unknown> {
   assertSegment(dataType, 'dataType');
   const qs = filter ? `?filter=${encodeURIComponent(filter)}` : '';
-  const url = `${GH_BASE}/dataTypes/${dataType}/dataPoints:reconcile${qs}`;
+  const url = `${ghBaseForType(dataType)}/dataTypes/${dataType}/dataPoints:reconcile${qs}`;
   return apiFetch(url);
 }
 
 export async function ghPatch(dataType: string, dataPointId: string, body: unknown): Promise<unknown> {
   assertSegment(dataType, 'dataType');
   assertSegment(dataPointId, 'dataPointId');
-  const url = `${GH_BASE}/dataTypes/${dataType}/dataPoints/${dataPointId}`;
+  const url = `${ghBaseForType(dataType)}/dataTypes/${dataType}/dataPoints/${dataPointId}`;
   return apiFetch(url, {
     method: 'PATCH',
     body: JSON.stringify(body),

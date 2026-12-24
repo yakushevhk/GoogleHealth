@@ -17,7 +17,7 @@
 
 - **Rust is the reference.** If you add a tool in Go, it must match Rust exactly (name, parameters, return format).
 - **All 35 tools, 4 resources, 3 prompts** must be present in Go, TS, and Python.
-- **Data types**: All 39 Google Health Connect data types must be registered in every implementation.
+- **Data types**: All 50 Google Health API v4/v4beta data types must be registered in every implementation.
 - **Auth flow**: Token refresh, retry logic, caching must behave identically.
 - **C, Zig, and PHP** are exempt from parity requirements (documented as partial).
 

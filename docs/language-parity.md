@@ -6,13 +6,13 @@ This repository is deliberately multi-language. The implementations are not inde
 
 | Implementation | Status | Tools | Resources | Prompts | Data types | Transport |
 |----------------|--------|------:|:---------:|:-------:|-----------:|-----------|
-| Rust (`src/`) | Reference / production | 35 | yes | yes | 39 | stdio + Streamable HTTP/SSE |
-| Go (`go/`) | Full parity / production | 35 | yes | yes | 39 | stdio + stateless Streamable HTTP |
-| TypeScript/Bun (`ts/`) | Full parity / production | 35 | yes | yes | 39 | stdio + stateless Streamable HTTP |
-| Python (`py/`) | Full parity / production | 35 | yes | yes | 39 | stdio + Streamable HTTP |
-| C (`c/`) | maintained core subset | 15 | no | no | 39 | stdio + minimal POST-only HTTP |
-| Zig (`zig/`) | maintained core subset | 15 | no | no | 39 | stdio + minimal POST-only HTTP |
-| PHP (`php/`) | maintained core subset | 15 | no | no | 39 | stdio + minimal POST-only HTTP |
+| Rust (`src/`) | Reference / production | 35 | yes | yes | 50 | stdio + Streamable HTTP/SSE |
+| Go (`go/`) | Full parity / production | 35 | yes | yes | 50 | stdio + stateless Streamable HTTP |
+| TypeScript/Bun (`ts/`) | Full parity / production | 35 | yes | yes | 50 | stdio + stateless Streamable HTTP |
+| Python (`py/`) | Full parity / production | 35 | yes | yes | 50 | stdio + Streamable HTTP |
+| C (`c/`) | maintained core subset | 15 | no | no | 50 | stdio + minimal POST-only HTTP |
+| Zig (`zig/`) | maintained core subset | 15 | no | no | 50 | stdio + minimal POST-only HTTP |
+| PHP (`php/`) | maintained core subset | 15 | no | no | 50 | stdio + minimal POST-only HTTP |
 
 The core subset in C/Zig/PHP is useful for embedded or dependency-constrained environments, but it is not represented as full parity. Use Rust, Go, TypeScript, or Python when writes, deletes, analytics, complete summaries, MCP resources, or MCP prompts are required.
 
@@ -41,14 +41,14 @@ Full parity covers more than tool names:
 
 - exact MCP tool names, titles, descriptions, annotations, and input schemas;
 - identical resources, resource templates, and prompt metadata;
-- identical 39-type registry metadata;
+- identical 50-type registry metadata;
 - OAuth refresh-token form encoding and single-flight refresh behavior;
 - 401 recovery, bounded retry/backoff, and idempotency-aware mutation retries;
 - structured tool results and classified error payloads with actionable `next_steps`;
 - cache invalidation after writes;
 - HTTP-mode API-key enforcement, constant-time bearer comparison, and Host validation.
 
-The conformance checker (`scripts/check-parity.py`) launches every implementation over stdio and compares the canonical spec. It checks schema-visible parity for the full implementations and registry/subset correctness for partial implementations. CI runs this check on every push and pull request.
+The conformance checker (`scripts/check-parity.py`) launches every implementation over stdio and compares the canonical spec. It checks schema-visible parity for the full implementations and registry/subset correctness for partial implementations. CI also runs `scripts/check-behavioral-parity.py`, a no-upstream synthetic conformance harness that compares representative dry-run payload construction and write/range validation semantics across Rust, Go, TypeScript, and Python, plus `scripts/smoke-http.py`, which verifies liveness, Host validation, bearer-key enforcement, and authenticated Streamable HTTP initialization for all four full implementations.
 
 ## Transport notes
 

@@ -1,6 +1,6 @@
 # Google Health MCP Server — C Implementation
 
-Partial but functional C implementation of the Google Health MCP server: **39 data types, 15 core tools, exact metadata for that implemented subset, resources/prompts discovery, stdio, and a minimal guarded HTTP transport**.
+Partial but functional C implementation of the Google Health MCP server: **50 data types, 15 core tools, exact metadata for that implemented subset, resources/prompts discovery, stdio, and a minimal guarded HTTP transport**.
 
 The implementation uses only libcurl plus vendored cJSON. It is useful as a small native binary and as a reference for the MCP wire contract, but it is not a replacement for the full Rust/Go/TypeScript/Python servers.
 

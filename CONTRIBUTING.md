@@ -63,7 +63,7 @@ cargo build && python3 scripts/check-parity.py
 The reference implementation is in **Rust** (`src/`). Go, TypeScript, and Python must maintain 1:1 parity with the Rust version. C, Zig, and PHP are partial implementations (same 15-tool core set); align them with Rust where implemented.
 
 ```
-src/        # Rust (reference) — 35 tools, 39 types
+src/        # Rust (reference) — 35 tools, 50 types
 go/         # Go — full parity
 ts/         # TypeScript (Bun) — full parity
 py/         # Python — full parity

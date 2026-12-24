@@ -10,13 +10,13 @@ import {
   nextDay,
   todayLocal,
 } from '@lib/filters';
+import { dataSourceFamilyError } from '@lib/gh-types';
 import {
   ALL_DATA_TYPES,
   DAILY_TYPES,
   INTERVAL_TYPES,
   NO_FILTER_TYPES,
   ROLLUP_ONLY_TYPES,
-  SAMPLE_CIVIL_TYPES,
   SAMPLE_PHYSICAL_TYPES,
 } from '@lib/gh-types';
 
@@ -24,9 +24,9 @@ const DATE = '2026-07-22';
 const NEXT = '2026-07-23';
 
 describe('ALL_DATA_TYPES', () => {
-  it('contains exactly 39 unique types', () => {
-    expect(new Set(ALL_DATA_TYPES).size).toBe(39);
-    expect(ALL_DATA_TYPES.length).toBe(39);
+  it('contains exactly 50 unique types', () => {
+    expect(new Set(ALL_DATA_TYPES).size).toBe(50);
+    expect(ALL_DATA_TYPES.length).toBe(50);
   });
 });
 
@@ -46,16 +46,6 @@ describe('buildDayFilter — sample types (physical_time)', () => {
     expect(buildDayFilter(type, DATE)).toBe(
       `${snake}.sample_time.physical_time >= "${DATE}T00:00:00Z" AND ` +
         `${snake}.sample_time.physical_time < "${NEXT}T00:00:00Z"`,
-    );
-  });
-});
-
-describe('buildDayFilter — sample types (civil_time)', () => {
-  it.each(SAMPLE_CIVIL_TYPES)('%s → {snake}.sample_time.civil_time', (type) => {
-    const snake = kebabToSnake(type);
-    expect(buildDayFilter(type, DATE)).toBe(
-      `${snake}.sample_time.civil_time >= "${DATE}" AND ` +
-        `${snake}.sample_time.civil_time < "${NEXT}"`,
     );
   });
 });
@@ -108,6 +98,9 @@ describe('buildDayFilter — special cases', () => {
   });
   it.each(ROLLUP_ONLY_TYPES)('%s → error (no list)', (type) => {
     expect(() => buildDayFilter(type, DATE)).toThrow(/rollUp/);
+  });
+  it.each(['menstrual-period', 'moods', 'ovulation-test', 'symptoms'])('%s → error (write-only)', (type) => {
+    expect(() => buildDayFilter(type, DATE)).toThrow(/write-only/);
   });
   it('unknown type → error', () => {
     expect(() => buildDayFilter('no-such-type', DATE)).toThrow(/Unknown data type/);
@@ -215,5 +208,13 @@ describe('isRfc3339 — guard since/until in /api/sync against filter tampering'
     expect(isRfc3339('2026-07-26')).toBe(false);
     expect(isRfc3339('2026-07-26 12:00:00')).toBe(false);
     expect(isRfc3339('')).toBe(false);
+  });
+});
+
+describe('dataSourceFamily validation', () => {
+  it('requires full resource URI and enforces list exclusions', () => {
+    expect(dataSourceFamilyError('google-sources')).toContain('full resource URI');
+    expect(dataSourceFamilyError('users/me/dataSourceFamilies/google-sources', 'sleep', 'list')).toContain('not supported');
+    expect(dataSourceFamilyError('users/me/dataSourceFamilies/self-sources', 'steps', 'list')).toBeNull();
   });
 });

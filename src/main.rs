@@ -434,7 +434,7 @@ fn server_details() -> InitializeResult {
             version: env!("CARGO_PKG_VERSION").into(),
             title: Some("Google Health API MCP Server".into()),
             description: Some(
-                "Full Google Health API access: 39 data types, all methods (list, get, reconcile, rollUp, dailyRollUp, create, patch, batchDelete, exportTcx, delta sync), profile, settings, devices, high-level helpers. MCP tools, resources, resource templates, and prompts.".into(),
+                "Full Google Health API access: 50 data types across v4/v4beta, all methods (list, get, reconcile, rollUp, dailyRollUp, create, patch, batchDelete, exportTcx, delta sync), profile, settings, devices, high-level helpers. MCP tools, resources, resource templates, and prompts.".into(),
             ),
             icons: vec![],
             website_url: None,

@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { invalidateReadCache, json, jsonError, readJson } from '@lib/api-utils';
+import { confirmationError, invalidateReadCache, json, jsonError, readJson } from '@lib/api-utils';
 import { ghCreate } from '@lib/gh-client';
 import { isDataType } from '@lib/gh-types';
 
@@ -29,10 +29,15 @@ export const POST: APIRoute = async ({ request }) => {
       endTime?: string;
       exerciseType?: string;
       mealType?: string;
+      foodDisplayName?: string;
+      energyKcal?: unknown;
+      amountMilliliters?: unknown;
       timestamp?: string;
       utcOffset?: string;
     }>(request);
-    const { action, dataType, body, weightKg, startTime, endTime, exerciseType, mealType, timestamp, utcOffset } = payload;
+    const confirmation = confirmationError(payload as Record<string, unknown>);
+    if (confirmation) return confirmation;
+    const { action, dataType, body, weightKg, startTime, endTime, exerciseType, mealType, foodDisplayName, energyKcal, amountMilliliters, timestamp, utcOffset } = payload;
 
     const offset = utcOffset || '0s';
     if (!UTC_OFFSET_RE.test(offset)) {
@@ -87,14 +92,19 @@ export const POST: APIRoute = async ({ request }) => {
       if (new Date(start) >= new Date(end)) {
         return json({ error: 'endTime must be after startTime' }, 400);
       }
+      const amount = amountMilliliters === undefined || amountMilliliters === null || amountMilliliters === '' ? 250 : Number(amountMilliliters);
+      if (!Number.isFinite(amount) || amount < 0 || amount > 100000) {
+        return json({ error: 'amountMilliliters must be a finite number between 0 and 100000' }, 400);
+      }
       const createBody = {
         hydrationLog: {
+          amountConsumed: { milliliters: amount },
           interval: { startTime: start, startUtcOffset: offset, endTime: end, endUtcOffset: offset }
         }
       };
       const res = await ghCreate('hydration-log', createBody);
       invalidateReadCache();
-      return json({ success: true, response: res, note: 'Google Health API v4 does not store volume — only the hydration event time is recorded.' });
+      return json({ success: true, response: res });
     }
 
     if (action === 'add_sleep') {
@@ -122,9 +132,13 @@ export const POST: APIRoute = async ({ request }) => {
       if (new Date(startTime) >= new Date(endTime)) {
         return json({ error: 'endTime must be after startTime' }, 400);
       }
-      // Note: the API rejects a `title` field on exercise — intentionally not sent.
+      const upperExerciseType = String(exerciseType).toUpperCase();
+      const displayName = upperExerciseType.split('_').filter(Boolean).map((part) => part[0] + part.slice(1).toLowerCase()).join(' ');
+      // Note: the API rejects a legacy `title` field; current schema marks displayName/metricsSummary required.
       const exerciseObj: Record<string, unknown> = {
-        exerciseType: String(exerciseType).toUpperCase(),
+        exerciseType: upperExerciseType,
+        displayName,
+        metricsSummary: {},
         interval: { startTime, startUtcOffset: offset, endTime, endUtcOffset: offset }
       };
       const res = await ghCreate('exercise', { exercise: exerciseObj });
@@ -153,12 +167,22 @@ export const POST: APIRoute = async ({ request }) => {
       if (new Date(start) >= new Date(end)) {
         return json({ error: 'endTime must be after startTime' }, 400);
       }
-      const createBody = {
-        nutritionLog: {
-          interval: { startTime: start, startUtcOffset: offset, endTime: end, endUtcOffset: offset },
-          mealType: meal
-        }
+      if (!foodDisplayName || !foodDisplayName.trim()) {
+        return json({ error: 'foodDisplayName is required for a nutrition log' }, 400);
+      }
+      const nutritionLog: Record<string, unknown> = {
+        interval: { startTime: start, startUtcOffset: offset, endTime: end, endUtcOffset: offset },
+        mealType: meal,
+        foodDisplayName: foodDisplayName.trim()
       };
+      if (energyKcal !== undefined && energyKcal !== null && energyKcal !== '') {
+        const kcal = Number(energyKcal);
+        if (!Number.isFinite(kcal) || kcal < 0 || kcal > 100000) {
+          return json({ error: 'energyKcal must be a finite number between 0 and 100000' }, 400);
+        }
+        nutritionLog.energy = { kcal };
+      }
+      const createBody = { nutritionLog };
       const res = await ghCreate('nutrition-log', createBody);
       invalidateReadCache();
       return json({ success: true, response: res });

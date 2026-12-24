@@ -44,12 +44,12 @@ The handler calls `get_token()` which returns a valid access token:
 - **Slow path**: Token expired → acquire refresh gate → double-check → refresh from Google OAuth
 
 ### 4. API Call
-The handler constructs the Google Health API request and sends it via the HTTP client.
+The handler constructs the Google Health API request, selects `/v4` or `/v4beta` from the canonical data-type registry, validates local operation/filter/range/write-confirmation constraints, and sends it via the HTTP client.
 
 ### 5. Retry Logic
 If the request fails:
 - **401 Unauthorized**: Refresh token once, retry immediately
-- **429 Too Many Requests**: Retry with backoff (500ms → 1500ms → 4000ms)
+- **429 Too Many Requests**: Retry with jittered exponential backoff (500ms → 1500ms → 4000ms bases) and honor capped integer `Retry-After` hints
 - **5xx Server Error / network error**: Retry with backoff only for idempotent operations (`GET`, rollup/reconcile/batch-delete POSTs, PATCH); record-creating POSTs are not blindly replayed after an uncertain outcome because that could duplicate health records
 - **400/403/404**: Return immediately with structured error and `next_steps`
 
@@ -129,7 +129,7 @@ Refresh token via OAuth
 
 ## Data Type Registry
 
-The server maintains a registry of all 39 Google Health data types with metadata used for filter building, pagination, and documentation:
+The server maintains a registry of all 50 Google Health data types with metadata used for filter building, pagination, and documentation:
 
 ```
 DataTypeInfo {
@@ -234,7 +234,7 @@ src/
 ├── main.rs       Entry point, MCP handler registration, server setup
 ├── auth.rs       OAuth2 token management, retry logic, response cache
 ├── tools.rs      All 35 tool implementations, filter builder, summary builder
-└── types.rs      Data type registry (39 types with full metadata)
+└── types.rs      Data type registry (50 types with full metadata)
 ```
 
 ### Key Design Decisions
@@ -265,5 +265,5 @@ in constant time, same as the full implementations.
 
 `spec/` holds canonical snapshots generated from Rust;
 `scripts/check-parity.py` diffs every implementation against them over stdio
-(tools, resources, prompts, all 39 `describe_data_type` outputs, and error
+(tools, resources, prompts, all 50 `describe_data_type` outputs, and error
 signalling).

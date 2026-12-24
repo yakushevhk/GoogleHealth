@@ -1,8 +1,8 @@
 # Google Health Dashboard (Astro.js)
 
-Full-featured dashboard for all Google Health API metrics (39 data types): read,
+Full-featured dashboard for all Google Health API metrics (50 data types): read,
 write, patch, and delete. Standalone project; the Rust MCP server (`../src/`) is
-not required — the dashboard proxies the Google Health API v4 directly.
+not required — the dashboard proxies the Google Health API v4/v4beta directly.
 
 ## Quick Start
 
@@ -46,7 +46,7 @@ and configurable auto-refresh (off / 60 s via the UI, persisted in settings):
 - **`/inspector`** — raw data-point browser for all listable types over a custom date range, with delete.
 
 A **+ Entry** button (QuickWriteModal, available on every page) writes data:
-weight, hydration, sleep sessions, exercise sessions, nutrition logs, or raw JSON.
+weight, hydration, sleep sessions, exercise sessions, nutrition logs, or raw JSON. Browser mutations include explicit JSON `confirm:true`; destructive inspector actions additionally use a browser confirmation step.
 
 ### Overview cards
 
@@ -86,12 +86,12 @@ Missing metrics for a day show as "—"; empty sections are hidden automatically
 
 | Route | Parameters | Description |
 |-------|-----------|-------------|
-| `GET /api/summary` | `date=YYYY-MM-DD` | Daily summary (~33 parallel requests, same shape as MCP `today` tool) |
+| `GET /api/summary` | `date=YYYY-MM-DD` | Daily summary (34 parallel requests, same shape as MCP `today` tool) |
 | `GET /api/dashboard` | `date=YYYY-MM-DD` | Single summary payload + per-section availability map |
 | `GET /api/history` | `type`, range params | Daily aggregations (dailyRollUp / daily types) |
 | `GET /api/intraday` | `type`, `date`, `window=3600s`, `offsetMin` | Intraday aggregations (rollUp) |
 | `GET /api/samples` | `type`, range params | Raw sample series with context fields |
-| `GET /api/list` | `type`, range params, `pageSize`, `pageToken` | Raw data points (filter built by type) |
+| `GET /api/list` | `type`, range params, `pageSize`, `pageToken`, optional full-resource `dataSourceFamily` (not for sleep/food/food-measurement-unit) | Raw data points (filter built by type) |
 | `GET /api/get` | `type`, `id` | One data point by full resource name |
 | `GET /api/analytics` | `mode=compare\|hrv_trend\|temperature` | Period comparison, HRV/RHR readiness, temperature |
 | `GET /api/insights` | range params | Analytical health observations (severity-ordered) |
@@ -129,11 +129,11 @@ silently truncated.
 
 | Route | Body | Description |
 |-------|------|-------------|
-| `POST /api/write` | `{action, …}` | Create data point. Actions: `raw_create`, `add_weight`, `add_hydration`, `add_sleep`, `add_exercise`, `add_nutrition` |
-| `POST /api/patch` | `{dataType, dataPointId, body}` | Update an existing data point |
-| `POST /api/delete` | `{dataType, dataPointId}` | Delete one data point |
-| `POST /api/bulk-delete` | `{dataType, names[]}` | Delete multiple by full resource name |
-| `POST /api/settings` | settings body | Update Google account settings |
+| `POST /api/write` | `{action, confirm:true, …}` | Create data point. Actions: `raw_create`, `add_weight`, `add_hydration`, `add_sleep`, `add_exercise`, `add_nutrition` |
+| `POST /api/patch` | `{dataType, dataPointId, body, confirm:true}` | Update an existing data point |
+| `POST /api/delete` | `{dataType, dataPointId, confirm:true}` | Delete one data point |
+| `POST /api/bulk-delete` | `{dataType, names[], confirm:true}` | Delete multiple by full resource name |
+| `POST /api/settings` | settings body plus `confirm:true` | Update Google account settings |
 | `POST /api/cache-clear` | — | Clear the in-memory read cache |
 
 In-memory cache with 60s TTL reduces Google Health API quota usage, plus a
@@ -176,7 +176,7 @@ npm test             # vitest run
 npm run check        # astro check (typecheck)
 ```
 
-Unit tests: filter builders for all 39 data types, date edge cases (month boundaries, leap year), rollup response parsing, summary assembly, cache TTL/single-flight, settings persistence, i18n vocabulary parity, insights rules, exports (CSV/JSON), errors/privacy helpers. Route handlers and `.astro` components are not unit-tested.
+Unit tests: filter builders for all 50 data types, date edge cases (month boundaries, leap year), rollup response parsing, summary assembly, cache TTL/single-flight, settings persistence, i18n vocabulary parity, insights rules, exports (CSV/JSON), errors/privacy helpers. Route handlers and `.astro` components are not unit-tested.
 
 ## Tech Stack
 

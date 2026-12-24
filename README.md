@@ -11,7 +11,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-0.2.0-3178C6)](ts/)
 [![Python](https://img.shields.io/badge/Python-0.2.0-3776AB)](py/)
 
-Full access to the **Google Health API v4** via MCP. **35 tools**, 4 resources, 3 prompts, 39 data types, built-in response cache with TTL.
+Full access to the **Google Health API v4/v4beta** via MCP. **35 tools**, 4 resources, 3 prompts, 50 data types, built-in response cache with TTL.
 
 ---
 
@@ -23,7 +23,7 @@ Full access to the **Google Health API v4** via MCP. **35 tools**, 4 resources, 
 - [Web Dashboard](#web-dashboard)
 - [MCP Client Configuration](#mcp-client-configuration)
 - [Tools (35)](#tools-35)
-- [Data Types (39)](#data-types-39)
+- [Data Types (50)](#data-types-50)
 - [Filter Syntax](#filter-syntax)
 - [Resources & Prompts](#resources-4)
 - [Docker](#docker)
@@ -34,17 +34,17 @@ Full access to the **Google Health API v4** via MCP. **35 tools**, 4 resources, 
 
 ## Implementations
 
-| Language | Folder | Binary | Idle RAM | Status |
-|----------|--------|--------|----------|--------|
-| **Rust** | `src/` | 14 MB | 7.8 MB | production (reference) |
-| **Go** | `go/` | 7 MB | 10.5 MB | production |
-| **TypeScript (Bun)** | `ts/` | — | ~35 MB | production |
-| **Python** | `py/` | — | ~45 MB | production |
-| **C** | `c/` | ~100 KB | <5 MB | 15 tools |
-| **Zig** | `zig/` | ~640 KB | <2 MB | 15 tools |
-| **PHP** | `php/` | — | ~25 MB | 15 tools |
+| Language | Folder | Surface | Status |
+|----------|--------|---------|--------|
+| **Rust** | `src/` | 35 tools / 50 types | production (reference) |
+| **Go** | `go/` | 35 tools / 50 types | production |
+| **TypeScript (Bun)** | `ts/` | 35 tools / 50 types | production |
+| **Python** | `py/` | 35 tools / 50 types | production |
+| **C** | `c/` | 15 core tools / 50-type metadata | maintained core subset |
+| **Zig** | `zig/` | 15 core tools / 50-type metadata | maintained core subset |
+| **PHP** | `php/` | 15 core tools / 50-type metadata | maintained core subset |
 
-Rust, Go, TypeScript, and Python implementations have full parity: 35 tools, 39 data types, auth logic, and critical algorithms. C, Zig, and PHP are partial implementations (same 15-tool core set).
+Rust, Go, TypeScript, and Python implementations have full parity: 35 tools, 50 data types, auth logic, and critical algorithms. C, Zig, and PHP are partial implementations (same 15-tool core set).
 
 ## Quick Start
 
@@ -93,6 +93,7 @@ MCP_API_KEY="your-secret-key" ./target/release/google-health-mcp --http
 | `GOOGLE_CLIENT_SECRET` | Yes | OAuth Client Secret |
 | `GOOGLE_REFRESH_TOKEN` | Yes | Refresh token (obtained via `oauth_health.py`) |
 | `MCP_API_KEY` | — | API key for HTTP mode authentication (required for `--http`) |
+| `GOOGLE_HEALTH_ENABLE_WRITES` | — | Must be `true` before real MCP writes are accepted; write calls also require `confirm_write=true` |
 | `HOST` | — | Bind address (default: `127.0.0.1`) |
 | `PORT` | — | Bind port (default: `3000`) |
 | `PUBLIC_HOST` | — | Additional allowed Host header for reverse-proxy setups in HTTP mode |
@@ -238,14 +239,16 @@ PORT=4321 node server.mjs
 
 ### Write & Delete
 
+Writes are disabled by default. Set `GOOGLE_HEALTH_ENABLE_WRITES=true` and pass `confirm_write=true` for a real mutation, or `dry_run=true` to preview the exact request without contacting upstream mutating endpoints.
+
 | Tool | Description |
 |------|-------------|
 | `create_data_point` | Generic create (JSON body) |
 | `add_weight_sample` | Weight in kg |
-| `add_hydration_log` | Hydration event (time only) |
+| `add_hydration_log` | Hydration event with amount in milliliters |
 | `add_sleep_session` | Sleep session (start/end) |
 | `add_exercise_session` | Exercise session (type/start/end) |
-| `add_nutrition_log` | Meal event (meal type + time) |
+| `add_nutrition_log` | Meal event with food/display name, raw FoodServing passthrough, energy, and nutrients |
 | `patch_data_point` | Update an existing data point |
 | `delete_data_point` | Delete one data point |
 | `batch_delete_data_points` | Delete multiple (max 10,000) |
@@ -271,16 +274,16 @@ PORT=4321 node server.mjs
 
 | Tool | Description |
 |------|-------------|
-| `list_data_types` | All 39 data types with metadata |
+| `list_data_types` | All 50 data types with metadata |
 | `describe_data_type` | Filter syntax, limits, gotchas for a type |
 
-## Data Types (39)
+## Data Types (50)
 
 ### Interval (filter: `{type}.interval.start_time`)
-`steps`, `active-energy-burned`, `distance`, `active-minutes`, `active-zone-minutes`, `activity-level`, `altitude`, `sedentary-period`, `swim-lengths-data`, `time-in-heart-rate-zone`
+`steps`, `active-energy-burned`, `distance`, `active-minutes`, `active-zone-minutes`, `activity-level`, `altitude`, `sedentary-period`, `swim-lengths-data`, `time-in-heart-rate-zone`, `heart-rate-notification` (v4beta), `mindfulness-session` (v4beta)
 
 ### Sample (filter: `{type}.sample_time.physical_time`)
-`heart-rate`, `weight`, `height`, `body-fat`, `blood-glucose`, `core-body-temperature`, `heart-rate-variability`, `oxygen-saturation`, `respiratory-rate-sleep-summary`, `vo2-max`, `run-vo2-max`
+`heart-rate`, `weight`, `height`, `body-fat`, `blood-glucose`, `core-body-temperature`, `heart-rate-variability`, `oxygen-saturation`, `respiratory-rate-sleep-summary`, `vo2-max`, `run-vo2-max`, `running-vertical-oscillation` (v4beta), `skin-temperature-sensors` (v4beta), `speed` (v4beta), `step-cadence` (v4beta), `stride-length` (v4beta)
 
 ### Daily (filter: `{type}.date`)
 `daily-resting-heart-rate`, `daily-heart-rate-variability`, `daily-heart-rate-zones`, `daily-oxygen-saturation`, `daily-respiratory-rate`, `daily-sleep-temperature-derivations`, `daily-vo2-max`
@@ -295,6 +298,9 @@ PORT=4321 node server.mjs
 
 ### No filter
 `food`, `food-measurement-unit`
+
+### Write-only (no list/get)
+`menstrual-period`, `moods`, `ovulation-test`, `symptoms`
 
 ### Rollup-only (no list)
 `floors`, `calories-in-heart-rate-zone`, `total-calories`
@@ -401,28 +407,20 @@ Google refresh tokens expire if unused for 6 months. Use `refresh_token.sh` to k
 - Single file, no dependencies; stdio + minimal `POST /mcp` (`--http`)
 
 ### Common
-- Google Health API v4
+- Google Health API v4/v4beta
 - OAuth2 refresh token flow (auto-refresh, single-flight, 401 retry)
-- Retry with backoff: 500ms → 1500ms → 4000ms (429/5xx/network)
+- Retry with jittered backoff: 500ms → 1500ms → 4000ms plus capped `Retry-After` handling (429/5xx/network)
 - Response cache: 120s TTL, clear-on-write
 
-## Benchmark (Rust vs Go)
+## Benchmark
 
-| Metric | Rust | Go |
-|--------|------|-----|
-| Binary | 14 MB | 7 MB |
-| Idle RSS | 7.8 MB | 10.5 MB |
-| RSS under load | 10.4 MB | 11.5 MB |
-| Latency (tools/list) | ~42 ms | ~41 ms |
-| Jitter | 34–174 ms | 34–63 ms |
-| CPU time (150 req) | 0.05s | 0.07s |
-
-Performance difference is negligible — both are bottlenecked by the upstream Google API (~200–800 ms).
+A reproducible local stdio benchmark is available in [docs/benchmarks.md](docs/benchmarks.md) and can be rerun with `python3 scripts/benchmark-stdio.py 50`. It uses synthetic credentials, one warm process per implementation, identical MCP `tools/list` requests, and no upstream network calls; it is not a claim about real Google API latency.
 
 ## Docker
 
 ```bash
-# Build and run
+# Configure credentials first, then build and run
+cp .env.example .env  # edit real Google OAuth values and MCP_API_KEY
 docker compose up -d
 
 # Check health
@@ -439,11 +437,14 @@ The `docker-compose.yml` starts two services: the Rust server in HTTP mode on po
 | [ARCHITECTURE.md](ARCHITECTURE.md) | System architecture, data flow, OAuth internals |
 | [docs/README.md](docs/README.md) | Documentation index and maintenance rules |
 | [docs/tools.md](docs/tools.md) | Generated reference for all 35 MCP tools and parameters |
-| [docs/data-types.md](docs/data-types.md) | Generated reference for all 39 data types, capabilities, and gotchas |
+| [docs/data-types.md](docs/data-types.md) | Generated reference for all 50 data types, capabilities, and gotchas |
 | [docs/mcp-resources-prompts.md](docs/mcp-resources-prompts.md) | Generated MCP resource and prompt reference |
 | [docs/language-parity.md](docs/language-parity.md) | Implementation matrix, transport differences, and parity workflow |
 | [docs/operations.md](docs/operations.md) | Production operations, reverse proxy, security, troubleshooting |
 | [docs/development.md](docs/development.md) | Commenting, documentation, commit-history, and quality standards |
+| [docs/competitive-gap-analysis.md](docs/competitive-gap-analysis.md) | Official/competitor gap matrix with dated sources |
+| [docs/benchmarks.md](docs/benchmarks.md) | Reproducible local benchmark method and results |
+| [docs/behavioral-conformance.md](docs/behavioral-conformance.md) | Synthetic cross-language behavioral conformance evidence |
 | [SECURITY.md](SECURITY.md) | Security policy and best practices |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute |
 | [CHANGELOG.md](CHANGELOG.md) | Version history |

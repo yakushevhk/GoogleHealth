@@ -55,7 +55,7 @@ describe('range filter builders', () => {
   });
   it('builds generalized list ranges for interval, sample, daily, and session types', () => {
     expect(buildListRangeFilter('steps', '2026-07-01', '2026-07-08')).toContain('steps.interval.start_time');
-    expect(buildListRangeFilter('heart-rate-variability', '2026-07-01', '2026-07-08')).toContain('sample_time.civil_time');
+    expect(buildListRangeFilter('heart-rate-variability', '2026-07-01', '2026-07-08')).toContain('sample_time.physical_time');
     expect(buildListRangeFilter('daily-vo2-max', '2026-07-01', '2026-07-08')).toBe(
       'daily_vo2_max.date >= "2026-07-01" AND daily_vo2_max.date < "2026-07-08"',
     );

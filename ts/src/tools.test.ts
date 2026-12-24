@@ -2,13 +2,13 @@ import { test, expect } from "bun:test";
 import { DATA_TYPES, findType, categories } from "./types.ts";
 import {
   tools, toolMeta, enc, buildFilter, parseDate, dateObj, addDays, fmt, num,
-  simplify, paginationHint, validRfc3339, validUtcOffset, SEGMENT_RE, RESOURCE_NAME_RE, segErr, pointIdErr, ok,
+  simplify, paginationHint, validRfc3339, validUtcOffset, baseForType, typeSupports, dataSourceFamilyErr, pageSizeErr, filterErr, durationSeconds, writeGate, SEGMENT_RE, RESOURCE_NAME_RE, segErr, pointIdErr, ok,
 } from "./tools.ts";
 
 // ─── Registry (port of go/types_test.go) ─────────────────────────────────────
 
-test("registry has 39 types", () => {
-  expect(DATA_TYPES.length).toBe(39);
+test("registry has 50 types", () => {
+  expect(DATA_TYPES.length).toBe(50);
 });
 
 test("IDs are unique and kebab-case", () => {
@@ -195,4 +195,81 @@ test("validation rejects injection in tool handlers", async () => {
   expect(res2.isError).toBe(true);
   const res3 = await tools["batch_delete_data_points"].handler(fakeAuth, { data_type: "steps", names: ["users/me/x"] });
   expect(res3.isError).toBe(true);
+});
+
+test("beta and stable data types route to correct API channel", () => {
+  expect(baseForType("steps")).toContain("/v4/users/me");
+  expect(baseForType("speed")).toContain("/v4beta/users/me");
+});
+
+test("operation and pagination validation uses canonical registry", () => {
+  expect(typeSupports("steps", "list")).toBe(true);
+  expect(typeSupports("menstrual-period", "list")).toBe(false);
+  expect(pageSizeErr("sleep", 26)).toContain("25 maximum");
+  expect(pageSizeErr("steps", 10000)).toBeNull();
+});
+
+test("filter validation rejects unsupported AIP-160 shapes", () => {
+  expect(filterErr("heart-rate", 'heart-rate.sample_time.physical_time >= "2026-01-01T00:00:00Z"')).toContain("snake_case");
+  expect(filterErr("heart-rate", 'heart-rate.sample_time.physical_time <= "2026-01-01T00:00:00Z"')).toContain("snake_case");
+  expect(filterErr("heart-rate", 'heart-rate.sample_time.physical_time = "2026-01-01T00:00:00Z"')).toContain("snake_case");
+  expect(filterErr("heart-rate", 'heart-rate.sample_time.physical_time >= "2026-01-01T00:00:00Z" AND steps.interval.civil_start_time >= "2026-01-01"')).toContain("snake_case");
+  expect(filterErr("electrocardiogram", 'electrocardiogram.interval.start_time >= "2026-01-01T00:00:00Z" AND electrocardiogram.interval.start_time < "2026-01-02T00:00:00Z"')).toContain("only >=");
+  expect(filterErr("sleep", 'sleep.interval.end_time >= "2026-01-01T00:00:00Z" OR sleep.interval.end_time < "2026-01-02T00:00:00Z"')).toBeNull();
+  expect(filterErr("mindfulness-session", 'mindfulness_session.interval.start_time >= "2026-01-01T00:00:00Z"')).toContain("unsupported time field");
+  expect(filterErr("mindfulness-session", 'mindfulness_session.interval.civil_start_time >= "2026-01-01"')).toBeNull();
+  expect(dataSourceFamilyErr("google-sources")).toContain("full resource URI");
+  expect(dataSourceFamilyErr("users/me/dataSourceFamilies/google-sources", "sleep", "list")).toContain("not supported");
+  expect(dataSourceFamilyErr("users/me/dataSourceFamilies/self-sources", "steps", "list")).toBeNull();
+  expect(dataSourceFamilyErr("users/1234567890/dataSourceFamilies/self-sources", "steps", "list")).toBeNull();
+  expect(dataSourceFamilyErr("users/me/dataSourceFamilies/not-real")).toContain("users/{me-or-numeric-user-id}");
+});
+
+test("duration and write gate enforce safe write defaults", () => {
+  expect(durationSeconds("1s")).toBe(1);
+  expect(durationSeconds("0.5s")).toBe(0.5);
+  expect(durationSeconds("NaNs")).toBeNull();
+  delete process.env.GOOGLE_HEALTH_ENABLE_WRITES;
+  expect(writeGate({})).not.toBeNull();
+  expect(writeGate({ dry_run: true })).toBeNull();
+  process.env.GOOGLE_HEALTH_ENABLE_WRITES = "true";
+  expect(writeGate({})).not.toBeNull();
+  expect(writeGate({ confirm_write: true })).toBeNull();
+  delete process.env.GOOGLE_HEALTH_ENABLE_WRITES;
+});
+
+test("hydration and nutrition dry-runs expose schema-accurate bodies", async () => {
+  const hydration = await tools.add_hydration_log.handler({} as any, {
+    amount_milliliters: 250,
+    start_time: "2026-01-01T08:00:00Z",
+    end_time: "2026-01-01T08:01:00Z",
+    dry_run: true,
+  });
+  const hydrationBody = JSON.parse(hydration.content[0].text).body;
+  expect(hydrationBody.hydrationLog.amountConsumed.milliliters).toBe(250);
+
+  const nutrition = await tools.add_nutrition_log.handler({} as any, {
+    meal_type: "lunch",
+    food_display_name: "Synthetic salad",
+    energy_kcal: 450,
+    total_fat_grams: 12,
+    total_carbohydrate_grams: 50,
+    serving: {
+          amount: 1,
+          foodMeasurementUnit: "users/me/dataTypes/food-measurement-unit/dataPoints/synthetic-unit",
+        },
+    start_time: "2026-01-01T12:00:00Z",
+    end_time: "2026-01-01T12:30:00Z",
+    dry_run: true,
+  });
+  const nutritionBody = JSON.parse(nutrition.content[0].text).body.nutritionLog;
+  expect(nutritionBody.foodDisplayName).toBe("Synthetic salad");
+  expect(nutritionBody.energy.kcal).toBe(450);
+  expect(nutritionBody.serving.foodMeasurementUnit).toBe("users/me/dataTypes/food-measurement-unit/dataPoints/synthetic-unit");
+});
+
+test("sync filters use registry time semantics for beta and civil records", () => {
+  expect(buildFilter("speed", "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z")).toBe('speed.sample_time.physical_time >= "2026-01-01T00:00:00Z" AND speed.sample_time.physical_time < "2026-01-02T00:00:00Z"');
+  expect(buildFilter("mindfulness-session", "2026-01-01T00:00:00Z")).toBe('mindfulness_session.interval.civil_start_time >= "2026-01-01"');
+  expect(buildFilter("exercise", "2026-01-01T12:00:00Z", "2026-01-02T12:00:00Z")).toBe('exercise.interval.civil_start_time >= "2026-01-01" AND exercise.interval.civil_start_time < "2026-01-02"');
 });

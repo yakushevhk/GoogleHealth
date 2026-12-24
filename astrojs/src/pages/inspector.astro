@@ -48,7 +48,7 @@ const start7Iso = isoLocal(start7);
     <main class="wrap">
       <div class="header-section">
         <h2>RAW Inspector</h2>
-        <p class="dim">View and delete data points for all 39 data types in Google Health API.</p>
+        <p class="dim">View and delete data points for all 50 data types in Google Health API.</p>
       </div>
 
       <div class="controls-panel panel">
@@ -159,7 +159,7 @@ const start7Iso = isoLocal(start7);
                 const delResp = await fetch('/api/delete', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ dataType: type, dataPointId: pointId })
+                  body: JSON.stringify({ dataType: type, dataPointId: pointId, confirm: true })
                 });
                 const delRes = await delResp.json();
                 if (delRes.success) {

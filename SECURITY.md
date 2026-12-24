@@ -43,12 +43,12 @@ When running in `--http` mode, the server authenticates clients via a static bea
 
 - Access tokens are refreshed automatically via Google's OAuth2 endpoint.
 - The refresh flow uses a single-flight gate to prevent thundering herd problems.
-- Failed refresh attempts are retried with exponential backoff (500ms → 1500ms → 4000ms).
+- Failed refresh attempts are retried with jittered exponential backoff (500ms → 1500ms → 4000ms bases).
 
 ### Upstream API Errors
 
 - OAuth client secrets are only sent to `https://oauth2.googleapis.com/token`.
-- Health data is fetched from `https://health.googleapis.com/v4/`.
+- Health data is fetched from `https://health.googleapis.com/v4/` or `/v4beta/` according to the canonical type registry.
 - No data is sent to any third-party services.
 
 ### Dependencies
@@ -63,6 +63,7 @@ When running in `--http` mode, the server authenticates clients via a static bea
 1. **Use a reverse proxy** (nginx, Caddy) with TLS termination.
 2. **Set `MCP_API_KEY`** to a cryptographically random string (e.g., `openssl rand -hex 32`).
 3. **Restrict network access** — bind to `127.0.0.1` and use firewall rules.
-4. **Rotate credentials** periodically by re-running `oauth_health.py`.
-5. **Monitor logs** for unauthorized access attempts.
-6. **Keep dependencies updated** — run `cargo update`, `go get -u`, `npm update`, `pip install --upgrade` regularly.
+4. **Keep writes disabled unless needed** — real MCP mutations require `GOOGLE_HEALTH_ENABLE_WRITES=true` and per-call `confirm_write=true`; use `dry_run=true` to preview first.
+5. **Rotate credentials** periodically by re-running `oauth_health.py`.
+6. **Monitor logs** for unauthorized access attempts.
+7. **Keep dependencies updated** — run `cargo update`, `go get -u`, `npm update`, `pip install --upgrade` regularly.

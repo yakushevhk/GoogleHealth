@@ -1,7 +1,7 @@
 [project]
 name = "google-health-mcp-py"
 version = "0.2.0"
-description = "MCP server for Google Health API v4 — 35 tools, 39 data types"
+description = "MCP server for Google Health API v4/v4beta — 35 tools, 50 data types"
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = [

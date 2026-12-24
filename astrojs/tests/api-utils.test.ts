@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { json, jsonError, queryDate, readJson } from '@lib/api-utils';
+import { confirmationError, json, jsonError, queryDate, readJson } from '@lib/api-utils';
 import { GhError } from '@lib/gh-client';
 
 describe('readJson', () => {
@@ -173,5 +173,15 @@ describe('queryDate', () => {
       expect(result).toBeInstanceOf(Response);
       expect((result as Response).status).toBe(400);
     }
+  });
+});
+
+describe('confirmationError', () => {
+  it('requires confirm:true for mutation routes', async () => {
+    const rejected = confirmationError({});
+    expect(rejected?.status).toBe(400);
+    expect(await rejected?.json()).toMatchObject({ error: expect.stringContaining('confirm:true') });
+    expect(confirmationError({ confirm: false })).not.toBeNull();
+    expect(confirmationError({ confirm: true })).toBeNull();
   });
 });

@@ -49,6 +49,7 @@ With this configuration, set `PUBLIC_HOST=your-domain.example` in the MCP servic
 ## Docker and compose
 
 ```bash
+cp .env.example .env  # edit credentials and MCP_API_KEY first
 docker compose up -d
 curl http://127.0.0.1:3000/health
 curl http://127.0.0.1:4321/api/health
@@ -60,9 +61,9 @@ The root image packages the Rust MCP server. `astrojs/Dockerfile` packages the d
 
 - OAuth access tokens are cached until expiry and refreshed behind a single-flight gate.
 - A 401 response triggers one token refresh and one retry.
-- 429, 5xx, and network failures use bounded exponential backoff for idempotent operations.
+- 429, 5xx, and network failures use bounded exponential backoff with random jitter for idempotent operations; integer `Retry-After` hints are honored up to a bounded cap.
 - Record-creating POSTs are not blindly replayed after uncertain failures because a replay can duplicate health records.
-- Successful writes clear the in-memory response cache.
+- Real writes require process opt-in (`GOOGLE_HEALTH_ENABLE_WRITES=true`) and per-call `confirm_write=true`; `dry_run=true` is the safe preview path. Successful writes clear the in-memory response cache.
 - Daily summary fan-out is bounded; individual metric failures are collected in `_errors` instead of hiding partial data.
 
 ## Security checklist

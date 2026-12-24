@@ -8,11 +8,12 @@ idempotency boundaries, destructive two-phase deletion, and daily-summary fan-ou
 
 import asyncio
 import re
+from dataclasses import asdict
 from datetime import UTC, date, datetime, timedelta
 from urllib.parse import quote
 
 from .auth import BASE, AuthState
-from .types import DATA_TYPES, categories, find_type
+from .types import DATA_TYPES, api_version_for_type, categories, find_type
 
 Q = chr(34)  # double quote for filter strings
 
@@ -79,6 +80,166 @@ def _valid_utc_offset(value: object) -> bool:
     return isinstance(value, str) and bool(_UTC_OFFSET_RE.fullmatch(value))
 
 
+def _base_for_type(data_type: str) -> str:
+    """Return the user-scoped stable/beta API base for a data type."""
+    return f"https://health.googleapis.com/{api_version_for_type(data_type)}/users/me"
+
+
+def _type_supports(data_type: str, operation: str) -> bool:
+    """Return whether canonical registry metadata documents an operation; unknown types stay forward-compatible."""
+    info = find_type(data_type)
+    return operation in info.operations if info else True
+
+
+def _operation_error(data_type: str, operation: str) -> dict | None:
+    """Return an actionable error when a catalogued type does not expose an upstream operation."""
+    if _type_supports(data_type, operation):
+        return None
+    return {"error": f"data type '{data_type}' does not support {operation}; use list_data_types or describe_data_type to inspect supported operations"}
+
+
+def _page_size_error(data_type: str, page_size) -> str | None:
+    """Validate positive page sizes against canonical upstream caps."""
+    if page_size is None:
+        return None
+    try:
+        size = int(page_size)
+    except (TypeError, ValueError):
+        return "page_size must be positive"
+    cap = find_type(data_type).page_cap if find_type(data_type) else 10000
+    if size <= 0:
+        return "page_size must be positive"
+    if size > cap:
+        return f"page_size {size} exceeds the {cap} maximum for data type '{data_type}'"
+    return None
+
+
+def _data_source_family_error(value: str, data_type: str | None = None, operation: str | None = None) -> str | None:
+    """Validate full data-source-family resource URIs and list exclusions."""
+    prefix = "users/"
+    if not value.startswith(prefix) or len(value) <= len(prefix):
+        return "data_source_family must be a full resource URI such as users/me/dataSourceFamilies/all-sources"
+    if not re.fullmatch(r"[A-Za-z0-9/_-]+", value):
+        return "data_source_family contains unsupported characters"
+    if not re.fullmatch(r"users/(me|\d+)/dataSourceFamilies/(all-sources|google-wearables|google-sources|self-sources)", value):
+        return "data_source_family must be users/{me-or-numeric-user-id}/dataSourceFamilies/{all-sources|google-wearables|google-sources|self-sources}"
+    if operation == "list" and data_type in {"sleep", "food", "food-measurement-unit"}:
+        return f"data_source_family is not supported for list on data type '{data_type}'"
+    return None
+
+
+def _filter_error(data_type: str, filter_value: str) -> str | None:
+    """Validate common locally determinable AIP-160 filter failures."""
+    f = filter_value.strip()
+    if not f:
+        return "filter must not be empty when provided"
+    info = find_type(data_type)
+    if info and info.time_field == "none":
+        return f"data type '{data_type}' does not support filters"
+    if data_type != "sleep" and any(token.upper() == "OR" for token in f.split()):
+        return "filter does not support OR for this data type; sleep end-time filters are the documented exception"
+    if "-" in data_type and f"{data_type}." in f:
+        return f"filter identifiers use snake_case ('{data_type.replace('-', '_')}'), not kebab-case ('{data_type}')"
+    if info and f"{info.filter_name}." not in f:
+        return f"filter must reference '{info.filter_name}' fields for data type '{data_type}'"
+    if info:
+        valid_time_field = {
+            "interval_start": ".interval.start_time" in f,
+            "interval_civil_start": ".interval.civil_start_time" in f,
+            "interval_end": ".interval.end_time" in f or ".interval.civil_end_time" in f,
+            "sample_physical": ".sample_time.physical_time" in f,
+            "sample_civil": ".sample_time.civil_time" in f,
+            "daily": ".date" in f,
+        }.get(info.time_field, False)
+        if not valid_time_field:
+            return f"filter uses an unsupported time field for data type '{data_type}'; expected {info.time_field}"
+    has_physical = ".sample_time.physical_time" in f or ".interval.start_time" in f
+    has_civil = ".interval.civil_start_time" in f or ".interval.civil_end_time" in f or ".sample_time.civil_time" in f
+    if has_physical and has_civil:
+        return "filter cannot mix physical and civil time restrictions"
+    if data_type == "electrocardiogram" and "<" in f:
+        return "electrocardiogram filters support only >=; upper bounds are not supported"
+    in_quote = False
+    for index, ch in enumerate(f):
+        if ch == '"' and (index == 0 or f[index - 1] != "\\"):
+            in_quote = not in_quote
+            continue
+        if in_quote:
+            continue
+        nxt = f[index + 1] if index + 1 < len(f) else ""
+        prev = f[index - 1] if index else ""
+        if ch == "<" and nxt == "=":
+            return "filter operator <= is not supported; use < as an exclusive upper bound"
+        if ch == ">" and nxt != "=":
+            return "filter operator > is not supported; use >= as an inclusive lower bound"
+        if ch == "=" and prev != ">":
+            return "filter equality is not supported for time ranges; use >= and < boundaries"
+    return None
+
+
+def _writes_enabled() -> bool:
+    """Return whether this process explicitly opted in to upstream writes."""
+    import os
+    return os.environ.get("GOOGLE_HEALTH_ENABLE_WRITES", "").lower() in {"1", "true", "yes", "on"}
+
+
+def _write_gate(args: dict) -> dict | None:
+    """Enforce process-level write opt-in plus explicit per-call confirmation."""
+    if args.get("dry_run") is True:
+        return None
+    if not _writes_enabled():
+        return {"error": "write operations are disabled by default; set GOOGLE_HEALTH_ENABLE_WRITES=true to enable them, or use dry_run=true to preview the request"}
+    if args.get("confirm_write") is not True:
+        return {"error": "write operations require explicit confirmation; call again with confirm_write=true, or use dry_run=true to preview the request"}
+    return None
+
+
+def _duration_seconds(value: str) -> float | None:
+    """Parse protobuf-style duration strings such as 60s or 1.5s."""
+    if not isinstance(value, str) or not re.fullmatch(r"\d+(?:\.\d+)?s", value):
+        return None
+    try:
+        return float(value[:-1])
+    except ValueError:
+        return None
+
+
+_NUTRIENT_TYPES = {
+    "BIOTIN", "CAFFEINE", "CALCIUM", "CHLORIDE", "CARBOHYDRATES", "CHOLESTEROL",
+    "CHROMIUM", "COPPER", "DIETARY_FIBER", "FOLIC_ACID", "IODINE", "IRON",
+    "MAGNESIUM", "MANGANESE", "MOLYBDENUM", "MONOUNSATURATED_FAT", "NIACIN",
+    "PANTOTHENIC_ACID", "PHOSPHORUS", "POLYUNSATURATED_FAT", "POTASSIUM", "PROTEIN",
+    "RIBOFLAVIN", "SATURATED_FAT", "SELENIUM", "SODIUM", "SUGAR", "THIAMIN",
+    "TRANS_FAT", "UNSATURATED_FAT", "VITAMIN_A", "VITAMIN_B12", "VITAMIN_B6",
+    "VITAMIN_C", "VITAMIN_D", "VITAMIN_E", "VITAMIN_K", "ZINC", "FOLATE",
+}
+
+
+def _quantity_error(value, name: str) -> str | None:
+    """Validate a finite Google quantity scalar in the documented 0..100000 range."""
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or not 0 <= value <= 100000:
+        return f"{name} must be a finite number between 0 and 100000"
+    return None
+
+
+def _nutrients_error(value) -> str | None:
+    """Validate detailed nutrient entries before nutrition write construction."""
+    if not isinstance(value, list):
+        return "nutrients must be a JSON array"
+    for index, item in enumerate(value):
+        if not isinstance(item, dict) or not isinstance(item.get("nutrient"), str):
+            return f"nutrients[{index}].nutrient must be a string"
+        nutrient = item["nutrient"]
+        if nutrient not in _NUTRIENT_TYPES:
+            return f"nutrients[{index}].nutrient '{nutrient}' is not a supported Google Health nutrient enum"
+        grams = (item.get("quantity") or {}).get("grams") if isinstance(item.get("quantity"), dict) else None
+        if not isinstance(grams, (int, float)) or isinstance(grams, bool):
+            return f"nutrients[{index}].quantity.grams must be a number"
+        if bad := _quantity_error(grams, f"nutrients[{index}].quantity.grams"):
+            return bad
+    return None
+
+
 def _parse_rfc3339(value: str, field: str) -> datetime:
     """Validate and parse an RFC3339 timestamp before write-payload construction."""
     if not isinstance(value, str) or not _RFC3339_RE.match(value):
@@ -114,36 +275,36 @@ def _check_point_id(pid: str) -> dict | None:
 
 
 def _build_filter(data_type: str, since: str, until: str | None = None) -> str:
-    """Build the canonical type-specific AIP-160 sync filter using the correct time semantics."""
+    """Build the canonical type-specific AIP-160 sync filter using registry time semantics."""
     snake = data_type.replace("-", "_")
-    civil = lambda s: s[:10]
-
-    if data_type == "sleep":
-        f = f'sleep.interval.end_time >= "{since}"'
-    elif data_type in ("exercise", "hydration-log", "nutrition-log", "irregular-rhythm-notification"):
-        f = f'{snake}.interval.civil_start_time >= "{civil(since)}"'
-    elif data_type.startswith("daily-"):
-        f = f'{snake}.date >= "{civil(since)}"'
-    elif data_type in ("heart-rate", "weight", "height", "body-fat", "blood-glucose", "core-body-temperature", "heart-rate-variability", "oxygen-saturation", "respiratory-rate-sleep-summary", "vo2-max", "run-vo2-max"):
-        f = f'{snake}.sample_time.physical_time >= "{since}"'
-    elif data_type == "electrocardiogram":
-        f = f'electrocardiogram.interval.start_time >= "{since}"'
+    info = find_type(data_type)
+    time_field = info.time_field if info else "interval_start"
+    if time_field == "none":
+        return ""
+    civil_since = since[:10]
+    civil_until = until[:10] if until else None
+    lower = since
+    upper = until
+    if time_field == "interval_start":
+        field = f"{snake}.interval.start_time"
+    elif time_field == "interval_civil_start":
+        field = f"{snake}.interval.civil_start_time"
+        lower, upper = civil_since, civil_until
+    elif time_field == "interval_end":
+        field = f"{snake}.interval.end_time"
+    elif time_field == "sample_physical":
+        field = f"{snake}.sample_time.physical_time"
+    elif time_field == "sample_civil":
+        field = f"{snake}.sample_time.civil_time"
+        lower, upper = civil_since, civil_until
     else:
-        f = f'{snake}.interval.start_time >= "{since}"'
-
-    if until:
-        if data_type == "sleep":
-            f += f' AND sleep.interval.end_time < "{until}"'
-        elif data_type in ("exercise", "hydration-log", "nutrition-log", "irregular-rhythm-notification"):
-            f += f' AND {snake}.interval.civil_start_time < "{civil(until)}"'
-        elif data_type.startswith("daily-"):
-            f += f' AND {snake}.date < "{civil(until)}"'
-        elif data_type in ("heart-rate", "weight", "height", "body-fat", "blood-glucose", "core-body-temperature", "heart-rate-variability", "oxygen-saturation", "respiratory-rate-sleep-summary", "vo2-max", "run-vo2-max"):
-            f += f' AND {snake}.sample_time.physical_time < "{until}"'
-        elif data_type != "electrocardiogram":
-            f += f' AND {snake}.interval.start_time < "{until}"'
-    return f
-
+        field = f"{snake}.date"
+        lower, upper = civil_since, civil_until
+    result = f'{field} >= "{lower}"'
+    # ECG only supports >= filters; no upper bound.
+    if data_type != "electrocardiogram" and upper:
+        result += f' AND {field} < "{upper}"'
+    return result
 
 def _date_obj(d: date) -> dict:
     """Convert a civil date to Google's year/month/day object representation."""
@@ -197,20 +358,20 @@ async def list_data_types(auth: AuthState, args: dict) -> dict:
     if cat and not matches:
         return {"error": f"Unknown category '{cat}'. Valid: {', '.join(categories())}"}
     return {"count": len(matches), "total": len(DATA_TYPES), "categories": categories(),
-            "data_types": [{"id": t.id, "filter_name": t.filter_name, "category": t.category, "listable": t.listable, "rollup": t.rollup, "daily_rollup": t.daily_rollup, "writable": t.writable, "reconcilable": t.reconcilable, "time_field": t.time_field, "page_cap": t.page_cap, "rollup_range_days": t.rollup_range_days, "description": t.description, "key_fields": list(t.key_fields), "gotchas": list(t.gotchas)} for t in matches]}
+            "data_types": [asdict(t) for t in matches]}
 
 
 async def describe_data_type(auth: AuthState, args: dict) -> dict:
     """Implement describe_data_type with capability, filter-field, example, and gotcha metadata."""
     info = find_type((args.get("data_type") or "").strip())
     if not info:
-        return {"error": f"Unknown data type '{args.get('data_type')}'. Use list_data_types to see all 39 valid kebab-case IDs."}
+        return {"error": f"Unknown data type '{args.get('data_type')}'. Use list_data_types to see all 50 valid kebab-case IDs."}
     suffixes = {"interval_start": "interval.start_time", "interval_civil_start": "interval.civil_start_time", "interval_end": "interval.end_time", "sample_physical": "sample_time.physical_time", "sample_civil": "sample_time.civil_time", "daily": "date"}
     labels = {"interval_start": "interval.start_time (RFC3339)", "interval_civil_start": "interval.civil_start_time (date)", "interval_end": "interval.end_time / civil_end_time", "sample_physical": "sample_time.physical_time (RFC3339)", "sample_civil": "sample_time.civil_time (date)", "daily": "date (YYYY-MM-DD)", "none": "none (no time filter)"}
     suffix = suffixes.get(info.time_field)
     filter_field = f"{info.filter_name}.{suffix}" if suffix else None
     sample = "2026-07-01" if info.time_field in ("daily", "interval_civil_start") else "2026-07-01T00:00:00Z"
-    return {"id": info.id, "filter_name": info.filter_name, "category": info.category, "listable": info.listable, "rollup": info.rollup, "daily_rollup": info.daily_rollup, "writable": info.writable, "time_field": info.time_field, "page_cap": info.page_cap, "rollup_range_days": info.rollup_range_days, "description": info.description, "key_fields": list(info.key_fields), "gotchas": list(info.gotchas), "time_field_label": labels.get(info.time_field, info.time_field), "filter_field": filter_field, "filter_example": f'{filter_field} >= "{sample}"' if filter_field else None}
+    return {**asdict(info), "time_field_label": labels.get(info.time_field, info.time_field), "filter_field": filter_field, "filter_example": f'{filter_field} >= "{sample}"' if filter_field else None}
 
 
 async def list_data_points(auth: AuthState, args: dict) -> dict:
@@ -218,17 +379,27 @@ async def list_data_points(auth: AuthState, args: dict) -> dict:
     dt = args["data_type"]
     if bad := _check_segment(dt, "data_type"):
         return bad
-    url = f"{BASE}/dataTypes/{dt}/dataPoints"
+    if bad := _operation_error(dt, "list"):
+        return bad
+    if bad_page := _page_size_error(dt, args.get("page_size")):
+        return {"error": bad_page}
+    url = f"{_base_for_type(dt)}/dataTypes/{dt}/dataPoints"
     params = []
     f = args.get("filter") or ""
     if not f and args.get("start_time"):
         f = _build_filter(dt, args["start_time"], args.get("end_time"))
     if f:
+        if bad_filter := _filter_error(dt, f):
+            return {"error": bad_filter}
         params.append(f"filter={quote(f)}")
     if args.get("page_size"):
         params.append(f"pageSize={int(args['page_size'])}")
     if args.get("page_token"):
         params.append(f"pageToken={quote(args['page_token'])}")
+    if args.get("data_source_family"):
+        if bad_family := _data_source_family_error(args["data_source_family"], dt, "list"):
+            return {"error": bad_family}
+        params.append(f"dataSourceFamily={quote(args['data_source_family'])}")
     if params:
         url += "?" + "&".join(params)
     v = await auth.api_get(url)
@@ -245,7 +416,9 @@ async def get_data_point(auth: AuthState, args: dict) -> dict:
         return bad
     if bad := _check_point_id(dp_id):
         return bad
-    url = f"https://health.googleapis.com/v4/{dp_id}" if dp_id.startswith("users/") else f"{BASE}/dataTypes/{args['data_type']}/dataPoints/{dp_id}"
+    if bad := _operation_error(args["data_type"], "get"):
+        return bad
+    url = f"https://health.googleapis.com/{api_version_for_type(args['data_type'])}/{dp_id}" if dp_id.startswith("users/") else f"{_base_for_type(args['data_type'])}/dataTypes/{args['data_type']}/dataPoints/{dp_id}"
     v = await auth.api_get(url)
     if not args.get("raw"):
         _simplify(v)
@@ -256,15 +429,23 @@ async def reconcile_data_points(auth: AuthState, args: dict) -> dict:
     """Implement the read-only reconcile endpoint used for deduplication/merge inspection."""
     if bad := _check_segment(args["data_type"], "data_type"):
         return bad
-    url = f"{BASE}/dataTypes/{args['data_type']}/dataPoints:reconcile"
+    if bad := _operation_error(args["data_type"], "reconcile"):
+        return bad
+    if bad_page := _page_size_error(args["data_type"], args.get("page_size")):
+        return {"error": bad_page}
+    url = f"{_base_for_type(args['data_type'])}/dataTypes/{args['data_type']}/dataPoints:reconcile"
     params = []
     if args.get("filter"):
+        if bad_filter := _filter_error(args["data_type"], args["filter"]):
+            return {"error": bad_filter}
         params.append(f"filter={quote(args['filter'])}")
     if args.get("page_size"):
         params.append(f"pageSize={int(args['page_size'])}")
     if args.get("page_token"):
         params.append(f"pageToken={quote(args['page_token'])}")
     if args.get("data_source_family"):
+        if bad_family := _data_source_family_error(args["data_source_family"]):
+            return {"error": bad_family}
         params.append(f"dataSourceFamily={quote(args['data_source_family'])}")
     if params:
         url += "?" + "&".join(params)
@@ -285,13 +466,31 @@ async def rollup_data_points(auth: AuthState, args: dict) -> dict:
     """Implement fixed-body rollUp aggregation through the idempotent POST path."""
     if bad := _check_segment(args["data_type"], "data_type"):
         return bad
-    url = f"{BASE}/dataTypes/{args['data_type']}/dataPoints:rollUp"
+    if bad := _operation_error(args["data_type"], "rollup"):
+        return bad
+    try:
+        start_dt = _parse_rfc3339(args["start_time"], "start_time")
+        end_dt = _parse_rfc3339(args["end_time"], "end_time")
+    except ValueError as e:
+        return {"error": str(e)}
+    if end_dt <= start_dt:
+        return {"error": "end_time must be after start_time"}
+    if (_duration_seconds(args["window_size"]) or 0) < 1:
+        return {"error": "window_size must be a positive duration string of at least 1s"}
+    max_days = find_type(args["data_type"]).rollup_range_days if find_type(args["data_type"]) else 90
+    if (end_dt - start_dt).total_seconds() > max_days * 86400:
+        return {"error": f"rollup range exceeds the {max_days}-day maximum for data type '{args['data_type']}'"}
+    if args.get("page_size") is not None and (not isinstance(args["page_size"], int) or args["page_size"] < 1 or args["page_size"] > 10000):
+        return {"error": "page_size must be between 1 and 10000"}
+    url = f"{_base_for_type(args['data_type'])}/dataTypes/{args['data_type']}/dataPoints:rollUp"
     body = {"range": {"startTime": args["start_time"], "endTime": args["end_time"]}, "windowSize": args["window_size"]}
     if args.get("page_size"):
         body["pageSize"] = int(args["page_size"])
     if args.get("page_token"):
         body["pageToken"] = args["page_token"]
     if args.get("data_source_family"):
+        if bad_family := _data_source_family_error(args["data_source_family"]):
+            return {"error": bad_family}
         body["dataSourceFamily"] = args["data_source_family"]
     v = await auth.api_post_idempotent(url, body)
     _pagination_hint(v)
@@ -304,9 +503,25 @@ async def daily_rollup_data_points(auth: AuthState, args: dict) -> dict:
     """Implement civil-date dailyRollUp aggregation with inclusive-date conversion."""
     if bad := _check_segment(args["data_type"], "data_type"):
         return bad
+    if bad := _operation_error(args["data_type"], "dailyRollup"):
+        return bad
     start = _parse_date(args["start_date"])
     end = _parse_date(args["end_date"])
-    url = f"{BASE}/dataTypes/{args['data_type']}/dataPoints:dailyRollUp"
+    if end <= start:
+        return {"error": "end_date must be after start_date"}
+    max_days = find_type(args["data_type"]).rollup_range_days if find_type(args["data_type"]) else 90
+    range_days = (end - start).days
+    if range_days > max_days:
+        return {"error": f"daily rollup range exceeds the {max_days}-day maximum for data type '{args['data_type']}'; split the request into chunks"}
+    window_days = int(args.get("window_size_days") or 1)
+    if window_days <= 0:
+        return {"error": "window_size_days must be positive"}
+    page_size = int(args.get("page_size") or max_days)
+    if page_size < 1 or page_size > max_days:
+        return {"error": f"page_size must be between 1 and the {max_days}-day maximum for data type '{args['data_type']}'"}
+    if window_days * page_size > max_days:
+        return {"error": f"window_size_days * page_size must not exceed {max_days} days for data type '{args['data_type']}'"}
+    url = f"{_base_for_type(args['data_type'])}/dataTypes/{args['data_type']}/dataPoints:dailyRollUp"
     body: dict = {"range": {"start": {"date": _date_obj(start)}, "end": {"date": _date_obj(end)}}}
     if args.get("window_size_days"):
         body["windowSizeDays"] = int(args["window_size_days"])
@@ -315,6 +530,8 @@ async def daily_rollup_data_points(auth: AuthState, args: dict) -> dict:
     if args.get("page_token"):
         body["pageToken"] = args["page_token"]
     if args.get("data_source_family"):
+        if bad_family := _data_source_family_error(args["data_source_family"]):
+            return {"error": bad_family}
         body["dataSourceFamily"] = args["data_source_family"]
     v = await auth.api_post_idempotent(url, body)
     _pagination_hint(v)
@@ -327,7 +544,11 @@ async def create_data_point(auth: AuthState, args: dict) -> dict:
     """Implement generic record creation through the deliberately non-replaying POST path."""
     if bad := _check_segment(args["data_type"], "data_type"):
         return bad
-    url = f"{BASE}/dataTypes/{args['data_type']}/dataPoints"
+    if bad := _write_gate(args):
+        return bad
+    if bad := _operation_error(args["data_type"], "create"):
+        return bad
+    url = f"{_base_for_type(args['data_type'])}/dataTypes/{args['data_type']}/dataPoints"
     if args.get("dry_run"):
         return {"dry_run": True, "method": "POST", "url": url, "body": args["body"]}
     v = await auth.api_post(url, args["body"])
@@ -350,11 +571,14 @@ async def add_weight_sample(auth: AuthState, args: dict) -> dict:
     if not _valid_utc_offset(off):
         return {"error": "utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\""}
     body = {"weight": {"sampleTime": {"physicalTime": ts, "utcOffset": off}, "weightGrams": round(kg * 1000)}}
-    return await create_data_point(auth, {"data_type": "weight", "body": body, "dry_run": args.get("dry_run")})
+    return await create_data_point(auth, {"data_type": "weight", "body": body, "dry_run": args.get("dry_run"), "confirm_write": args.get("confirm_write")})
 
 
 async def add_hydration_log(auth: AuthState, args: dict) -> dict:
-    """Validate civil-time inputs and construct a hydration interval write payload."""
+    """Validate amount and civil-time inputs and construct a hydration write payload."""
+    amount = args.get("amount_milliliters")
+    if not isinstance(amount, (int, float)) or isinstance(amount, bool) or not 0 <= amount <= 100000:
+        return {"error": "amount_milliliters must be a finite number between 0 and 100000"}
     try:
         if args.get("start_time"):
             _parse_rfc3339(args["start_time"], "start_time")
@@ -373,8 +597,8 @@ async def add_hydration_log(auth: AuthState, args: dict) -> dict:
     off = args.get("utc_offset") or "0s"
     if not _valid_utc_offset(off):
         return {"error": "utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\""}
-    body = {"hydrationLog": {"interval": {"startTime": start, "startUtcOffset": off, "endTime": end, "endUtcOffset": off}}}
-    return await create_data_point(auth, {"data_type": "hydration-log", "body": body, "dry_run": args.get("dry_run")})
+    body = {"hydrationLog": {"amountConsumed": {"milliliters": amount}, "interval": {"startTime": start, "startUtcOffset": off, "endTime": end, "endUtcOffset": off}}}
+    return await create_data_point(auth, {"data_type": "hydration-log", "body": body, "dry_run": args.get("dry_run"), "confirm_write": args.get("confirm_write")})
 
 
 async def add_sleep_session(auth: AuthState, args: dict) -> dict:
@@ -390,7 +614,7 @@ async def add_sleep_session(auth: AuthState, args: dict) -> dict:
     if not _valid_utc_offset(off):
         return {"error": "utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\""}
     body = {"sleep": {"interval": {"startTime": args["start_time"], "startUtcOffset": off, "endTime": args["end_time"], "endUtcOffset": off}}}
-    return await create_data_point(auth, {"data_type": "sleep", "body": body, "dry_run": args.get("dry_run")})
+    return await create_data_point(auth, {"data_type": "sleep", "body": body, "dry_run": args.get("dry_run"), "confirm_write": args.get("confirm_write")})
 
 
 async def add_exercise_session(auth: AuthState, args: dict) -> dict:
@@ -405,8 +629,12 @@ async def add_exercise_session(auth: AuthState, args: dict) -> dict:
     off = args.get("utc_offset") or "0s"
     if not _valid_utc_offset(off):
         return {"error": "utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\""}
-    body = {"exercise": {"exerciseType": args["exercise_type"].upper(), "interval": {"startTime": args["start_time"], "startUtcOffset": off, "endTime": args["end_time"], "endUtcOffset": off}}}
-    return await create_data_point(auth, {"data_type": "exercise", "body": body, "dry_run": args.get("dry_run")})
+    if args.get("metrics_summary") is not None and not isinstance(args["metrics_summary"], dict):
+        return {"error": "metrics_summary must be a complete MetricsSummary JSON object"}
+    exercise_type = args["exercise_type"].upper()
+    display_name = args.get("display_name") or " ".join(part.capitalize() for part in exercise_type.split("_") if part)
+    body = {"exercise": {"exerciseType": exercise_type, "displayName": display_name, "metricsSummary": args.get("metrics_summary") or {}, "interval": {"startTime": args["start_time"], "startUtcOffset": off, "endTime": args["end_time"], "endUtcOffset": off}}}
+    return await create_data_point(auth, {"data_type": "exercise", "body": body, "dry_run": args.get("dry_run"), "confirm_write": args.get("confirm_write")})
 
 
 async def add_nutrition_log(auth: AuthState, args: dict) -> dict:
@@ -415,6 +643,23 @@ async def add_nutrition_log(auth: AuthState, args: dict) -> dict:
     meal = args["meal_type"].upper()
     if meal not in valid:
         return {"error": "meal_type must be one of: BREAKFAST, LUNCH, DINNER, SNACK"}
+    if not args.get("food") and not args.get("food_display_name"):
+        return {"error": "either food or food_display_name is required for a nutrition log"}
+    for value, name in (
+        (args.get("energy_kcal"), "energy_kcal"),
+        (args.get("energy_from_fat_kcal"), "energy_from_fat_kcal"),
+        (args.get("total_carbohydrate_grams"), "total_carbohydrate_grams"),
+        (args.get("total_fat_grams"), "total_fat_grams"),
+    ):
+        if value is not None and (bad := _quantity_error(value, name)):
+            return {"error": bad}
+    if args.get("nutrients") is not None and (bad := _nutrients_error(args["nutrients"])):
+        return {"error": bad}
+    if args.get("serving") is not None:
+        if not isinstance(args["serving"], dict):
+            return {"error": "serving must be a complete FoodServing JSON object"}
+        if not isinstance(args["serving"].get("foodMeasurementUnit"), str) or not args["serving"]["foodMeasurementUnit"]:
+            return {"error": "serving.foodMeasurementUnit must be a non-empty string"}
     try:
         if args.get("start_time"):
             _parse_rfc3339(args["start_time"], "start_time")
@@ -433,8 +678,25 @@ async def add_nutrition_log(auth: AuthState, args: dict) -> dict:
     off = args.get("utc_offset") or "0s"
     if not _valid_utc_offset(off):
         return {"error": "utc_offset must be a duration string like \"0s\", \"3600s\", or \"-10800s\""}
-    body = {"nutritionLog": {"mealType": meal, "interval": {"startTime": start, "startUtcOffset": off, "endTime": end, "endUtcOffset": off}}}
-    return await create_data_point(auth, {"data_type": "nutrition-log", "body": body, "dry_run": args.get("dry_run")})
+    nutrition_log: dict = {"mealType": meal, "interval": {"startTime": start, "startUtcOffset": off, "endTime": end, "endUtcOffset": off}}
+    if args.get("food_display_name"):
+        nutrition_log["foodDisplayName"] = args["food_display_name"]
+    if args.get("food"):
+        nutrition_log["food"] = args["food"]
+    if args.get("energy_kcal") is not None:
+        nutrition_log["energy"] = {"kcal": args["energy_kcal"]}
+    if args.get("energy_from_fat_kcal") is not None:
+        nutrition_log["energyFromFat"] = {"kcal": args["energy_from_fat_kcal"]}
+    if args.get("total_carbohydrate_grams") is not None:
+        nutrition_log["totalCarbohydrate"] = {"grams": args["total_carbohydrate_grams"]}
+    if args.get("total_fat_grams") is not None:
+        nutrition_log["totalFat"] = {"grams": args["total_fat_grams"]}
+    if args.get("nutrients") is not None:
+        nutrition_log["nutrients"] = args["nutrients"]
+    if args.get("serving") is not None:
+        nutrition_log["serving"] = args["serving"]
+    body = {"nutritionLog": nutrition_log}
+    return await create_data_point(auth, {"data_type": "nutrition-log", "body": body, "dry_run": args.get("dry_run"), "confirm_write": args.get("confirm_write")})
 
 
 async def patch_data_point(auth: AuthState, args: dict) -> dict:
@@ -444,7 +706,13 @@ async def patch_data_point(auth: AuthState, args: dict) -> dict:
         return bad
     if bad := _check_point_id(dp_id):
         return bad
-    url = f"https://health.googleapis.com/v4/{dp_id}" if dp_id.startswith("users/") else f"{BASE}/dataTypes/{args['data_type']}/dataPoints/{dp_id}"
+    if bad := _write_gate(args):
+        return bad
+    if bad := _operation_error(args["data_type"], "update"):
+        return bad
+    url = f"https://health.googleapis.com/{api_version_for_type(args['data_type'])}/{dp_id}" if dp_id.startswith("users/") else f"{_base_for_type(args['data_type'])}/dataTypes/{args['data_type']}/dataPoints/{dp_id}"
+    if args.get("dry_run"):
+        return {"dry_run": True, "method": "PATCH", "url": url, "body": args["body"]}
     v = await auth.api_patch(url, args["body"])
     auth.cache.clear()
     return v
@@ -454,18 +722,25 @@ async def delete_data_point(auth: AuthState, args: dict) -> dict:
     """Delete one validated resource and clear cached reads after mutation."""
     dp_id = args["data_point_id"]
     name = dp_id if dp_id.startswith("users/") else f"users/me/dataTypes/{args['data_type']}/dataPoints/{dp_id}"
-    return await batch_delete_data_points(auth, {"data_type": args["data_type"], "names": [name]})
+    return await batch_delete_data_points(auth, {"data_type": args["data_type"], "names": [name], "dry_run": args.get("dry_run"), "confirm_write": args.get("confirm_write")})
 
 
 async def batch_delete_data_points(auth: AuthState, args: dict) -> dict:
     """Validate all resource names before posting one fixed batch-delete body."""
     if bad := _check_segment(args["data_type"], "data_type"):
         return bad
+    if bad := _write_gate(args):
+        return bad
+    if args["data_type"] != "-" and (bad := _operation_error(args["data_type"], "batchDelete")):
+        return bad
     for n in args["names"]:
         if not _RESOURCE_NAME_RE.match(n):
             return {"error": f"names must have the form users/{{user}}/dataTypes/{{type}}/dataPoints/{{id}}: {n!r}"}
-    url = f"{BASE}/dataTypes/{args['data_type']}/dataPoints:batchDelete"
-    v = await auth.api_post_idempotent(url, {"names": args["names"]})
+    url = f"{_base_for_type(args['data_type'])}/dataTypes/{args['data_type']}/dataPoints:batchDelete"
+    body = {"names": args["names"]}
+    if args.get("dry_run"):
+        return {"dry_run": True, "method": "POST", "url": url, "body": body}
+    v = await auth.api_post_idempotent(url, body)
     auth.cache.clear()
     return v
 
@@ -475,13 +750,17 @@ async def delete_by_filter(auth: AuthState, args: dict) -> dict:
     dt = args["data_type"]
     if bad := _check_segment(dt, "data_type"):
         return bad
+    if bad := _write_gate(args):
+        return bad
     filt = args["filter"]
+    if bad_filter := _filter_error(dt, filt):
+        return {"error": bad_filter}
     max_count = min(max(int(args.get("max_count") or 100), 1), 10000)
     names: list[str] = []
     page_token = None
     while True:
         ps = 25 if dt in ("sleep", "exercise") else 100
-        url = f"{BASE}/dataTypes/{dt}/dataPoints?filter={quote(filt)}&pageSize={ps}"
+        url = f"{_base_for_type(dt)}/dataTypes/{dt}/dataPoints?filter={quote(filt)}&pageSize={ps}"
         if page_token:
             url += f"&pageToken={quote(page_token)}"
         v = await auth.api_get(url)
@@ -497,11 +776,13 @@ async def delete_by_filter(auth: AuthState, args: dict) -> dict:
             break
     if not names:
         return {"deleted_count": 0, "message": "No data points matched the filter"}
+    if args.get("dry_run"):
+        return {"dry_run": True, "matched_count": len(names), "names": names, "message": "No data was deleted. Call again with dry_run=false, confirm_write=true, and GOOGLE_HEALTH_ENABLE_WRITES=true to execute."}
     deleted = 0
     for i in range(0, len(names), 10000):
         chunk = names[i:i + 10000]
         try:
-            await auth.api_post_idempotent(f"{BASE}/dataTypes/{dt}/dataPoints:batchDelete", {"names": chunk})
+            await auth.api_post_idempotent(f"{_base_for_type(dt)}/dataTypes/{dt}/dataPoints:batchDelete", {"names": chunk})
             deleted += len(chunk)
         except Exception as e:
             auth.cache.clear()  # successful chunks already deleted data
@@ -528,7 +809,14 @@ async def get_profile(auth: AuthState, args: dict) -> dict:
 
 async def update_profile(auth: AuthState, args: dict) -> dict:
     """Patch user-profile fields supplied as a free-form JSON object."""
-    return await auth.api_patch(f"{BASE}/profile", args["body"])
+    if bad := _write_gate(args):
+        return bad
+    url = f"{BASE}/profile"
+    if args.get("dry_run"):
+        return {"dry_run": True, "method": "PATCH", "url": url, "body": args["body"]}
+    result = await auth.api_patch(url, args["body"])
+    auth.cache.clear()
+    return result
 
 
 async def get_settings(auth: AuthState, args: dict) -> dict:
@@ -538,7 +826,14 @@ async def get_settings(auth: AuthState, args: dict) -> dict:
 
 async def update_settings(auth: AuthState, args: dict) -> dict:
     """Patch settings and clear cache because units affect response interpretation."""
-    return await auth.api_patch(f"{BASE}/settings", args["body"])
+    if bad := _write_gate(args):
+        return bad
+    url = f"{BASE}/settings"
+    if args.get("dry_run"):
+        return {"dry_run": True, "method": "PATCH", "url": url, "body": args["body"]}
+    result = await auth.api_patch(url, args["body"])
+    auth.cache.clear()
+    return result
 
 
 async def get_identity(auth: AuthState, args: dict) -> dict:
@@ -595,7 +890,7 @@ async def _period_summary(auth: AuthState, start: date, end: date) -> dict:
 
     async def fetch_rollup(dt):
         try:
-            return await auth.api_post_idempotent(f"{BASE}/dataTypes/{dt}/dataPoints:dailyRollUp", {"range": {"start": {"date": _date_obj(start)}, "end": {"date": _date_obj(end + timedelta(days=1))}}})
+            return await auth.api_post_idempotent(f"{_base_for_type(dt)}/dataTypes/{dt}/dataPoints:dailyRollUp", {"range": {"start": {"date": _date_obj(start)}, "end": {"date": _date_obj(end + timedelta(days=1))}}})
         except Exception:
             return None
 
@@ -764,7 +1059,7 @@ async def get_trends(auth: AuthState, args: dict) -> dict:
     if start > end:
         return {"error": "end_date must be on or after start_date"}
     body = {"range": {"start": {"date": _date_obj(start)}, "end": {"date": _date_obj(end + timedelta(days=1))}}, "windowSizeDays": 1}
-    v = await auth.api_post_idempotent(f"{BASE}/dataTypes/{args['data_type']}/dataPoints:dailyRollUp", body)
+    v = await auth.api_post_idempotent(f"{_base_for_type(args['data_type'])}/dataTypes/{args['data_type']}/dataPoints:dailyRollUp", body)
     camel = _snake_to_camel(args["data_type"].replace("-", "_"))
     series = [{"date": _date_obj_to_str(_json_pointer(p, "civilStartTime/date")), "value": p.get(camel)} for p in v.get("rollupDataPoints", [])]
     return {"data_type": args["data_type"], "start_date": args["start_date"], "end_date": args["end_date"], "days": len(series), "series": series}
@@ -792,7 +1087,7 @@ async def build_daily_summary(auth: AuthState, d: date) -> dict:
     async def task_rollup(dt, field, key):
         async with sem:
             try:
-                v = await auth.api_post_idempotent(f"{BASE}/dataTypes/{dt}/dataPoints:dailyRollUp", rollup_body)
+                v = await auth.api_post_idempotent(f"{_base_for_type(dt)}/dataTypes/{dt}/dataPoints:dailyRollUp", rollup_body)
                 pts = v.get("rollupDataPoints", [])
                 summary[key] = pts[0].get(field) if pts else None
             except Exception as e:
@@ -801,7 +1096,7 @@ async def build_daily_summary(auth: AuthState, d: date) -> dict:
     async def task_daily(dt, ff, df, key):
         async with sem:
             try:
-                v = await auth.api_get(f"{BASE}/dataTypes/{dt}/dataPoints?filter={quote(f'{ff}.date >= {Q}{ds}{Q} AND {ff}.date < {Q}{ns}{Q}')}&pageSize=1")
+                v = await auth.api_get(f"{_base_for_type(dt)}/dataTypes/{dt}/dataPoints?filter={quote(f'{ff}.date >= {Q}{ds}{Q} AND {ff}.date < {Q}{ns}{Q}')}&pageSize=1")
                 pts = v.get("dataPoints", [])
                 summary[key] = pts[0].get(df) if pts else None
             except Exception as e:
@@ -810,7 +1105,7 @@ async def build_daily_summary(auth: AuthState, d: date) -> dict:
     async def task_sample(dt, ff, df, key):
         async with sem:
             try:
-                v = await auth.api_get(f"{BASE}/dataTypes/{dt}/dataPoints?filter={quote(f'{ff}.sample_time.civil_time >= {Q}{ds}{Q} AND {ff}.sample_time.civil_time < {Q}{ns}{Q}')}&pageSize=1")
+                v = await auth.api_get(f"{_base_for_type(dt)}/dataTypes/{dt}/dataPoints?filter={quote(f'{ff}.sample_time.civil_time >= {Q}{ds}{Q} AND {ff}.sample_time.civil_time < {Q}{ns}{Q}')}&pageSize=1")
                 pts = v.get("dataPoints", [])
                 summary[key] = pts[0].get(df) if pts else None
             except Exception as e:

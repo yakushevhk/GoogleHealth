@@ -44,6 +44,28 @@ export function firstNumber(obj: unknown): number | undefined {
   return undefined;
 }
 
+
+/** Find a numeric value by exact key anywhere in a nested rollup object. */
+export function findNumericKey(obj: unknown, wantedKey: string): number | undefined {
+  if (!obj || typeof obj !== 'object') return undefined;
+  if (Array.isArray(obj)) {
+    for (const item of obj) {
+      const nested = findNumericKey(item, wantedKey);
+      if (nested !== undefined) return nested;
+    }
+    return undefined;
+  }
+  for (const [key, value] of Object.entries(obj as Record<string, unknown>)) {
+    if (key === wantedKey) {
+      const n = toNumber(value);
+      if (n !== undefined) return n;
+    }
+    const nested = findNumericKey(value, wantedKey);
+    if (nested !== undefined) return nested;
+  }
+  return undefined;
+}
+
 /**
  * Extract sum/avg/min/max from an aggregation field.
  *

@@ -102,7 +102,7 @@ export class AuthState {
   // ─── HTTP ──────────────────────────────────────────────────────────────────
 
   /** Execute exactly one HTTP attempt; retry policy is deliberately kept outside this method. */
-  private async doRequest(method: string, url: string, token: string, payload?: any): Promise<{ status: number; body: any }> {
+  private async doRequest(method: string, url: string, token: string, payload?: any): Promise<{ status: number; body: any; retryAfterMs?: number }> {
     const opts: RequestInit = {
       method,
       headers: { Authorization: `Bearer ${token}` },
@@ -115,7 +115,9 @@ export class AuthState {
     const text = await resp.text();
     let body: any;
     try { body = JSON.parse(text); } catch { body = { rawBody: text }; }
-    return { status: resp.status, body };
+    const retryAfterSeconds = Number(resp.headers.get("retry-after") || "");
+    const retryAfterMs = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0 ? Math.min(retryAfterSeconds * 1000, 30_000) : undefined;
+    return { status: resp.status, body, retryAfterMs };
   }
 
   /** Execute an API call with bounded backoff, one 401 recovery retry, and idempotency-aware replay. */
@@ -127,16 +129,16 @@ export class AuthState {
         token = await this.getToken();
       } catch (e: any) {
         lastErr = e.message;
-        if (attempt < RETRY_DELAYS.length) { await sleep(RETRY_DELAYS[attempt]); continue; }
+        if (attempt < RETRY_DELAYS.length) { await sleep(jitteredDelay(RETRY_DELAYS[attempt])); continue; }
         throw new Error(lastErr);
       }
 
       try {
-        let { status, body } = await this.doRequest(method, url, token, payload);
+        let { status, body, retryAfterMs } = await this.doRequest(method, url, token, payload);
 
         if (status === 401) {
           const fresh = await this.refreshIfStale(token);
-          ({ status, body } = await this.doRequest(method, url, fresh, payload));
+          ({ status, body, retryAfterMs } = await this.doRequest(method, url, fresh, payload));
         }
 
         if (status >= 200 && status < 300) return body;
@@ -149,7 +151,7 @@ export class AuthState {
       } catch (e: any) {
         if (e.message === lastErr) throw e;
         lastErr = `Google Health API: ${e.message}`;
-        if (idempotent && attempt < RETRY_DELAYS.length) { await sleep(RETRY_DELAYS[attempt]); continue; }
+        if (idempotent && attempt < RETRY_DELAYS.length) { await sleep(jitteredDelay(RETRY_DELAYS[attempt])); continue; }
         throw new Error(lastErr);
       }
     }
@@ -171,6 +173,11 @@ export class AuthState {
 
 /** Promise-based delay used by bounded exponential backoff. */
 function sleep(ms: number) { return new Promise((r) => setTimeout(r, ms)); }
+
+/** Add bounded random jitter and honor a larger upstream Retry-After hint. */
+function jitteredDelay(baseMs: number, retryAfterMs?: number): number {
+  return Math.max(baseMs + Math.floor(Math.random() * baseMs), retryAfterMs ?? 0);
+}
 
 /** Convert Google error payloads to concise tool-safe text without dumping large HTML pages. */
 function apiErrorMessage(body: any, status: number): string {

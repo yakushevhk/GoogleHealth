@@ -1,6 +1,6 @@
 # Google Health MCP Server — TypeScript (Bun) Implementation
 
-Full-parity TypeScript implementation of the Rust reference MCP server for the Google Health API v4: **35 tools, 39 data types, 4 resources, and 3 prompts**.
+Full-parity TypeScript implementation of the Rust reference MCP server for the Google Health API v4: **35 tools, 50 data types, 4 resources, and 3 prompts**.
 
 Use this implementation when you want the complete MCP surface inside a JavaScript/TypeScript runtime, close to the Astro dashboard or another Bun/Node toolchain.
 
@@ -82,7 +82,7 @@ ts/
 │   ├── index.ts      # process entry, MCP server factory, stdio/HTTP transports, auth middleware
 │   ├── auth.ts       # OAuth refresh, single-flight behavior, retry/backoff, response cache
 │   ├── tools.ts      # all 35 registrations, validation, analytics, summary fan-out
-│   ├── types.ts      # 39-type metadata registry
+│   ├── types.ts      # 50-type metadata registry
 │   └── tools.test.ts # helper/schema/result regression tests
 ├── package.json
 ├── tsconfig.json

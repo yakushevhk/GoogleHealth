@@ -35,10 +35,12 @@
 
       <!-- 2. Water -->
       <form id="form-hydration" class="tab-content" role="tabpanel" aria-labelledby="tab-hydration" tabindex="0">
+        <label>Amount (ml):
+          <input type="number" min="1" max="100000" step="1" name="amountMilliliters" value="250" required />
+        </label>
         <label>Time:
           <input type="datetime-local" name="startTime" id="hydration-time" />
         </label>
-        <p class="form-hint">Google Health API v4 stores only the time of intake — volume is not recorded.</p>
         <button type="submit" class="submit-btn">Log water</button>
       </form>
 
@@ -86,6 +88,12 @@
             <option value="DINNER">Dinner</option>
             <option value="SNACK">Snack</option>
           </select>
+        </label>
+        <label>Food or meal name:
+          <input type="text" name="foodDisplayName" maxlength="200" placeholder="Synthetic salad" required />
+        </label>
+        <label>Energy (kcal, optional):
+          <input type="number" min="0" max="100000" step="1" name="energyKcal" />
         </label>
         <label>Time:
           <input type="datetime-local" name="startTime" id="nutrition-time" />
@@ -304,7 +312,7 @@
         const resp = await fetch('/api/write', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data)
+          body: JSON.stringify({ ...data, confirm: true })
         });
         const res = await resp.json();
         if (res.success) {
@@ -354,7 +362,7 @@
       const resp = await fetch('/api/write', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'raw_create', dataType, body: parsedBody })
+        body: JSON.stringify({ action: 'raw_create', dataType, body: parsedBody, confirm: true })
       });
       const res = await resp.json();
       if (res.success) {

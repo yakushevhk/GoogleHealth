@@ -10,6 +10,7 @@ import {
   ROLLUP_ONLY_TYPES,
   SAMPLE_CIVIL_TYPES,
   SAMPLE_PHYSICAL_TYPES,
+  WRITE_ONLY_TYPES,
   type DataType,
 } from './gh-types';
 
@@ -88,6 +89,10 @@ export function buildDayFilter(type: DataType | string, date: string): string | 
     throw new Error(`Type ${type} does not support list — use rollUp/dailyRollUp`);
   }
 
+  if ((WRITE_ONLY_TYPES as readonly string[]).includes(type)) {
+    throw new Error(`Type ${type} is write-only and does not support list/get reads`);
+  }
+
   if ((INTERVAL_TYPES as readonly string[]).includes(type)) {
     return (
       `${snake}.interval.start_time >= "${date}T00:00:00Z" AND ` +
@@ -124,6 +129,8 @@ export function buildDayFilter(type: DataType | string, date: string): string | 
       return `nutrition_log.interval.civil_start_time >= "${date}" AND nutrition_log.interval.civil_start_time < "${next}"`;
     case 'irregular-rhythm-notification':
       return `irregular_rhythm_notification.interval.civil_start_time >= "${date}" AND irregular_rhythm_notification.interval.civil_start_time < "${next}"`;
+    case 'mindfulness-session':
+      return `mindfulness_session.interval.civil_start_time >= "${date}" AND mindfulness_session.interval.civil_start_time < "${next}"`;
     case 'electrocardiogram':
       // ECG only supports the >= operator
       return `electrocardiogram.interval.start_time >= "${date}T00:00:00Z"`;
@@ -149,7 +156,8 @@ export function buildRangeFilter(type: DataType | string, start: string, end: st
     type === 'exercise' ||
     type === 'hydration-log' ||
     type === 'nutrition-log' ||
-    type === 'irregular-rhythm-notification'
+    type === 'irregular-rhythm-notification' ||
+    type === 'mindfulness-session'
   ) {
     return `${snake}.interval.civil_start_time >= "${start}" AND ${snake}.interval.civil_start_time < "${end}"`;
   }
@@ -157,8 +165,9 @@ export function buildRangeFilter(type: DataType | string, start: string, end: st
 }
 
 /**
- * Range filter for sample types with civil_time (HRV, SpO2, ...):
- * `{snake}.sample_time.civil_time >= "start" AND < "end"`.
+ * Reserved range-filter helper for future sample types whose writable key is
+ * civil_time. No current official v4/v4beta sample type uses civil_time as its
+ * writable key, so this is intentionally unreachable for the current catalog.
  */
 export function buildSampleRangeFilter(type: DataType | string, start: string, end: string): string {
   if (!isDate(start) || !isDate(end)) throw new Error('Invalid date range');

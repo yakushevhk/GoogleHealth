@@ -8,6 +8,7 @@ outcomes.
 """
 
 import asyncio
+import random
 import time
 
 import httpx
@@ -106,7 +107,12 @@ class AuthState:
             body = json.loads(text)
         except Exception:
             body = {"rawBody": text}
-        return resp.status_code, body
+        retry_after_ms = None
+        try:
+            retry_after_ms = min(float(resp.headers.get("retry-after", "0")) * 1000, 30000)
+        except (TypeError, ValueError):
+            pass
+        return resp.status_code, body, retry_after_ms or None
 
     async def _request(self, method: str, url: str, payload=None, idempotent: bool = True):
         """Execute an API call with one 401 recovery retry and bounded backoff only for idempotent replay."""
@@ -117,21 +123,21 @@ class AuthState:
             except Exception as e:
                 last_err = str(e)
                 if attempt < len(RETRY_DELAYS):
-                    await asyncio.sleep(RETRY_DELAYS[attempt])
+                    await asyncio.sleep(_jittered_delay(RETRY_DELAYS[attempt]))
                     continue
                 raise RuntimeError(last_err)
 
             try:
-                status, body = await self._do_request(method, url, token, payload)
+                status, body, retry_after_ms = await self._do_request(method, url, token, payload)
                 if status == 401:
                     fresh = await self._refresh_if_stale(token)
-                    status, body = await self._do_request(method, url, fresh, payload)
+                    status, body, retry_after_ms = await self._do_request(method, url, fresh, payload)
                 if 200 <= status < 300:
                     return body
                 last_err = _api_error_message(body, status)
                 if idempotent and (status == 429 or status >= 500):
                     if attempt < len(RETRY_DELAYS):
-                        await asyncio.sleep(RETRY_DELAYS[attempt])
+                        await asyncio.sleep(_jittered_delay(RETRY_DELAYS[attempt], retry_after_ms))
                         continue
                 raise RuntimeError(last_err)
             except RuntimeError:
@@ -139,7 +145,7 @@ class AuthState:
             except Exception as e:
                 last_err = f"Google Health API: {e}"
                 if idempotent and attempt < len(RETRY_DELAYS):
-                    await asyncio.sleep(RETRY_DELAYS[attempt])
+                    await asyncio.sleep(_jittered_delay(RETRY_DELAYS[attempt]))
                     continue
                 raise RuntimeError(last_err)
         raise RuntimeError(last_err)
@@ -162,6 +168,12 @@ class AuthState:
     async def api_patch(self, url: str, payload):
         """Perform an idempotent authenticated PATCH for a fixed resource."""
         return await self._request("PATCH", url, payload, idempotent=True)
+
+
+def _jittered_delay(base_seconds: float, retry_after_ms: float | None = None) -> float:
+    """Add bounded random jitter and honor a larger upstream Retry-After hint."""
+    jittered = base_seconds + random.random() * base_seconds
+    return max(jittered, (retry_after_ms or 0) / 1000)
 
 
 def _api_error_message(body: dict, status: int) -> str:

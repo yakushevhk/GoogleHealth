@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +16,253 @@ import (
 )
 
 const base = "https://health.googleapis.com/v4/users/me"
+
+// baseForType returns the user-scoped stable/beta API base for a data type.
+func baseForType(dataType string) string {
+	return fmt.Sprintf("https://health.googleapis.com/%s/users/me", APIVersionForType(dataType))
+}
+
+// typeSupports reports whether canonical registry metadata documents an operation.
+func typeSupports(dataType, operation string) bool {
+	info := FindType(dataType)
+	if info == nil {
+		return true
+	}
+	for _, candidate := range info.Operations {
+		if candidate == operation {
+			return true
+		}
+	}
+	return false
+}
+
+// checkOperation returns an actionable tool error when a catalogued type lacks an operation.
+func checkOperation(dataType, operation string) *mcp.CallToolResult {
+	if typeSupports(dataType, operation) {
+		return nil
+	}
+	r, _ := errResult(fmt.Sprintf("data type '%s' does not support %s; use list_data_types or describe_data_type to inspect supported operations", dataType, operation))
+	return r
+}
+
+// validatePageSize checks positive list/reconcile sizes against canonical upstream caps.
+func validatePageSize(dataType string, pageSize int) string {
+	if pageSize == 0 {
+		return ""
+	}
+	cap := 10000
+	if info := FindType(dataType); info != nil {
+		cap = info.PageCap
+	}
+	if pageSize < 0 {
+		return "page_size must be positive"
+	}
+	if pageSize > cap {
+		return fmt.Sprintf("page_size %d exceeds the %d maximum for data type '%s'", pageSize, cap, dataType)
+	}
+	return ""
+}
+
+// validateDataSourceFamily enforces the full resource URI form; operation/list adds documented exclusions.
+func validateDataSourceFamily(value, dataType, operation string) string {
+	prefix := "users/"
+	if !strings.HasPrefix(value, prefix) || len(value) <= len(prefix) {
+		return "data_source_family must be a full resource URI such as users/me/dataSourceFamilies/all-sources"
+	}
+	for _, r := range value {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '/' || r == '-' || r == '_') {
+			return "data_source_family contains unsupported characters"
+		}
+	}
+	parts := strings.Split(value, "/")
+	validUser := len(parts) == 4 && (parts[1] == "me" || (parts[1] != "" && strings.TrimLeft(parts[1], "0123456789") == ""))
+	validFamily := len(parts) == 4 && (parts[3] == "all-sources" || parts[3] == "google-wearables" || parts[3] == "google-sources" || parts[3] == "self-sources")
+	if len(parts) != 4 || parts[0] != "users" || !validUser || parts[2] != "dataSourceFamilies" || !validFamily {
+		return "data_source_family must be users/{me-or-numeric-user-id}/dataSourceFamilies/{all-sources|google-wearables|google-sources|self-sources}"
+	}
+	if operation == "list" && (dataType == "sleep" || dataType == "food" || dataType == "food-measurement-unit") {
+		return fmt.Sprintf("data_source_family is not supported for list on data type '%s'", dataType)
+	}
+	return ""
+}
+
+// validateFilter catches locally determinable AIP-160 misuse before upstream calls.
+func validateFilter(dataType, filter string) string {
+	f := strings.TrimSpace(filter)
+	if f == "" {
+		return "filter must not be empty when provided"
+	}
+	info := FindType(dataType)
+	if info != nil && info.TimeField == TimeFieldNone {
+		return fmt.Sprintf("data type '%s' does not support filters", dataType)
+	}
+	if dataType != "sleep" {
+		for _, token := range strings.Fields(f) {
+			if strings.EqualFold(token, "OR") {
+				return "filter does not support OR for this data type; sleep end-time filters are the documented exception"
+			}
+		}
+	}
+	if strings.Contains(dataType, "-") && strings.Contains(f, dataType+".") {
+		return fmt.Sprintf("filter identifiers use snake_case ('%s'), not kebab-case ('%s')", KebabToSnake(dataType), dataType)
+	}
+	if info != nil && !strings.Contains(f, info.FilterName+".") {
+		return fmt.Sprintf("filter must reference '%s' fields for data type '%s'", info.FilterName, dataType)
+	}
+	if info != nil {
+		validTimeField := false
+		switch info.TimeField {
+		case TimeFieldIntervalStart:
+			validTimeField = strings.Contains(f, ".interval.start_time")
+		case TimeFieldIntervalCivilStart:
+			validTimeField = strings.Contains(f, ".interval.civil_start_time")
+		case TimeFieldIntervalEnd:
+			validTimeField = strings.Contains(f, ".interval.end_time") || strings.Contains(f, ".interval.civil_end_time")
+		case TimeFieldSamplePhysical:
+			validTimeField = strings.Contains(f, ".sample_time.physical_time")
+		case TimeFieldSampleCivil:
+			validTimeField = strings.Contains(f, ".sample_time.civil_time")
+		case TimeFieldDaily:
+			validTimeField = strings.Contains(f, ".date")
+		}
+		if !validTimeField {
+			return fmt.Sprintf("filter uses an unsupported time field for data type '%s'; expected %s", dataType, info.TimeField)
+		}
+	}
+	hasPhysical := strings.Contains(f, ".sample_time.physical_time") || strings.Contains(f, ".interval.start_time")
+	hasCivil := strings.Contains(f, ".interval.civil_start_time") || strings.Contains(f, ".interval.civil_end_time") || strings.Contains(f, ".sample_time.civil_time")
+	if hasPhysical && hasCivil {
+		return "filter cannot mix physical and civil time restrictions"
+	}
+	if dataType == "electrocardiogram" && strings.Contains(f, "<") {
+		return "electrocardiogram filters support only >=; upper bounds are not supported"
+	}
+	inQuote := false
+	for i := 0; i < len(f); i++ {
+		ch := f[i]
+		if ch == '"' && (i == 0 || f[i-1] != '\\') {
+			inQuote = !inQuote
+			continue
+		}
+		if inQuote {
+			continue
+		}
+		next := byte(0)
+		if i+1 < len(f) {
+			next = f[i+1]
+		}
+		prev := byte(0)
+		if i > 0 {
+			prev = f[i-1]
+		}
+		if ch == '<' && next == '=' {
+			return "filter operator <= is not supported; use < as an exclusive upper bound"
+		}
+		if ch == '>' && next != '=' {
+			return "filter operator > is not supported; use >= as an inclusive lower bound"
+		}
+		if ch == '=' && prev != '>' {
+			return "filter equality is not supported for time ranges; use >= and < boundaries"
+		}
+	}
+	return ""
+}
+
+// writesEnabled reports whether this process explicitly opted in to upstream writes.
+func writesEnabled() bool {
+	switch strings.ToLower(os.Getenv("GOOGLE_HEALTH_ENABLE_WRITES")) {
+	case "1", "true", "yes", "on":
+		return true
+	default:
+		return false
+	}
+}
+
+// checkWriteAllowed enforces process-level write opt-in plus explicit per-call confirmation.
+func checkWriteAllowed(args map[string]interface{}) *mcp.CallToolResult {
+	if dryRun, _ := args["dry_run"].(bool); dryRun {
+		return nil
+	}
+	if !writesEnabled() {
+		r, _ := errResult("write operations are disabled by default; set GOOGLE_HEALTH_ENABLE_WRITES=true to enable them, or use dry_run=true to preview the request")
+		return r
+	}
+	if confirm, _ := args["confirm_write"].(bool); !confirm {
+		r, _ := errResult("write operations require explicit confirmation; call again with confirm_write=true, or use dry_run=true to preview the request")
+		return r
+	}
+	return nil
+}
+
+// durationSeconds parses protobuf-style duration strings such as 60s or 1.5s.
+func durationSeconds(value string) (float64, bool) {
+	if !strings.HasSuffix(value, "s") {
+		return 0, false
+	}
+	number := strings.TrimSuffix(value, "s")
+	if number == "" || strings.HasPrefix(number, "+") || strings.ContainsAny(number, " \t\n") {
+		return 0, false
+	}
+	v, err := strconv.ParseFloat(number, 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+		return 0, false
+	}
+	return v, true
+}
+
+// validateQuantity checks a finite Google quantity scalar in the documented 0..100000 range.
+func validateQuantity(value float64, name string) string {
+	if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 || value > 100000 {
+		return fmt.Sprintf("%s must be a finite number between 0 and 100000", name)
+	}
+	return ""
+}
+
+var nutrientTypes = map[string]bool{
+	"BIOTIN": true, "CAFFEINE": true, "CALCIUM": true, "CHLORIDE": true,
+	"CARBOHYDRATES": true, "CHOLESTEROL": true, "CHROMIUM": true, "COPPER": true,
+	"DIETARY_FIBER": true, "FOLIC_ACID": true, "IODINE": true, "IRON": true,
+	"MAGNESIUM": true, "MANGANESE": true, "MOLYBDENUM": true, "MONOUNSATURATED_FAT": true,
+	"NIACIN": true, "PANTOTHENIC_ACID": true, "PHOSPHORUS": true, "POLYUNSATURATED_FAT": true,
+	"POTASSIUM": true, "PROTEIN": true, "RIBOFLAVIN": true, "SATURATED_FAT": true,
+	"SELENIUM": true, "SODIUM": true, "SUGAR": true, "THIAMIN": true,
+	"TRANS_FAT": true, "UNSATURATED_FAT": true, "VITAMIN_A": true, "VITAMIN_B12": true,
+	"VITAMIN_B6": true, "VITAMIN_C": true, "VITAMIN_D": true, "VITAMIN_E": true,
+	"VITAMIN_K": true, "ZINC": true, "FOLATE": true,
+}
+
+// validateNutrients validates detailed nutrient entries before nutrition write construction.
+func validateNutrients(value interface{}) string {
+	items, ok := value.([]interface{})
+	if !ok {
+		return "nutrients must be a JSON array"
+	}
+	for index, raw := range items {
+		item, ok := raw.(map[string]interface{})
+		if !ok {
+			return fmt.Sprintf("nutrients[%d].nutrient must be a string", index)
+		}
+		nutrient, ok := item["nutrient"].(string)
+		if !ok {
+			return fmt.Sprintf("nutrients[%d].nutrient must be a string", index)
+		}
+		if !nutrientTypes[nutrient] {
+			return fmt.Sprintf("nutrients[%d].nutrient '%s' is not a supported Google Health nutrient enum", index, nutrient)
+		}
+		quantity, ok := item["quantity"].(map[string]interface{})
+		if !ok {
+			return fmt.Sprintf("nutrients[%d].quantity.grams must be a number", index)
+		}
+		grams, ok := quantity["grams"].(float64)
+		if !ok {
+			return fmt.Sprintf("nutrients[%d].quantity.grams must be a number", index)
+		}
+		if bad := validateQuantity(grams, fmt.Sprintf("nutrients[%d].quantity.grams", index)); bad != "" {
+			return bad
+		}
+	}
+	return ""
+}
 
 // ─── Result helpers ──────────────────────────────────────────────────────────
 
@@ -65,7 +313,7 @@ func apiErr(e string) (*mcp.CallToolResult, error) {
 	}
 	if strings.Contains(e, "HTTP 404") || strings.Contains(lower, "not found") {
 		return errWithSteps(e, []string{
-			"Call list_data_types to see all 39 supported types",
+			"Call list_data_types to see all 50 supported types",
 			"Check the type ID is kebab-case (e.g. heart-rate, not heartRate)",
 		})
 	}
@@ -278,63 +526,57 @@ func round2(f float64) float64 {
 // daily, sleep-end, and ECG types intentionally use different clocks.
 func buildFilter(dataType, sinceTime string, untilTime *string) string {
 	snakeType := KebabToSnake(dataType)
-	var filter string
-
-	switch dataType {
-	case "sleep":
-		filter = fmt.Sprintf("sleep.interval.end_time >= \"%s\"", sinceTime)
-	case "exercise", "hydration-log", "nutrition-log", "irregular-rhythm-notification":
-		civilDate := sinceTime
-		if len(civilDate) > 10 {
-			civilDate = civilDate[:10]
-		}
-		filter = fmt.Sprintf("%s.interval.civil_start_time >= \"%s\"", snakeType, civilDate)
-	case "daily-resting-heart-rate", "daily-heart-rate-variability", "daily-heart-rate-zones",
-		"daily-oxygen-saturation", "daily-respiratory-rate", "daily-sleep-temperature-derivations",
-		"daily-vo2-max":
-		civilDate := sinceTime
-		if len(civilDate) > 10 {
-			civilDate = civilDate[:10]
-		}
-		filter = fmt.Sprintf("%s.date >= \"%s\"", snakeType, civilDate)
-	case "heart-rate", "weight", "height", "body-fat", "blood-glucose", "core-body-temperature",
-		"heart-rate-variability", "oxygen-saturation", "respiratory-rate-sleep-summary",
-		"vo2-max", "run-vo2-max":
-		filter = fmt.Sprintf("%s.sample_time.physical_time >= \"%s\"", snakeType, sinceTime)
-	case "electrocardiogram":
-		filter = fmt.Sprintf("electrocardiogram.interval.start_time >= \"%s\"", sinceTime)
-	default:
-		filter = fmt.Sprintf("%s.interval.start_time >= \"%s\"", snakeType, sinceTime)
+	timeField := TimeFieldIntervalStart
+	if info := FindType(dataType); info != nil {
+		timeField = info.TimeField
 	}
-
+	if timeField == TimeFieldNone {
+		return ""
+	}
+	civilSince := sinceTime
+	if len(civilSince) > 10 {
+		civilSince = civilSince[:10]
+	}
+	lower := sinceTime
+	var upper *string
 	if untilTime != nil {
-		until := *untilTime
-		switch dataType {
-		case "sleep":
-			filter += fmt.Sprintf(" AND sleep.interval.end_time < \"%s\"", until)
-		case "exercise", "hydration-log", "nutrition-log", "irregular-rhythm-notification":
-			civilDate := until
-			if len(civilDate) > 10 {
-				civilDate = civilDate[:10]
-			}
-			filter += fmt.Sprintf(" AND %s.interval.civil_start_time < \"%s\"", snakeType, civilDate)
-		case "daily-resting-heart-rate", "daily-heart-rate-variability", "daily-heart-rate-zones",
-			"daily-oxygen-saturation", "daily-respiratory-rate", "daily-sleep-temperature-derivations",
-			"daily-vo2-max":
-			civilDate := until
-			if len(civilDate) > 10 {
-				civilDate = civilDate[:10]
-			}
-			filter += fmt.Sprintf(" AND %s.date < \"%s\"", snakeType, civilDate)
-		case "heart-rate", "weight", "height", "body-fat", "blood-glucose", "core-body-temperature",
-			"heart-rate-variability", "oxygen-saturation", "respiratory-rate-sleep-summary",
-			"vo2-max", "run-vo2-max":
-			filter += fmt.Sprintf(" AND %s.sample_time.physical_time < \"%s\"", snakeType, until)
-		case "electrocardiogram":
-			// ECG only supports >= filters; no upper bound.
-		default:
-			filter += fmt.Sprintf(" AND %s.interval.start_time < \"%s\"", snakeType, until)
+		u := *untilTime
+		upper = &u
+	}
+	var field string
+	switch timeField {
+	case TimeFieldIntervalStart:
+		field = snakeType + ".interval.start_time"
+	case TimeFieldIntervalCivilStart:
+		field = snakeType + ".interval.civil_start_time"
+		lower = civilSince
+		if upper != nil && len(*upper) > 10 {
+			u := (*upper)[:10]
+			upper = &u
 		}
+	case TimeFieldIntervalEnd:
+		field = snakeType + ".interval.end_time"
+	case TimeFieldSamplePhysical:
+		field = snakeType + ".sample_time.physical_time"
+	case TimeFieldSampleCivil:
+		field = snakeType + ".sample_time.civil_time"
+		lower = civilSince
+		if upper != nil && len(*upper) > 10 {
+			u := (*upper)[:10]
+			upper = &u
+		}
+	default:
+		field = snakeType + ".date"
+		lower = civilSince
+		if upper != nil && len(*upper) > 10 {
+			u := (*upper)[:10]
+			upper = &u
+		}
+	}
+	filter := fmt.Sprintf("%s >= \"%s\"", field, lower)
+	// ECG only supports >= filters; no upper bound.
+	if dataType != "electrocardiogram" && upper != nil {
+		filter += fmt.Sprintf(" AND %s < \"%s\"", field, *upper)
 	}
 	return filter
 }

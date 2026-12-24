@@ -13,7 +13,7 @@ import (
 
 // ─── Tool: list_data_types ───────────────────────────────────────────────────
 
-// listDataTypesHandler exposes the 39-type registry and validates optional category filtering.
+// listDataTypesHandler exposes the 50-type registry and validates optional category filtering.
 func listDataTypesHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	category, _ := req.GetArguments()["category"].(string)
 	category = strings.ToLower(strings.TrimSpace(category))
@@ -47,7 +47,7 @@ func describeDataTypeHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp
 
 	info := FindType(dataType)
 	if info == nil {
-		return errResult(fmt.Sprintf("Unknown data type '%s'. Use list_data_types to see all 39 valid kebab-case IDs.", dataType))
+		return errResult(fmt.Sprintf("Unknown data type '%s'. Use list_data_types to see all 50 valid kebab-case IDs.", dataType))
 	}
 
 	// Marshal to map for mutation.

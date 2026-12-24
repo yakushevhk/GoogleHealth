@@ -1,6 +1,6 @@
 # Google Health MCP Server — Python Implementation
 
-Full-parity Python implementation of the Rust reference MCP server for the Google Health API v4: **35 tools, 39 data types, 4 resources, and 3 prompts**.
+Full-parity Python implementation of the Rust reference MCP server for the Google Health API v4: **35 tools, 50 data types, 4 resources, and 3 prompts**.
 
 Use this implementation when the surrounding automation, notebooks, or deployment environment is Python-native. It uses the official Python MCP SDK and an async `httpx` client.
 
@@ -84,7 +84,7 @@ py/
 │   ├── server.py   # MCP registration, stdio/HTTP entry point, API-key middleware
 │   ├── auth.py     # OAuth refresh, single-flight behavior, retry/backoff, response cache
 │   ├── tools.py    # all 35 handlers, validation, analytics, summary fan-out
-│   └── types.py    # 39-type metadata registry
+│   └── types.py    # 50-type metadata registry
 ├── tests/
 ├── pyproject.toml
 └── uv.lock

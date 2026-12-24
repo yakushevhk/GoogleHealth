@@ -1,5 +1,5 @@
 /**
- * Google Health API v4 data types (39 total) and TS response types.
+ * Google Health API v4/v4beta data types (50 total) and TS response types.
  *
  * Filters use snake_case (heart_rate),
  * while data_type uses kebab-case (heart-rate).
@@ -19,6 +19,7 @@ export const INTERVAL_TYPES = [
   'sedentary-period',
   'swim-lengths-data',
   'time-in-heart-rate-zone',
+  'heart-rate-notification',
 ] as const;
 
 /** Sample types (physical_time): filter `{snake}.sample_time.physical_time`. */
@@ -29,16 +30,20 @@ export const SAMPLE_PHYSICAL_TYPES = [
   'body-fat',
   'blood-glucose',
   'core-body-temperature',
-  'run-vo2-max',
-] as const;
-
-/** Sample types (civil_time): filter `{snake}.sample_time.civil_time`. */
-export const SAMPLE_CIVIL_TYPES = [
-  'vo2-max',
   'heart-rate-variability',
   'oxygen-saturation',
   'respiratory-rate-sleep-summary',
+  'vo2-max',
+  'run-vo2-max',
+  'running-vertical-oscillation',
+  'skin-temperature-sensors',
+  'speed',
+  'step-cadence',
+  'stride-length',
 ] as const;
+
+/** Sample types (civil_time): reserved for future official records; none in the current v4/v4beta catalog. */
+export const SAMPLE_CIVIL_TYPES = [] as const;
 
 /** Daily types: filter `{snake}.date` (YYYY-MM-DD). */
 export const DAILY_TYPES = [
@@ -58,11 +63,21 @@ export const SESSION_TYPES = [
   'hydration-log', // hydration_log.interval.civil_start_time
   'nutrition-log', // nutrition_log.interval.civil_start_time
   'irregular-rhythm-notification', // irregular_rhythm_notification.interval.civil_start_time
+  'mindfulness-session', // mindfulness_session.interval.civil_start_time
   'electrocardiogram', // electrocardiogram.interval.start_time (only >=)
 ] as const;
 
 /** Types without filter support. */
 export const NO_FILTER_TYPES = ['food', 'food-measurement-unit'] as const;
+
+
+/** Stable write-only types: they support create/update/delete but intentionally have no list/get read surface. */
+export const WRITE_ONLY_TYPES = [
+  'menstrual-period',
+  'moods',
+  'ovulation-test',
+  'symptoms',
+] as const;
 
 /** rollUp/dailyRollUp only, no list. */
 export const ROLLUP_ONLY_TYPES = [
@@ -78,6 +93,7 @@ export type DataType =
   | (typeof DAILY_TYPES)[number]
   | (typeof SESSION_TYPES)[number]
   | (typeof NO_FILTER_TYPES)[number]
+  | (typeof WRITE_ONLY_TYPES)[number]
   | (typeof ROLLUP_ONLY_TYPES)[number];
 
 export const ALL_DATA_TYPES: readonly string[] = [
@@ -87,15 +103,16 @@ export const ALL_DATA_TYPES: readonly string[] = [
   ...DAILY_TYPES,
   ...SESSION_TYPES,
   ...NO_FILTER_TYPES,
+  ...WRITE_ONLY_TYPES,
   ...ROLLUP_ONLY_TYPES,
 ];
 
-/** Types that support list (all except rollup-only). */
+/** Types that support list (all except rollup-only and write-only types). */
 export const LISTABLE_TYPES: readonly string[] = ALL_DATA_TYPES.filter(
-  (t) => !(ROLLUP_ONLY_TYPES as readonly string[]).includes(t),
+  (t) => !(ROLLUP_ONLY_TYPES as readonly string[]).includes(t) && !(WRITE_ONLY_TYPES as readonly string[]).includes(t),
 );
 
-/** Types that support rollUp/dailyRollUp. */
+/** Types that support rollUp/dailyRollUp according to the official operation matrix. */
 export const ROLLUP_TYPES: readonly string[] = [
   'steps',
   'heart-rate',
@@ -117,9 +134,11 @@ export const ROLLUP_TYPES: readonly string[] = [
   'swim-lengths-data',
   'core-body-temperature',
   'blood-glucose',
-  // Google API supports rollUp for activity-level (types.rs registry):
-  // rollupBy-minutes per levels STILL/LOW/MODERATE/HIGH.
-  'activity-level',
+  'mindfulness-session',
+  'running-vertical-oscillation',
+  'speed',
+  'step-cadence',
+  'stride-length',
 ];
 
 /**
@@ -131,6 +150,21 @@ export const ROLLUP_14DAY_TYPES = [
   'total-calories',
   'calories-in-heart-rate-zone',
 ];
+
+const BETA_TYPES = new Set([
+  'heart-rate-notification',
+  'mindfulness-session',
+  'running-vertical-oscillation',
+  'skin-temperature-sensors',
+  'speed',
+  'step-cadence',
+  'stride-length',
+]);
+
+/** Return the Google API channel required by a data type. */
+export function apiVersionForType(dataType: string): 'v4' | 'v4beta' {
+  return BETA_TYPES.has(dataType) ? 'v4beta' : 'v4';
+}
 
 export function isDataType(t: string): t is DataType {
   return (ALL_DATA_TYPES as readonly string[]).includes(t);
@@ -296,4 +330,20 @@ export interface DaySummary {
   hydration_log?: Record<string, unknown>;
   activity_levels?: Record<string, unknown>[];
   daily_heart_rate_zones?: Record<string, unknown>;
+}
+
+/** Validate full data-source-family resource URIs and documented list exclusions. */
+export function dataSourceFamilyError(value: string, dataType?: string, operation?: string): string | null {
+  const prefix = 'users/';
+  if (!value.startsWith(prefix) || value.length <= prefix.length) {
+    return 'dataSourceFamily must be a full resource URI such as users/me/dataSourceFamilies/all-sources';
+  }
+  if (!/^[A-Za-z0-9/_-]+$/.test(value)) return 'dataSourceFamily contains unsupported characters';
+  if (!/^users\/(me|\d+)\/dataSourceFamilies\/(all-sources|google-wearables|google-sources|self-sources)$/.test(value)) {
+    return 'dataSourceFamily must be users/{me-or-numeric-user-id}/dataSourceFamilies/{all-sources|google-wearables|google-sources|self-sources}';
+  }
+  if (operation === 'list' && ['sleep', 'food', 'food-measurement-unit'].includes(dataType ?? '')) {
+    return `dataSourceFamily is not supported for list on data type '${dataType}'`;
+  }
+  return null;
 }

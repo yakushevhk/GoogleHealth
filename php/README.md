@@ -1,6 +1,6 @@
 # Google Health MCP Server — PHP Implementation
 
-Partial but functional PHP implementation of the Google Health MCP server: **39 data types, 15 core tools, exact metadata for that implemented subset, resources/prompts discovery, OAuth2, retry/backoff, stdio, and a minimal guarded HTTP transport**.
+Partial but functional PHP implementation of the Google Health MCP server: **50 data types, 15 core tools, exact metadata for that implemented subset, resources/prompts discovery, OAuth2, retry/backoff, stdio, and a minimal guarded HTTP transport**.
 
 The implementation uses PHP CLI plus `ext-curl`. It is useful as a compact scripting-language reference, but it is not a replacement for the full Rust/Go/TypeScript/Python servers.
 

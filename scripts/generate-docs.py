@@ -143,13 +143,14 @@ def generate_data_types() -> str:
         "",
         "## Capability matrix",
         "",
-        "| Type | Category | List | Rollup | Daily rollup | Writable | Reconcilable | Time field | Page cap | Range days |",
-        "|------|----------|:----:|:------:|:------------:|:--------:|:------------:|------------|---------:|-----------:|",
+        "| Type | API | Category | Operations | List | Rollup | Daily rollup | Writable | Reconcilable | Time field | Page cap | Range days |",
+        "|------|-----|----------|------------|:----:|:------:|:------------:|:--------:|:------------:|------------|---------:|-----------:|",
     ]
     for item in data_types:
         yes_no = lambda value: "yes" if value else "—"
         lines.append(
-            f"| `{item['id']}` | {item['category']} | {yes_no(item['listable'])} | "
+            f"| `{item['id']}` | `{item.get('api_version', 'v4')}` | {item['category']} | "
+            f"{md(', '.join(item.get('operations', [])))} | {yes_no(item['listable'])} | "
             f"{yes_no(item['rollup'])} | {yes_no(item['daily_rollup'])} | {yes_no(item['writable'])} | "
             f"{yes_no(item['reconcilable'])} | `{item['time_field']}` | {item['page_cap']} | {item['rollup_range_days']} |"
         )
@@ -162,6 +163,10 @@ def generate_data_types() -> str:
                 "",
                 item["description"],
                 "",
+                f"- API channel: `{item.get('api_version', 'v4')}`",
+                f"- Record type: `{item.get('record_type', 'unknown')}`",
+                f"- Official operations: {', '.join(f'`{op}`' for op in item.get('operations', [])) or '—'}",
+                f"- OAuth scopes: {', '.join(f'`{scope}`' for scope in item.get('scopes', [])) or '—'}",
                 f"- Filter name: `{item['filter_name']}`",
                 f"- Time field: `{item['time_field']}`",
                 f"- Key fields: {', '.join(f'`{field}`' for field in item.get('key_fields', [])) or '—'}",

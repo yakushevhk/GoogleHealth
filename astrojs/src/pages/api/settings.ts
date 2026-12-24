@@ -3,7 +3,7 @@
  * POST /api/settings — update user settings (JSON body).
  */
 import type { APIRoute } from 'astro';
-import { json, jsonError, readJson } from '@lib/api-utils';
+import { confirmationError, json, jsonError, readJson } from '@lib/api-utils';
 import { apiCache } from '@lib/cache';
 import { ghGetSettings, ghUpdateSettings } from '@lib/gh-client';
 
@@ -19,7 +19,10 @@ export const GET: APIRoute = async () => {
 export const POST: APIRoute = async ({ request }) => {
   try {
     const body = await readJson(request);
-    const updated = await ghUpdateSettings(body);
+    const confirmation = confirmationError(body as Record<string, unknown>);
+    if (confirmation) return confirmation;
+    const { confirm: _confirm, ...settingsBody } = body as Record<string, unknown>;
+    const updated = await ghUpdateSettings(settingsBody);
     apiCache.invalidatePrefix('settings');
     return json(updated);
   } catch (e) {

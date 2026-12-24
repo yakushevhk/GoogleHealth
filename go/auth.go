@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand"
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -220,7 +222,7 @@ func (a *AuthState) refreshInner() (string, error) {
 
 // ─── HTTP Plumbing ───────────────────────────────────────────────────────────
 
-func (a *AuthState) doRequest(method, url, token string, payload []byte) (int, json.RawMessage, error) {
+func (a *AuthState) doRequest(method, url, token string, payload []byte) (int, json.RawMessage, time.Duration, error) {
 	var bodyReader io.Reader
 	if payload != nil {
 		bodyReader = bytes.NewReader(payload)
@@ -228,7 +230,7 @@ func (a *AuthState) doRequest(method, url, token string, payload []byte) (int, j
 
 	req, err := http.NewRequest(method, url, bodyReader)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, 0, err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	if payload != nil {
@@ -237,14 +239,14 @@ func (a *AuthState) doRequest(method, url, token string, payload []byte) (int, j
 
 	resp, err := a.http.Do(req)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, 0, err
 	}
 	defer resp.Body.Close()
 
 	// Read as text first: Google sometimes returns non-JSON error pages.
 	text, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, 0, err
 	}
 
 	// Try to parse as JSON; fall back to wrapping raw text.
@@ -256,7 +258,17 @@ func (a *AuthState) doRequest(method, url, token string, payload []byte) (int, j
 		body = wrapped
 	}
 
-	return resp.StatusCode, body, nil
+	retryAfter := time.Duration(0)
+	if value := resp.Header.Get("Retry-After"); value != "" {
+		if seconds, parseErr := strconv.Atoi(value); parseErr == nil && seconds > 0 {
+			retryAfter = time.Duration(seconds) * time.Second
+			if retryAfter > 30*time.Second {
+				retryAfter = 30 * time.Second
+			}
+		}
+	}
+
+	return resp.StatusCode, body, retryAfter, nil
 }
 
 // request performs an authenticated request. 401 → refresh once → retry.
@@ -270,17 +282,17 @@ func (a *AuthState) request(method, url string, payload []byte, idempotent bool)
 		if err != nil {
 			lastErr = err.Error()
 			if attempt < len(retryDelaysMs) {
-				time.Sleep(time.Duration(retryDelaysMs[attempt]) * time.Millisecond)
+				time.Sleep(jitteredDelay(retryDelaysMs[attempt], 0))
 				continue
 			}
 			return nil, errors.New(lastErr)
 		}
 
-		status, body, err := a.doRequest(method, url, token, payload)
+		status, body, retryAfter, err := a.doRequest(method, url, token, payload)
 		if err != nil {
 			lastErr = fmt.Sprintf("Google Health API: %v", err)
 			if idempotent && attempt < len(retryDelaysMs) {
-				time.Sleep(time.Duration(retryDelaysMs[attempt]) * time.Millisecond)
+				time.Sleep(jitteredDelay(retryDelaysMs[attempt], 0))
 				continue
 			}
 			return nil, errors.New(lastErr)
@@ -292,7 +304,7 @@ func (a *AuthState) request(method, url string, payload []byte, idempotent bool)
 			if rErr != nil {
 				return nil, rErr
 			}
-			status, body, err = a.doRequest(method, url, fresh, payload)
+			status, body, retryAfter, err = a.doRequest(method, url, fresh, payload)
 			if err != nil {
 				return nil, fmt.Errorf("Google Health API: %v", err)
 			}
@@ -305,7 +317,7 @@ func (a *AuthState) request(method, url string, payload []byte, idempotent bool)
 		lastErr = apiErrorMessage(body, status)
 		if idempotent && (status == 429 || status >= 500) {
 			if attempt < len(retryDelaysMs) {
-				time.Sleep(time.Duration(retryDelaysMs[attempt]) * time.Millisecond)
+				time.Sleep(jitteredDelay(retryDelaysMs[attempt], retryAfter))
 				continue
 			}
 		}
@@ -352,6 +364,16 @@ func (a *AuthState) APIPatch(url string, payload interface{}) (json.RawMessage, 
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
+
+// jitteredDelay adds bounded random jitter and honors a larger upstream Retry-After hint.
+func jitteredDelay(baseMs int, retryAfter time.Duration) time.Duration {
+	jitter := time.Duration(rand.Intn(baseMs)) * time.Millisecond
+	delay := time.Duration(baseMs)*time.Millisecond + jitter
+	if retryAfter > delay {
+		return retryAfter
+	}
+	return delay
+}
 
 // apiErrorMessage converts upstream error bodies into concise user-safe errors.
 func apiErrorMessage(body json.RawMessage, status int) string {
