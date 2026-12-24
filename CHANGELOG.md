@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+#### Health Canvas dashboard redesign
+- Consumer-oriented Astro dashboard visual redesign with independent Health Canvas branding, light/dark Material-inspired color roles, desktop left navigation, mobile bottom navigation, safe-area-aware responsive cards, token-driven controls, and advanced views kept reachable inside the new shell
+- Today, Fitness, Sleep, and Health routes now expose source freshness, explicit units/ranges, concise charts with data-table alternatives, timed deep/light/REM/awake sleep stages, workout facts, vital drill-ins, partial/missing flags, and clear separation between zero and unavailable measurements
+- New dashboard component system covering metric cards, trend charts, sleep stages, segmented date ranges, source tags, summary lists, empty charts, skeleton loading, connection state, and explicit API error recovery
+- Dashboard demo fixtures now generate deterministic multi-day synthetic step, workout, sleep-stage and vital series for reproducible visual validation; documentation screenshots and a silent walkthrough use only fictional synthetic data
+- Dashboard browser validation evidence in `docs/redesign-validation.md`, including before/after evidence, responsive/theme/state captures, axe/Lighthouse results, interaction/date/time-zone checks, and exact test totals
+
 #### Public onboarding, isolated demo, and release validation
 - Unified five-minute quickstart in `START.md`, truthful full/partial implementation matrix, copy-paste stdio/HTTP configuration, secret-free `.env.example`, and optional read-only live-OAuth guidance
 - Loopback synthetic Google-shaped gateway (`scripts/mock-google-health.py`), self-contained fictional fixtures, golden JSON round trips, and `docker-compose.demo.yml` with authenticated local MCP HTTP plus dashboard demo

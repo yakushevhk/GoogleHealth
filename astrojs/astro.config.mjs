@@ -3,6 +3,7 @@ import node from '@astrojs/node';
 
 export default defineConfig({
   output: 'server',
+  devToolbar: { enabled: false },
   build: {
     // The dashboard's CSS is small enough that inlining it removes the only
     // render-blocking request without meaningfully increasing HTML transfer.

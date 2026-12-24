@@ -1,0 +1,15 @@
+---
+/** Inline API failure state. Raw upstream payloads are never displayed. */
+interface Props {
+  id?: string;
+}
+const { id = 'api-error' } = Astro.props;
+---
+
+<section class="health-card api-error" id={id} hidden role="alert">
+  <div>
+    <h2>Data could not be loaded</h2>
+    <p data-error-message>The service is temporarily unavailable.</p>
+  </div>
+  <button type="button" class="outline-btn" data-retry>Retry</button>
+</section>

@@ -1,0 +1,20 @@
+---
+/** Setup/disconnected state with a safe retry action supplied by the page. */
+interface Props {
+  id?: string;
+  title?: string;
+  message?: string;
+}
+const { id = 'connection-state', title = 'Connection needed', message = 'Connect the dashboard to Google Health to load your data.' } = Astro.props;
+---
+
+<section class="health-card connection-state" id={id} hidden>
+  <div class="state-icon" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 12a4 4 0 0 1 8 0"/><path d="M5 12a7 7 0 0 1 14 0"/><path d="M2 12a10 10 0 0 1 20 0"/><circle cx="12" cy="17" r="1.5"/></svg>
+  </div>
+  <div>
+    <h2>{title}</h2>
+    <p>{message}</p>
+  </div>
+  <button type="button" class="outline-btn" data-retry>Retry</button>
+</section>

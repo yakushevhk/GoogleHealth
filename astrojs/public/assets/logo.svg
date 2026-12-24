@@ -1,36 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title desc">
-  <title id="title">Google Health dashboard logo</title>
-  <desc id="desc">A dot-matrix heart with a red pulse line, matching the monochrome dashboard design.</desc>
-  <rect width="64" height="64" rx="4" fill="#000"/>
-  <rect x="0.5" y="0.5" width="63" height="63" rx="3.5" fill="none" stroke="#1f1f1f"/>
-  <g fill="#f2f2f2">
-    <circle cx="20" cy="14" r="2.15"/>
-    <circle cx="28" cy="14" r="2.15"/>
-    <circle cx="44" cy="14" r="2.15"/>
-    <circle cx="52" cy="14" r="2.15"/>
-    <circle cx="12" cy="21" r="2.15"/>
-    <circle cx="20" cy="21" r="2.15"/>
-    <circle cx="28" cy="21" r="2.15"/>
-    <circle cx="36" cy="21" r="2.15"/>
-    <circle cx="44" cy="21" r="2.15"/>
-    <circle cx="52" cy="21" r="2.15"/>
-    <circle cx="60" cy="21" r="2.15"/>
-    <circle cx="12" cy="28" r="2.15"/>
-    <circle cx="20" cy="28" r="2.15"/>
-    <circle cx="28" cy="28" r="2.15"/>
-    <circle cx="36" cy="28" r="2.15"/>
-    <circle cx="44" cy="28" r="2.15"/>
-    <circle cx="52" cy="28" r="2.15"/>
-    <circle cx="60" cy="28" r="2.15"/>
-    <circle cx="20" cy="35" r="2.15"/>
-    <circle cx="28" cy="35" r="2.15"/>
-    <circle cx="36" cy="35" r="2.15"/>
-    <circle cx="44" cy="35" r="2.15"/>
-    <circle cx="52" cy="35" r="2.15"/>
-    <circle cx="28" cy="42" r="2.15"/>
-    <circle cx="36" cy="42" r="2.15"/>
-    <circle cx="44" cy="42" r="2.15"/>
-    <circle cx="36" cy="49" r="2.15"/>
-  </g>
-  <path d="M7 32h12l5-10 6 20 5-10h20" fill="none" stroke="#d71921" stroke-width="3.2" stroke-linecap="square" stroke-linejoin="miter"/>
+  <title id="title">Health Canvas logo</title>
+  <desc id="desc">An original calm green wellness mark: a soft rounded canvas with a simple pulse line.</desc>
+  <rect width="64" height="64" rx="18" fill="#196b50"/>
+  <rect x="5" y="5" width="54" height="54" rx="14" fill="#d4efe0" opacity="0.16"/>
+  <path d="M12 34h9l4.5-12 8 24 5-15h13.5" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="49" cy="18" r="4" fill="#a8dfc3"/>
 </svg>

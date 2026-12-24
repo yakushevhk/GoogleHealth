@@ -1,0 +1,74 @@
+---
+/** Fitness — recorded workouts, durations, distance, estimated energy and step trend. */
+export const prerender = false;
+import '../styles/global.css';
+import TopBar from '@components/TopBar.astro';
+import MetricCard from '@components/canvas/MetricCard.astro';
+import TrendChart from '@components/canvas/TrendChart.astro';
+import DateRange from '@components/canvas/DateRange.astro';
+import SummaryList from '@components/canvas/SummaryList.astro';
+import ApiError from '@components/canvas/ApiError.astro';
+import ConnectionState from '@components/canvas/ConnectionState.astro';
+---
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Recorded fitness sessions in the independent open-source Google Health dashboard">
+  <title>Fitness — Health Canvas</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="health-shell">
+    <TopBar page="fitness" />
+    <main class="health-main" id="main-content">
+      <div id="setup-warning" class="setup-warning" hidden role="alert">
+        <strong>Setup required:</strong> Google OAuth credentials are missing. <a href="/settings">Open settings</a> or see START.md.
+      </div>
+      <ConnectionState id="fitness-connection" title="Connect Google Health" message="The dashboard is running, but Google Health is not connected or authorization expired. Restore the read-only connection to load this page." />
+      <ApiError id="fitness-api-error" />
+
+      <header class="page-heading">
+        <div>
+          <p class="eyebrow">Recorded sessions</p>
+          <h1>Fitness</h1>
+          <p>Workouts, duration, distance and source-reported calorie estimates.</p>
+        </div>
+        <DateRange id="fitness-range" label="Fitness date range" value={7} />
+      </header>
+
+      <section class="health-grid" aria-label="Fitness metrics">
+        <MetricCard id="workouts" label="Workouts" domain="fitness" icon="fitness" />
+        <MetricCard id="duration" label="Duration" domain="fitness" icon="fitness" />
+        <MetricCard id="distance" label="Distance" unit="km" domain="fitness" icon="steps" />
+        <MetricCard id="energy" label="Energy" unit="kcal est." domain="fitness" icon="calories" />
+      </section>
+
+      <div class="canvas-two-col wide-left">
+        <section class="health-card workout-list-card" aria-labelledby="workout-list-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="workout-list-title">Workouts</h2>
+              <p>Only sessions returned by connected sources are listed.</p>
+            </div>
+          </div>
+          <div class="workout-list" id="workout-list">
+            <div class="skeleton-line"></div>
+            <div class="skeleton-line short"></div>
+          </div>
+        </section>
+        <TrendChart id="fitness-steps" title="Steps" unit="steps" domain="fitness" note="Daily totals for the selected range" />
+      </div>
+
+      <SummaryList id="fitness-recap" title="Range recap" note="Missing measurements remain empty rather than becoming zero" />
+    </main>
+  </div>
+
+  <script>
+    import { initFitnessPage } from '@lib/canvas/fitness';
+    initFitnessPage();
+  </script>
+</body>
+</html>

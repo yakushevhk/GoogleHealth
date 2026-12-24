@@ -1,0 +1,27 @@
+---
+/** Sleep stage/hypnogram container with non-color text labels. */
+interface Props {
+  id?: string;
+  title?: string;
+}
+const { id = 'sleep-stages', title = 'Sleep stages' } = Astro.props;
+---
+
+<section class="health-card sleep-stages-card domain-sleep" id={`${id}-card`}>
+  <div class="section-heading">
+    <div>
+      <h2>{title}</h2>
+      <p>Deep, light, REM and awake are labeled in the chart legend.</p>
+    </div>
+  </div>
+  <div class="sleep-stage-summary" id={`${id}-summary`} aria-live="polite"></div>
+  <div class="sleep-hypnogram" id={id} role="img" aria-label="Sleep stages through the night">
+    <div class="skeleton-chart" aria-hidden="true"></div>
+  </div>
+  <div class="sleep-legend" aria-hidden="false">
+    <span><i class="stage-swatch stage-deep"></i>Deep</span>
+    <span><i class="stage-swatch stage-light"></i>Light</span>
+    <span><i class="stage-swatch stage-rem"></i>REM</span>
+    <span><i class="stage-swatch stage-awake"></i>Awake</span>
+  </div>
+</section>

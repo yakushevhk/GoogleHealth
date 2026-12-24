@@ -35,8 +35,10 @@ const start30Iso = isoLocal(start30);
     <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   </head>
   <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <div class="health-shell">
     <TopBar page="zones" />
-    <main class="wrap">
+    <main class="wrap" id="main-content">
       <div class="trends-head reveal" style="--i:0">
         <span class="card-title dim" id="zones-title">30-day heart rate zones</span>
         <div class="tr-actions">
@@ -95,6 +97,7 @@ const start30Iso = isoLocal(start30);
       </section>
       <DevicesFooter />
     </main>
+    </div>
 
     <script>
       import { baseOpts, initChart, timeAxis, valueAxis, LABEL_COLOR, RED, WHITE } from '@lib/charts';

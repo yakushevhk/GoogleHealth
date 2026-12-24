@@ -2,9 +2,15 @@
   "rollupDataPoints": [
     {
       "dataType": "steps",
-      "endTime": "2026-01-03T00:00:00Z",
-      "startTime": "2026-01-02T00:00:00Z",
-      "steps": 10000
+      "endTime": "2026-01-01T00:00:00Z",
+      "startTime": "2025-12-31T00:00:00Z",
+      "steps": 7800
+    },
+    {
+      "dataType": "steps",
+      "endTime": "2026-01-02T00:00:00Z",
+      "startTime": "2026-01-01T00:00:00Z",
+      "steps": 11200
     }
   ]
 }

@@ -1,19 +1,19 @@
 ---
 /**
- * Shared top navigation and dashboard control surface.
+ * Health Canvas shell navigation and shared dashboard controls.
  *
- * Owns the date picker, refresh controls, connection indicator, settings panel,
- * language toggle, privacy mode, keyboard shortcuts, and the global quick-write
- * modal. Cards deliberately consume the shared summary store instead of owning
- * date state themselves, which keeps all four routes consistent.
+ * The compact desktop rail, top control bar, and mobile bottom navigation all
+ * expose the same primary IA. Existing diagnostic controls (language, settings,
+ * quick write, refresh, connection state) are preserved for legacy and advanced
+ * routes while the consumer routes use the same date anchor.
  */
 import QuickWriteModal from './QuickWriteModal.astro';
 import { hasOAuthClientId, hasOAuthClientSecret, hasRefreshToken } from '../lib/auth-config';
 
 interface Props {
-  page?: 'day' | 'trends' | 'zones' | 'inspector';
+  page?: 'today' | 'fitness' | 'sleep' | 'health' | 'settings' | 'day' | 'trends' | 'zones' | 'inspector';
 }
-const { page = 'day' } = Astro.props;
+const { page = 'today' } = Astro.props;
 const [clientIdPresent, clientSecretPresent, refreshTokenPresent] = await Promise.all([
   hasOAuthClientId(),
   hasOAuthClientSecret(),
@@ -24,97 +24,120 @@ const now = new Date();
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const todayIso = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
 const todayDots = `${pad2(now.getDate())}.${pad2(now.getMonth() + 1)}.${now.getFullYear()}`;
+const usesDateControls = ['today', 'fitness', 'sleep', 'health', 'day'].includes(page);
+const navItems = [
+  {
+    href: '/', key: 'today', labelKey: 'nav.today', fallback: 'Today',
+    icon: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
+  },
+  {
+    href: '/fitness', key: 'fitness', labelKey: 'nav.fitness', fallback: 'Fitness',
+    icon: '<circle cx="14" cy="4.5" r="2"/><path d="m5 20 4-6 3 2 3-5 4 2M10 8l4 2 3-3"/>',
+  },
+  {
+    href: '/sleep', key: 'sleep', labelKey: 'nav.sleep', fallback: 'Sleep',
+    icon: '<path d="M20 15.5A8.5 8.5 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5Z"/>',
+  },
+  {
+    href: '/health', key: 'health', labelKey: 'nav.health', fallback: 'Health',
+    icon: '<path d="M12 21s-7-4.6-9.2-9A5.2 5.2 0 0 1 12 6.8 5.2 5.2 0 0 1 21.2 12C19 16.4 12 21 12 21Z"/>',
+  },
+];
 ---
+
+<aside class="health-nav" aria-label="Primary navigation">
+  <a class="health-brand" href="/" aria-label="Health Canvas home">
+    <img class="brand-logo" src="/assets/logo.svg" width="30" height="30" alt="" />
+    <span>
+      <strong>Health Canvas</strong>
+      <small>independent dashboard</small>
+    </span>
+  </a>
+  <nav class="health-nav-links">
+    {navItems.map((item) => (
+      <a href={item.href} class:list={['health-nav-link', { on: page === item.key }]} aria-current={page === item.key ? 'page' : undefined}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={item.icon} />
+        <span data-i18n={item.labelKey}>{item.fallback}</span>
+      </a>
+    ))}
+  </nav>
+  <a href="/settings" class:list={['health-nav-link', 'settings-link', { on: page === 'settings' }]} aria-current={page === 'settings' ? 'page' : undefined}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14 3h-4l-.6 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2L10 21h4l.6-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z"/></svg>
+    <span data-i18n="nav.settings">Settings</span>
+  </a>
+</aside>
 
 <header class="topbar" data-page={page} data-oauth-configured={oauthConfigured ? 'true' : 'false'}>
   <div class="topbar-inner">
-  <div class="topbar-left">
-    <span class="live"><span class="live-dot"></span>LIVE</span>
-    <img class="brand-logo" src="/assets/logo.svg" width="22" height="22" alt="" />
-    <span class="topbar-name" id="gh-profile-name">Google Health</span>
-    <span class="topbar-device" id="gh-device-name"></span>
-  </div>
-  
-  <div class="topbar-center">
-    <nav class="view-switch" aria-label="Sections">
-      <a href="/" data-i18n="nav.overview" class:list={{ on: page === 'day' }} aria-current={page === 'day' ? 'page' : undefined}>Обзор</a>
-      <a href="/trends" data-i18n="nav.trends" class:list={{ on: page === 'trends' }} aria-current={page === 'trends' ? 'page' : undefined}>Тренды</a>
-      <a href="/zones" data-i18n="nav.zones" class:list={{ on: page === 'zones' }} aria-current={page === 'zones' ? 'page' : undefined}>Зоны пульса</a>
-      <a href="/inspector" data-i18n="nav.raw" class:list={{ on: page === 'inspector' }} aria-current={page === 'inspector' ? 'page' : undefined}>RAW</a>
-    </nav>
-
-    <div id="gh-date-nav" class="date-nav" hidden={page !== 'day'}>
-      <button class="tb-btn" id="gh-prev" title="Previous day" aria-label="Previous day">‹</button>
-      <div class="tb-date">
-        <span id="gh-date-label">{todayDots}</span>
-        <input type="date" id="gh-date-input" title="Pick a date" aria-label="Pick a date" value={todayIso} />
+    <div class="topbar-left">
+      <div class="greeting-block">
+        <span class="greeting" id="gh-greeting">Good day</span>
+        <span class="sync-status" id="sync-status">Sync status unavailable</span>
       </div>
-      <button class="tb-btn" id="gh-next" title="Next day" aria-label="Next day">›</button>
+    </div>
+
+    <div class="topbar-center">
+      <div id="gh-date-nav" class="date-nav" hidden={!usesDateControls}>
+        <button class="tb-btn outline-icon-btn" id="gh-prev" title="Previous day" aria-label="Previous day">‹</button>
+        <div class="tb-date">
+          <button type="button" class="date-label-button" id="gh-date-label">{todayDots}</button>
+          <input type="date" id="gh-date-input" title="Pick a date" aria-label="Pick a date" value={todayIso} tabindex="-1" />
+        </div>
+        <button class="tb-btn outline-icon-btn" id="gh-next" title="Next day" aria-label="Next day">›</button>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <button id="gh-lang-btn" class="tb-btn ghost-btn lang-btn" type="button" aria-label="Switch language: EN" title="Language">EN</button>
+      <button id="gh-settings-btn" class="tb-btn ghost-btn settings-btn" type="button" aria-label="Dashboard settings" aria-expanded="false" title="Dashboard settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14 3h-4l-.6 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2L10 21h4l.6-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z"/></svg></button>
+      <button id="quick-add-btn" class="quick-add-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="top.entry">Entry</span></button>
+      <button id="gh-refresh-btn" class="tb-btn ghost-btn" type="button" title="Refresh data" aria-label="Refresh data" hidden={!usesDateControls}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M19.4 12a7.5 7.5 0 0 0-13-5.2L4 9"/><path d="M4.6 12a7.5 7.5 0 0 0 13 5.2L20 15"/></svg></button>
+      <span class="conn-error" id="gh-conn-error" hidden={oauthConfigured}>{oauthConfigured ? 'No connection to Google Health' : 'Setup'}</span>
+      <label class="autorefresh" title="Auto-refresh" hidden={!usesDateControls}>
+        <input type="checkbox" id="gh-autorefresh" checked /> <span id="gh-auto-label" data-i18n="top.auto" data-i18n-sec="60">auto 60s</span>
+      </label>
     </div>
   </div>
 
-  <div class="topbar-right">
-    <button
-      id="gh-lang-btn"
-      class="tb-btn ghost-btn lang-btn"
-      type="button"
-      aria-label="Switch language: EN"
-      title="Language"
-    >EN</button>
-    <button
-      id="gh-settings-btn"
-      class="tb-btn ghost-btn settings-btn"
-      type="button"
-      aria-label="Dashboard settings"
-      aria-expanded="false"
-      hidden={page !== 'day'}
-      title="Dashboard settings"
-    >⚙</button>
-    <button id="quick-add-btn" class="quick-add-btn" data-i18n="top.entry">+ Запись</button>
-    <button
-      id="gh-refresh-btn"
-      class="tb-btn ghost-btn"
-      type="button"
-      title="Refresh data"
-      aria-label="Refresh data"
-      hidden={page !== 'day'}
-    >⟳</button>
-    <span class="conn-error" id="gh-conn-error" hidden={oauthConfigured}>{oauthConfigured ? 'Нет соединения с Google Health' : 'настройка'}</span>
-    <label class="autorefresh" title="Auto-refresh" hidden={page !== 'day'}>
-      <input type="checkbox" id="gh-autorefresh" checked /> <span id="gh-auto-label" data-i18n="top.auto" data-i18n-sec="60">авто 60с</span>
-    </label>
-  </div>
-  </div>
-
-  <!-- Dashboard settings popover -->
   <div class="settings-popover" id="gh-settings-panel" hidden aria-label="Dashboard settings panel">
     <div class="settings-head">
-      <span class="label" data-i18n="settings.card_visibility">Показывать карточки</span>
-      <button id="gh-settings-compact" class="tb-btn ghost-btn compact-toggle" type="button" data-i18n="settings.compact" aria-pressed="false">Компактный режим</button>
-      <button id="gh-settings-reset" class="tb-btn ghost-btn" type="button" data-i18n="settings.reset">Сбросить</button>
+      <span class="label" data-i18n="settings.card_visibility">Show cards</span>
+      <button id="gh-settings-compact" class="tb-btn ghost-btn compact-toggle" type="button" data-i18n="settings.compact" aria-pressed="false">Compact mode</button>
+      <button id="gh-settings-reset" class="tb-btn ghost-btn" type="button" data-i18n="settings.reset">Reset</button>
     </div>
     <div class="settings-cards" id="gh-settings-cards">
-      <label><input type="checkbox" data-card="vitals" checked /> <span data-i18n="settings.card.vitals">Показатели</span></label>
-      <label><input type="checkbox" data-card="activity" checked /> <span data-i18n="settings.card.activity">Активность</span></label>
-      <label><input type="checkbox" data-card="heart" checked /> <span data-i18n="settings.card.heart">Сердце</span></label>
-      <label><input type="checkbox" data-card="sleep" checked /> <span data-i18n="settings.card.sleep">Сон</span></label>
-      <label><input type="checkbox" data-card="body" checked /> <span data-i18n="settings.card.body">Тело</span></label>
-      <label><input type="checkbox" data-card="exercise" checked /> <span data-i18n="settings.card.exercise">Тренировки</span></label>
-      <label><input type="checkbox" data-card="misc" checked /> <span data-i18n="settings.card.misc">Разное</span></label>
+      <label><input type="checkbox" data-card="vitals" checked /> <span data-i18n="settings.card.vitals">Vitals</span></label>
+      <label><input type="checkbox" data-card="activity" checked /> <span data-i18n="settings.card.activity">Activity</span></label>
+      <label><input type="checkbox" data-card="heart" checked /> <span data-i18n="settings.card.heart">Heart</span></label>
+      <label><input type="checkbox" data-card="sleep" checked /> <span data-i18n="settings.card.sleep">Sleep</span></label>
+      <label><input type="checkbox" data-card="body" checked /> <span data-i18n="settings.card.body">Body</span></label>
+      <label><input type="checkbox" data-card="exercise" checked /> <span data-i18n="settings.card.exercise">Exercise</span></label>
+      <label><input type="checkbox" data-card="misc" checked /> <span data-i18n="settings.card.misc">Misc</span></label>
     </div>
   </div>
 </header>
+
+<nav class="mobile-bottom-nav" aria-label="Primary mobile navigation">
+  {navItems.map((item) => (
+    <a href={item.href} class:list={['mobile-nav-link', { on: page === item.key }]} aria-current={page === item.key ? 'page' : undefined}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={item.icon} />
+      <span data-i18n={item.labelKey}>{item.fallback}</span>
+    </a>
+  ))}
+</nav>
 
 <QuickWriteModal />
 
 <script>
   import { loadSummary, loadStatus, getStatus, subscribeStatus } from '@lib/store';
-  import { $, addDaysClient, fetchJson, fmtDateDot, todayLocal } from '@lib/ui';
+  import { $, addDaysClient, fetchJson, todayLocal } from '@lib/ui';
   import type { PairedDevice } from '@lib/gh-types';
   import { CARD_IDS, readSettings, toggleCard, resetSettings, updateSettings } from '@lib/settings';
   import { currentLocale, t } from '@lib/i18n';
+  import { updateSyncStatus } from '@lib/canvas/core';
 
-  const page = document.querySelector('.topbar')?.getAttribute('data-page') ?? 'day'
+  const page = document.querySelector('.topbar')?.getAttribute('data-page') ?? 'today'
+  const datePages = new Set(['today', 'fitness', 'sleep', 'health', 'day']);
 
   // ── Language toggle (en/ru) ──
   const LANG_KEY = 'gh:lang';
@@ -170,6 +193,12 @@ const todayDots = `${pad2(now.getDate())}.${pad2(now.getMonth() + 1)}.${now.getF
   }
   $('#gh-settings-btn')?.addEventListener('click', (e) => {
     e.stopPropagation();
+    // Mobile has a four-item bottom nav by design; on consumer routes the
+    // top-bar gear is the compact route to the full settings/privacy page.
+    if (window.innerWidth <= 820 && page !== 'day' && page !== 'settings') {
+      window.location.href = '/settings';
+      return;
+    }
     const panel = $('#gh-settings-panel');
     const open = panel ? !panel.hidden : false;
     if (panel) panel.hidden = open;
@@ -211,17 +240,16 @@ const todayDots = `${pad2(now.getDate())}.${pad2(now.getMonth() + 1)}.${now.getF
   async function loadIdentity(): Promise<void> {
     try {
       // v4 /profile doesn't return name — header is neutral, we only pull devices
-      const devices = await fetchJson<{ pairedDevices?: PairedDevice[] }>('/api/devices');
-      $('#gh-profile-name')!.textContent = 'Google Health';
-      const dev = devices.pairedDevices?.[0];
-      if (dev) {
-        $('#gh-device-name')!.textContent = dev.deviceVersion ?? dev.deviceDisplayName ?? [dev.manufacturer, dev.model].filter(Boolean).join(' ');
-      }
+      await fetchJson<{ pairedDevices?: PairedDevice[] }>('/api/devices');
       $('#gh-conn-error')!.hidden = true;
     } catch {
-      $('#gh-profile-name')!.textContent = 'Google Health';
       $('#gh-conn-error')!.hidden = false;
     }
+  }
+  const greetingEl = $('#gh-greeting');
+  if (greetingEl) {
+    const hour = new Date().getHours();
+    greetingEl.textContent = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   }
   void loadIdentity();
   void loadStatus();
@@ -241,10 +269,12 @@ const todayDots = `${pad2(now.getDate())}.${pad2(now.getMonth() + 1)}.${now.getF
     if (connEl) connEl.textContent = t('error.no_conn', lang);
     connEl!.hidden = !mis;
     if (mis) connEl!.textContent = t('error.setup_required', lang);
+    const setupWarning = $('#setup-warning');
+    if (setupWarning) setupWarning.hidden = !mis;
   }
   subscribeStatus(renderStatus);
 
-  if (page === 'day') {
+  if (datePages.has(page)) {
     const label = $('#gh-date-label')!;
     const input = $('#gh-date-input') as HTMLInputElement;
     const prevBtn = $('#gh-prev') as HTMLButtonElement;
@@ -267,9 +297,22 @@ const todayDots = `${pad2(now.getDate())}.${pad2(now.getMonth() + 1)}.${now.getF
     const setDate = (d: string, announce = true): void => {
       date = d;
       document.documentElement.dataset.ghDate = d;
-      label.textContent = fmtDateDot(d);
+      const locale = currentLocale(window.localStorage.getItem(LANG_KEY), document.documentElement.lang) === 'ru' ? 'ru-RU' : 'en-US';
+      label.textContent = new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${d}T00:00:00`));
       input.value = d;
       nextBtn.disabled = d >= today;
+      // Consumer routes share one selected day. Keep it in the URL and in the
+      // navigation links so moving Today → Fitness → Sleep → Health does not
+      // silently reset the audit/demo date back to today.
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set('date', d);
+      window.history.replaceState(null, '', nextUrl);
+      for (const link of document.querySelectorAll<HTMLAnchorElement>('.health-nav-link, .mobile-nav-link')) {
+        const href = link.getAttribute('href')?.split('?')[0];
+        if (href && ['/', '/fitness', '/sleep', '/health'].includes(href)) {
+          link.setAttribute('href', `${href}?date=${d}`);
+        }
+      }
       if (announce) {
         window.dispatchEvent(new CustomEvent('gh:date', { detail: { date: d } }));
         void loadSummary(d);
@@ -310,7 +353,10 @@ const todayDots = `${pad2(now.getDate())}.${pad2(now.getMonth() + 1)}.${now.getF
       if (autoChk.checked && sec > 0) {
         timer = setInterval(() => {
           // Past days are immutable — don't waste quota and don't trigger cards.
-          if (date >= today) void loadSummary(date);
+          if (date >= today) {
+            window.dispatchEvent(new CustomEvent('gh:refresh'));
+            void loadSummary(date);
+          }
         }, sec * 1000);
       }
     };
@@ -339,6 +385,7 @@ const todayDots = `${pad2(now.getDate())}.${pad2(now.getMonth() + 1)}.${now.getF
       if (date >= today) {
         const btn = $('#gh-refresh-btn');
         btn?.classList.add('spinning');
+        window.dispatchEvent(new CustomEvent('gh:refresh'));
         void Promise.all([loadSummary(date), loadIdentity(), loadStatus(true)])
           .catch(() => undefined)
           .finally(() => btn?.classList.remove('spinning'));
@@ -366,6 +413,7 @@ const todayDots = `${pad2(now.getDate())}.${pad2(now.getMonth() + 1)}.${now.getF
   } else {
     document.documentElement.dataset.ghDate = todayLocal();
   }
+  updateSyncStatus();
 </script>
 
 <style>
@@ -409,15 +457,20 @@ const todayDots = `${pad2(now.getDate())}.${pad2(now.getMonth() + 1)}.${now.getF
   }
   .view-switch a.on { padding-left: 15px; }
   .tb-btn.ghost-btn {
-    background: transparent;
-    border: 1px solid var(--border);
-    color: var(--text-dim);
-    border-radius: 2px;
+    min-width: 34px;
+    width: auto;
+    height: 34px;
+    background: var(--surface);
+    border: 1px solid var(--outline);
+    color: var(--muted);
+    border-radius: 999px;
     cursor: pointer;
-    font-size: 14px;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 600;
     line-height: 1;
     padding: 6px 10px;
-    transition: color 0.15s ease, border-color 0.15s ease;
+    transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
   }
   .tb-btn.ghost-btn:hover {
     color: var(--text);
@@ -439,60 +492,81 @@ const todayDots = `${pad2(now.getDate())}.${pad2(now.getMonth() + 1)}.${now.getF
     .tb-btn.ghost-btn.spinning { animation: none; }
   }
   .lang-btn { min-width: 32px; }
-  .settings-btn { min-width: 30px; }
+  .settings-btn { min-width: 34px; }
+  .ghost-btn svg { width: 17px; height: 17px; display: block; }
   .settings-popover {
     position: absolute;
-    top: calc(100% - 6px);
+    top: calc(100% - 4px);
     right: 20px;
     z-index: 60;
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 12px 14px;
-    min-width: 220px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    width: min(292px, calc(100vw - 32px));
+    background: var(--surface);
+    border: 1px solid var(--outline);
+    border-radius: 16px;
+    padding: 16px;
+    color: var(--ink);
   }
   .settings-head {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr auto auto;
     align-items: center;
-    gap: 10px;
-    margin-bottom: 10px;
-    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .settings-head .label {
+    grid-column: 1 / -1;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 650;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--ink);
+  }
+  .settings-head .tb-btn {
+    width: auto;
+    height: 32px;
+    padding: 6px 10px;
+    font-family: var(--font-sans);
+    font-size: 12px;
   }
   .settings-cards {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 6px 14px;
+    gap: 8px 14px;
   }
   .settings-cards label {
     display: flex;
     align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    color: var(--text-dim);
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
     cursor: pointer;
   }
-  .settings-cards input { accent-color: var(--accent-text); }
-  .compact-toggle[aria-pressed="true"] { color: var(--text); border-color: var(--border-hover); }
+  .settings-cards input { width: 16px; height: 16px; accent-color: var(--primary); }
+  .compact-toggle[aria-pressed="true"] { color: var(--primary); border-color: var(--primary); background: var(--primary-container); }
   .quick-add-btn {
-    background: var(--text);
-    color: #000;
-    font-family: var(--font-mono);
-    font-size: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--primary);
+    color: var(--primary-ink);
+    font-family: var(--font-sans);
+    font-size: 13px;
     font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    border: none;
-    padding: 7px 14px;
-    border-radius: 2px;
+    letter-spacing: 0;
+    text-transform: none;
+    border: 1px solid var(--primary);
+    padding: 8px 14px;
+    border-radius: 999px;
     cursor: pointer;
-    transition: opacity 0.15s ease;
+    transition: filter 0.15s ease;
   }
+  .quick-add-btn svg { width: 16px; height: 16px; }
   .quick-add-btn:hover {
-    opacity: 0.85;
+    filter: brightness(0.96);
   }
   .quick-add-btn:active {
-    opacity: 0.7;
+    filter: brightness(0.9);
   }
 
   /* Tablet/phone: larger touch targets for tabs and entry button.

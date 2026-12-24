@@ -1,0 +1,463 @@
+/**
+ * Shared client rendering helpers for the Health Canvas dashboard.
+ *
+ * These helpers consume the existing same-origin dashboard APIs only. They do
+ * not infer health status, diagnose, or turn missing measurements into zeroes.
+ */
+import type { DaySummary, PairedDevice, SleepSession } from '@lib/gh-types';
+import { esc, fetchJson, getDate } from '@lib/ui';
+
+export interface HistoryPoint {
+  date: string;
+  sum?: number;
+  avg?: number;
+  min?: number;
+  max?: number;
+  zones?: Record<string, number>;
+}
+
+export interface ExerciseHistorySession {
+  date: string;
+  start: string | null;
+  end: string | null;
+  seconds: number | null;
+  type: string | null;
+  name: string | null;
+  metrics?: {
+    caloriesKcal?: number;
+    distanceMillimeters?: number;
+    steps?: string;
+    averageHeartRateBeatsPerMinute?: string;
+    activeZoneMinutes?: string;
+  } | null;
+}
+
+export interface SleepHistorySession extends SleepSession {
+  date: string;
+  seconds?: number | null;
+  asleepMinutes?: number | null;
+  awakeMinutes?: number | null;
+  minutesInSleepPeriod?: number | null;
+  stagesSummary?: { type: string; minutes: string; count: string }[] | null;
+}
+
+interface HistoryResponse {
+  points?: HistoryPoint[];
+  sessions?: ExerciseHistorySession[] | SleepHistorySession[];
+  startDate?: string;
+  endDate?: string;
+  error?: string;
+}
+
+export interface SampleResponse {
+  points?: { time: string; value?: number; dataSource?: unknown }[];
+}
+
+export function locale(): string {
+  return typeof document !== 'undefined' && document.documentElement.lang?.startsWith('ru') ? 'ru-RU' : 'en-US';
+}
+
+export function numberText(value: number | null | undefined, digits = 0): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '—';
+  return new Intl.NumberFormat(locale(), {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value);
+}
+
+export function dateText(date: string): string {
+  const parsed = new Date(`${date}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return date;
+  return new Intl.DateTimeFormat(locale(), { month: 'short', day: 'numeric' }).format(parsed);
+}
+
+export function longDateText(date: string): string {
+  const parsed = new Date(`${date}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return date;
+  return new Intl.DateTimeFormat(locale(), { weekday: 'long', month: 'long', day: 'numeric' }).format(parsed);
+}
+
+export function timeText(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return '—';
+  return new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' }).format(parsed);
+}
+
+export function minutesText(minutes: number | null | undefined): string {
+  if (minutes === null || minutes === undefined || !Number.isFinite(minutes)) return '—';
+  const rounded = Math.round(minutes);
+  const hours = Math.floor(rounded / 60);
+  const mins = rounded % 60;
+  if (!hours) return `${mins} min`;
+  return mins ? `${hours} h ${mins} min` : `${hours} h`;
+}
+
+export function secondsText(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return '—';
+  return minutesText(seconds / 60);
+}
+
+export function kilometers(millimeters: number | null | undefined): number | null {
+  if (millimeters === null || millimeters === undefined || !Number.isFinite(millimeters)) return null;
+  return millimeters / 1_000_000;
+}
+
+export function kilograms(grams: number | null | undefined): number | null {
+  if (grams === null || grams === undefined || !Number.isFinite(grams)) return null;
+  return grams / 1000;
+}
+
+export function parseNumber(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
+/** Return the first numeric leaf, preferring explicit key names.
+ * Dashboard endpoints normalize some rollups to scalars while other mock/API
+ * paths retain nested upstream-shaped objects; this helper accepts both. */
+export function deepNumber(value: unknown, preferredKeys: string[] = []): number | null {
+  const direct = parseNumber(value);
+  if (direct !== null) return direct;
+  if (!value || typeof value !== 'object') return null;
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const nested = deepNumber(item, preferredKeys);
+      if (nested !== null) return nested;
+    }
+    return null;
+  }
+  const record = value as Record<string, unknown>;
+  for (const key of preferredKeys) {
+    if (key in record) {
+      const nested = deepNumber(record[key], preferredKeys);
+      if (nested !== null) return nested;
+    }
+  }
+  for (const nestedValue of Object.values(record)) {
+    const nested = deepNumber(nestedValue, preferredKeys);
+    if (nested !== null) return nested;
+  }
+  return null;
+}
+
+export function firstNumber(record: Record<string, unknown> | undefined, keys: string[]): number | null {
+  if (!record) return null;
+  for (const key of keys) {
+    const value = parseNumber(record[key]);
+    if (value !== null) return value;
+  }
+  return null;
+}
+
+export async function history(type: string, days: number, endDate = getDate()): Promise<HistoryResponse> {
+  return fetchJson<HistoryResponse>(`/api/history?type=${encodeURIComponent(type)}&days=${days}&date=${encodeURIComponent(endDate)}`);
+}
+
+export async function samples(type: string, days: number, endDate = getDate()): Promise<SampleResponse> {
+  return fetchJson<SampleResponse>(`/api/samples?type=${encodeURIComponent(type)}&days=${days}&date=${encodeURIComponent(endDate)}`);
+}
+
+export async function summary(date = getDate()): Promise<DaySummary> {
+  return fetchJson<DaySummary>(`/api/summary?date=${encodeURIComponent(date)}`, { bypassCache: true });
+}
+
+export async function devices(): Promise<PairedDevice[]> {
+  const body = await fetchJson<{ pairedDevices?: PairedDevice[] }>('/api/devices');
+  return body.pairedDevices ?? [];
+}
+
+export function freshness(device?: PairedDevice): string {
+  const iso = device?.lastSyncTime;
+  if (!iso) return 'sync time unavailable';
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return 'sync time unavailable';
+  const diffMinutes = Math.max(0, Math.round((Date.now() - parsed.getTime()) / 60_000));
+  if (diffMinutes < 1) return 'synced just now';
+  if (diffMinutes < 60) return `synced ${diffMinutes} min ago`;
+  const hours = Math.floor(diffMinutes / 60);
+  if (hours < 24) return `synced ${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `synced ${days} d ago`;
+  const stamp = new Intl.DateTimeFormat(locale(), { month: 'short', day: 'numeric' }).format(parsed);
+  return `synced ${stamp}`;
+}
+
+export function sourceName(device?: PairedDevice): string {
+  if (!device) return 'Google Health API';
+  const fallback = [device.manufacturer, device.model].filter(Boolean).join(' ');
+  return device.deviceDisplayName ?? device.displayName ?? device.deviceVersion ?? (fallback || 'Google Health API');
+}
+
+export function setMetric(id: string, value: string | number | null, meta: string, source?: string): void {
+  const card = document.querySelector<HTMLElement>(`[data-metric-card="${id}"]`);
+  if (!card) return;
+  const valueEl = card.querySelector<HTMLElement>('[data-value]');
+  const metaEl = card.querySelector<HTMLElement>('[data-meta]');
+  const sourceEls = [...card.querySelectorAll<HTMLElement>('[data-source]')];
+  if (valueEl) {
+    valueEl.textContent = value === null || value === undefined || value === '' ? 'No data' : String(value);
+    valueEl.dataset.state = value === null || value === undefined || value === '' ? 'missing' : 'value';
+  }
+  if (metaEl) metaEl.textContent = meta;
+  if (source) {
+    for (const sourceEl of sourceEls) {
+      sourceEl.textContent = source;
+      sourceEl.title = source;
+    }
+  }
+}
+
+export function renderSummaryList(id: string, rows: [string, string][]): void {
+  const host = document.getElementById(id);
+  if (!host) return;
+  host.innerHTML = rows.length
+    ? rows.map(([term, value]) => `<div><dt>${esc(term)}</dt><dd>${esc(value)}</dd></div>`).join('')
+    : '<div><dt>No data</dt><dd>No measurements in this range</dd></div>';
+}
+
+export function chartEmpty(message = 'No measurements in this range'): string {
+  return `<div class="chart-empty" role="status"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 17h16M6 14l4-5 3 3 5-8"/><path d="M4 5v14h16"/></svg><strong>No data</strong><span>${esc(message)}</span></div>`;
+}
+
+export interface ChartRow {
+  label: string;
+  value: number | null | undefined;
+}
+
+
+/** Padded, rounded y-axis scale. Measurements that cannot be negative keep a
+ * zero baseline so an actual zero series is not visually confused with missing
+ * data or a symmetric negative/positive chart. */
+export function trendScale(values: number[]): { min: number; max: number } {
+  let min = Math.min(...values);
+  let max = Math.max(...values);
+  if (min === max) {
+    min -= Math.max(1, Math.abs(min) * 0.08);
+    max += Math.max(1, Math.abs(max) * 0.08);
+  }
+  const pad = (max - min) * 0.12;
+  min -= pad;
+  max += pad;
+  const roughStep = Math.max((max - min) / 2, Number.EPSILON);
+  const power = 10 ** Math.floor(Math.log10(roughStep));
+  const stepMultiple = [1, 2, 5, 10].find((multiple) => roughStep <= multiple * power) ?? 10;
+  const niceStep = stepMultiple * power;
+  min = Math.floor(min / niceStep) * niceStep;
+  max = Math.ceil(max / niceStep) * niceStep;
+  if (min < 0 && Math.min(...values) >= 0) min = 0;
+  return { min, max };
+}
+
+export function renderTrendChart(id: string, rows: ChartRow[], options: { unit: string; color: string; digits?: number }): void {
+  const host = document.getElementById(`chart-${id}`);
+  const details = document.getElementById(`chart-data-${id}`);
+  if (!host) return;
+  const valid = rows.filter((row): row is { label: string; value: number } => row.value !== null && row.value !== undefined && Number.isFinite(row.value));
+  if (!valid.length) {
+    host.innerHTML = chartEmpty();
+    host.setAttribute('aria-label', 'No chart data');
+    if (details) details.hidden = true;
+    return;
+  }
+
+  const width = 640;
+  const height = 220;
+  const left = 48;
+  const right = 16;
+  const top = 18;
+  const bottom = 38;
+  const values = valid.map((row) => row.value);
+  const { min, max } = trendScale(values);
+  const x = (index: number) => left + (valid.length === 1 ? (width - left - right) / 2 : (index / (valid.length - 1)) * (width - left - right));
+  const y = (value: number) => top + (1 - (value - min) / (max - min)) * (height - top - bottom);
+  const path = valid.map((row, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)},${y(row.value).toFixed(1)}`).join(' ');
+  const grid = [0, 1, 2].map((line) => {
+    const yy = top + (line / 2) * (height - top - bottom);
+    const value = max - (line / 2) * (max - min);
+    return `<line x1="${left}" x2="${width - right}" y1="${yy}" y2="${yy}" class="chart-grid"/><text x="${left - 8}" y="${yy + 4}" text-anchor="end" class="chart-axis-label">${esc(numberText(value, options.digits ?? 0))}</text>`;
+  }).join('');
+  const circles = valid.map((row, index) => `<circle cx="${x(index)}" cy="${y(row.value)}" r="4" class="chart-point"/>`).join('');
+  const first = esc(valid[0].label);
+  const last = esc(valid[valid.length - 1].label);
+  const xLabels = valid.length === 1
+    ? `<text x="${left + (width - left - right) / 2}" y="${height - 10}" text-anchor="middle" class="chart-axis-label">${first}</text>`
+    : `<text x="${left}" y="${height - 10}" class="chart-axis-label">${first}</text><text x="${width - right}" y="${height - 10}" text-anchor="end" class="chart-axis-label">${last}</text>`;
+  host.innerHTML = `<svg class="trend-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true" style="--chart-color:${esc(options.color)}">${grid}<path d="${path}" class="chart-line"/>${circles}${xLabels}</svg>`;
+  host.setAttribute('aria-label', `${valid.length} measurements, unit ${options.unit}`);
+
+  if (details) {
+    const wrap = details.querySelector('.table-wrap');
+    if (wrap) {
+      wrap.innerHTML = `<table><thead><tr><th>Date</th><th>Value (${esc(options.unit)})</th></tr></thead><tbody>${valid.map((row) => `<tr><td>${esc(row.label)}</td><td>${esc(numberText(row.value, options.digits ?? 0))}</td></tr>`).join('')}</tbody></table>`;
+    }
+    details.hidden = false;
+  }
+}
+
+export function renderSleepStages(id: string, session: SleepHistorySession | null | undefined): void {
+  const host = document.getElementById(id);
+  const summaryHost = document.getElementById(`${id}-summary`);
+  if (!host) return;
+  if (!session) {
+    host.innerHTML = chartEmpty('No sleep session in this range');
+    if (summaryHost) summaryHost.innerHTML = '';
+    return;
+  }
+
+  const stageOrder: Record<string, number> = { AWAKE: 0, REM: 1, LIGHT: 2, DEEP: 3, ASLEEP: 2, OUT_OF_BED: 0 };
+  const stageClass: Record<string, string> = { AWAKE: 'awake', REM: 'rem', LIGHT: 'light', DEEP: 'deep', ASLEEP: 'light', OUT_OF_BED: 'awake' };
+  const stages = (session.stages ?? [])
+    .map((stage) => ({ ...stage, startMs: Date.parse(stage.startTime), endMs: Date.parse(stage.endTime) }))
+    .filter((stage) => Number.isFinite(stage.startMs) && Number.isFinite(stage.endMs) && stage.endMs > stage.startMs)
+    .sort((a, b) => a.startMs - b.startMs);
+  const asleep = session.asleepMinutes ?? parseNumber(session.summary?.minutesAsleep);
+  const inPeriod = session.minutesInSleepPeriod ?? parseNumber(session.summary?.minutesInSleepPeriod) ?? (session.seconds ? session.seconds / 60 : null);
+  if (summaryHost) {
+    summaryHost.innerHTML = `<span><strong>${esc(minutesText(asleep))}</strong> asleep</span><span>${esc(timeText(session.start))}–${esc(timeText(session.end))}</span><span>${esc(minutesText(inPeriod))} in sleep period</span>`;
+  }
+
+  if (!stages.length) {
+    const compactStages = (session.stages ?? [])
+      .map((stage) => {
+        const record = stage as unknown as Record<string, unknown>;
+        return { type: String(record.stage ?? record.type ?? 'ASLEEP'), minutes: String(record.minutes ?? ''), count: '1' };
+      })
+      .filter((stage) => parseNumber(stage.minutes) !== null);
+    const parts = session.stagesSummary ?? compactStages;
+    if (!parts.length) {
+      host.innerHTML = chartEmpty('Sleep stage detail is unavailable for this session');
+      return;
+    }
+    const total = parts.reduce((sum, part) => sum + (parseNumber(part.minutes) ?? 0), 0);
+    if (!total) {
+      host.innerHTML = chartEmpty('Sleep stage detail is unavailable for this session');
+      return;
+    }
+    let offset = 0;
+    host.innerHTML = `<p class="sleep-stage-note">Stage timing detail is unavailable; the bar shows recorded duration composition.</p><div class="stage-stack">${parts.map((part) => {
+      const minutes = parseNumber(part.minutes) ?? 0;
+      const widthPercent = (minutes / total) * 100;
+      const cls = stageClass[part.type] ?? 'light';
+      const html = `<span class="stage-segment stage-${cls}" style="left:${offset.toFixed(2)}%;width:${widthPercent.toFixed(2)}%"><b>${esc(part.type.toLowerCase())}</b><small>${esc(minutesText(minutes))}</small></span>`;
+      offset += widthPercent;
+      return html;
+    }).join('')}</div>`;
+    return;
+  }
+
+  const startMs = stages[0].startMs;
+  const endMs = stages[stages.length - 1].endMs;
+  const width = 760;
+  const height = 180;
+  const left = 46;
+  const right = 12;
+  const top = 16;
+  const rowHeight = 30;
+  const x = (time: number) => left + ((time - startMs) / Math.max(1, endMs - startMs)) * (width - left - right);
+  const yFor = (type: string) => top + (stageOrder[type] ?? 2) * rowHeight;
+  const segments = stages.map((stage) => {
+    const y = yFor(stage.type);
+    const cls = stageClass[stage.type] ?? 'light';
+    return `<rect x="${x(stage.startMs).toFixed(1)}" y="${y}" width="${Math.max(1.5, x(stage.endMs) - x(stage.startMs)).toFixed(1)}" height="22" rx="5" class="hypno-segment hypno-${cls}"/>`;
+  }).join('');
+  const labels = ['Awake', 'REM', 'Light', 'Deep'].map((label, index) => `<text x="${left - 8}" y="${top + index * rowHeight + 15}" text-anchor="end" class="chart-axis-label">${label}</text>`).join('');
+  const times = [startMs, startMs + (endMs - startMs) / 2, endMs].map((time, index) => `<text x="${index === 0 ? left : index === 2 ? width - right : left + (width - left - right) / 2}" y="${height - 10}" text-anchor="${index === 0 ? 'start' : index === 2 ? 'end' : 'middle'}" class="chart-axis-label">${esc(timeText(new Date(time).toISOString()))}</text>`).join('');
+  host.innerHTML = `<svg class="hypnogram-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">${labels}${segments}${times}</svg>`;
+}
+
+export function installRadioArrowKeys(host: HTMLElement): void {
+  host.addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    const buttons = [...host.querySelectorAll<HTMLButtonElement>('button[data-days], button[data-metric]')];
+    const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (current < 0 || !buttons.length) return;
+    event.preventDefault();
+    const nextIndex = event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? buttons.length - 1
+        : (current + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
+    buttons[nextIndex].focus();
+    buttons[nextIndex].click();
+  });
+}
+
+export function initDateRange(id: string, onChange: (days: number) => void): void {
+  const host = document.getElementById(id);
+  if (!host) return;
+  installRadioArrowKeys(host);
+  host.addEventListener('click', (event) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('button[data-days]');
+    if (!button) return;
+    const days = Number(button.dataset.days);
+    if (!Number.isFinite(days)) return;
+    host.dataset.selected = String(days);
+    host.querySelectorAll('button[data-days]').forEach((item) => {
+      const selected = item === button;
+      item.setAttribute('aria-checked', String(selected));
+    });
+    onChange(days);
+  });
+}
+
+export function selectedRange(id: string, fallback = 7): number {
+  const value = Number(document.getElementById(id)?.dataset.selected);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+export function showApiError(id: string, message: string, retry: () => void): void {
+  const box = document.getElementById(id);
+  if (!box) return;
+  const text = box.querySelector('[data-error-message]');
+  if (text) text.textContent = message || 'The service is temporarily unavailable.';
+  const button = box.querySelector<HTMLButtonElement>('[data-retry]');
+  if (button) button.onclick = retry;
+  box.hidden = false;
+}
+
+export function hideApiError(id: string): void {
+  const box = document.getElementById(id);
+  if (box) box.hidden = true;
+}
+
+export function setConnectionState(id: string, visible: boolean, retry?: () => void): void {
+  const box = document.getElementById(id);
+  if (!box) return;
+  const button = box.querySelector<HTMLButtonElement>('[data-retry]');
+  if (button && retry) button.onclick = retry;
+  box.hidden = !visible;
+}
+
+export function endDateForPage(): string {
+  return document.documentElement.dataset.ghDate || getDate();
+}
+
+export function onPageRefresh(callback: () => void): void {
+  window.addEventListener('gh:refresh', () => callback());
+}
+
+export function onPageDateChange(callback: (date: string) => void): void {
+  window.addEventListener('gh:date', ((event: CustomEvent<{ date: string }>) => callback(event.detail.date)) as EventListener);
+}
+
+export function updateSyncStatus(targetSelector = '#sync-status'): void {
+  void devices().then((list) => {
+    const target = document.querySelector<HTMLElement>(targetSelector);
+    if (!target) return;
+    const device = list[0];
+    target.textContent = device ? `${sourceName(device)} · ${freshness(device)}` : 'Google Health API · sync time unavailable';
+    target.title = device?.lastSyncTime ? `Last sync: ${device.lastSyncTime}` : 'No device sync timestamp available';
+  }).catch(() => {
+    const target = document.querySelector<HTMLElement>(targetSelector);
+    if (target) target.textContent = 'Sync status unavailable';
+  });
+}
+
+export function isConnectionError(message: string): boolean {
+  return /oauth|not configured|401|403|refresh|invalid_grant/i.test(message);
+}

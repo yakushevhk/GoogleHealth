@@ -1,0 +1,14 @@
+---
+/** Empty state that distinguishes missing data from a zero measurement. */
+interface Props {
+  title?: string;
+  message?: string;
+}
+const { title = 'No data', message = 'There are no measurements in this range.' } = Astro.props;
+---
+
+<div class="chart-empty" role="status">
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 17h16M6 14l4-5 3 3 5-8"/><path d="M4 5v14h16"/></svg>
+  <strong>{title}</strong>
+  <span>{message}</span>
+</div>

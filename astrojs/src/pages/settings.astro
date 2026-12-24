@@ -1,0 +1,87 @@
+---
+/** Settings and privacy — setup, provenance, and links to every existing advanced view. */
+export const prerender = false;
+import '../styles/global.css';
+import TopBar from '@components/TopBar.astro';
+import SummaryList from '@components/canvas/SummaryList.astro';
+---
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Settings and privacy for the independent open-source Google Health dashboard">
+  <title>Settings — Health Canvas</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="health-shell">
+    <TopBar page="settings" />
+    <main class="health-main" id="main-content">
+      <div id="setup-warning" class="setup-warning" hidden role="alert">
+        <strong>Setup required:</strong> Google OAuth credentials are missing. Configure the read-only connection before loading health data.
+      </div>
+
+      <header class="page-heading">
+        <div>
+          <p class="eyebrow">Local dashboard controls</p>
+          <h1>Settings & privacy</h1>
+          <p>Connection, data provenance and advanced diagnostic views.</p>
+        </div>
+      </header>
+
+      <div class="settings-grid">
+        <section class="health-card">
+          <div class="section-heading">
+            <div>
+              <h2>Connection</h2>
+              <p>OAuth remains read-only by default. Write-enabled MCP tools are separate and confirmation-gated.</p>
+            </div>
+          </div>
+          <div class="settings-inline-list" aria-label="Connection facts">
+            <div><span>Connection</span><strong>Local server</strong></div>
+            <div><span>Default scope</span><strong>Read-only OAuth</strong></div>
+            <div><span>Public demo data</span><strong>Synthetic only</strong></div>
+          </div>
+          <div class="settings-actions">
+            <button class="outline-btn" type="button" id="open-dashboard-settings">Dashboard settings</button>
+            <a class="outline-btn" href="/legacy">Legacy overview</a>
+          </div>
+        </section>
+
+        <section class="health-card">
+          <div class="section-heading">
+            <div>
+              <h2>Advanced views</h2>
+              <p>Existing diagnostic pages remain reachable and unchanged in function.</p>
+            </div>
+          </div>
+          <nav class="advanced-links" aria-label="Advanced dashboard views">
+            <a href="/trends"><span>Trends</span><small>Flexible historical charts and zone summaries</small></a>
+            <a href="/zones"><span>Heart-rate zones</span><small>Zone minutes and intensity distribution</small></a>
+            <a href="/inspector"><span>RAW inspector</span><small>API payload inspection and cache controls</small></a>
+            <a href="/legacy"><span>Legacy overview</span><small>Previous dense bento dashboard</small></a>
+          </nav>
+        </section>
+
+        <SummaryList id="privacy-list" title="Privacy facts" note="Public demos must use synthetic fixtures only" />
+      </div>
+    </main>
+  </div>
+
+  <script>
+    import { renderSummaryList } from '@lib/canvas/core';
+    renderSummaryList('privacy-list', [
+      ['Data scope', 'The dashboard reads data through the local server connection. Public screenshots and repository evidence must use synthetic fixtures.'],
+      ['Medical claims', 'Measurements are displayed with units and provenance only; the dashboard does not diagnose, score health, or declare measurements safe.'],
+      ['Time zones', 'Consumer pages display browser-local times. Source UTC offsets remain available in detail and RAW views.'],
+      ['Writes', 'This visual redesign adds no mutations. Existing write-capable API surfaces remain opt-in and confirmation-gated.'],
+      ['Export/raw data', 'Existing export, cache and raw inspector controls remain available through advanced views.'],
+    ]);
+    document.getElementById('open-dashboard-settings')?.addEventListener('click', () => {
+      document.querySelector<HTMLButtonElement>('.settings-btn')?.click();
+    });
+  </script>
+</body>
+</html>

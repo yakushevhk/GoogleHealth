@@ -8,8 +8,8 @@ import type { APIRoute } from 'astro';
 import { json, jsonError, queryDate } from '@lib/api-utils';
 import { apiCache, CACHE_PREFIXES } from '@lib/cache';
 import { extractAggregates, kebabToCamel } from '@lib/extract';
-import { todayLocal } from '@lib/filters';
-import { ghRollUpAll } from '@lib/gh-client';
+import { buildDayFilter, todayLocal } from '@lib/filters';
+import { ghListAll, ghRollUpAll } from '@lib/gh-client';
 import { ROLLUP_TYPES } from '@lib/gh-types';
 
 export const GET: APIRoute = async ({ request }) => {
@@ -19,9 +19,6 @@ export const GET: APIRoute = async ({ request }) => {
   const date = queryDate(url, todayLocal());
   if (date instanceof Response) return date;
 
-  if (!ROLLUP_TYPES.includes(type)) {
-    return json({ error: `Type ${type} does not support rollUp` }, 400);
-  }
   if (!/^\d+s$/.test(windowSize)) {
     return json({ error: 'window must be a duration like 3600s' }, 400);
   }
@@ -45,6 +42,32 @@ export const GET: APIRoute = async ({ request }) => {
   }
 
   try {
+    // activity-level is list-only upstream. The legacy activity card needs a
+    // day-level minutes-by-activity aggregate, so derive that truthful shape
+    // from interval records instead of issuing a guaranteed-failing rollUp.
+    if (type === 'activity-level') {
+      const points = await apiCache.orFetch(
+        `${CACHE_PREFIXES.intraday}${type}:${date}:${windowSize}:${offsetMin}`,
+        async () => {
+          const allPoints = await ghListAll(type, buildDayFilter(type, date), 1000);
+          const rollupBy: Record<string, number> = {};
+          for (const point of allPoints) {
+            const activity = point.activityLevel as Record<string, unknown> | undefined;
+            const interval = activity?.interval as Record<string, unknown> | undefined;
+            const level = typeof activity?.activity === 'string' ? activity.activity : 'UNKNOWN';
+            const start = Date.parse(String(interval?.startTime ?? ''));
+            const end = Date.parse(String(interval?.endTime ?? ''));
+            if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
+            rollupBy[level] = (rollupBy[level] ?? 0) + (end - start) / 60_000;
+          }
+          return [{ time: new Date(startMs).toISOString(), rollupBy }];
+        },
+      );
+      return json({ type, date, window: windowSize, points });
+    }
+    if (!ROLLUP_TYPES.includes(type)) {
+      return json({ error: `Type ${type} does not support rollUp` }, 400);
+    }
     const points = await apiCache.orFetch(
       `${CACHE_PREFIXES.intraday}${type}:${date}:${windowSize}:${offsetMin}`,
       async () => {

@@ -30,6 +30,7 @@ python3 scripts/generate-docs.py
 | [development.md](development.md) | Commenting, documentation, commit-history, and implementation quality standards |
 | [competitive-gap-analysis.md](competitive-gap-analysis.md) | Dated official/competitor feature comparison and remediation matrix |
 | [benchmarks.md](benchmarks.md) | Reproducible local synthetic MCP stdio benchmark method and results |
+| [redesign-validation.md](redesign-validation.md) | Health Canvas dashboard redesign evidence, accessibility/performance audits, and synthetic visual captures |
 | [behavioral-conformance.md](behavioral-conformance.md) | Synthetic cross-language write/validation conformance evidence |
 
 ## Visual assets

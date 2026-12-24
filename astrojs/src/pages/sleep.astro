@@ -1,0 +1,64 @@
+---
+/** Sleep — nightly duration comparison and detailed stage hypnogram. */
+export const prerender = false;
+import '../styles/global.css';
+import TopBar from '@components/TopBar.astro';
+import MetricCard from '@components/canvas/MetricCard.astro';
+import TrendChart from '@components/canvas/TrendChart.astro';
+import SleepStages from '@components/canvas/SleepStages.astro';
+import DateRange from '@components/canvas/DateRange.astro';
+import SummaryList from '@components/canvas/SummaryList.astro';
+import ApiError from '@components/canvas/ApiError.astro';
+import ConnectionState from '@components/canvas/ConnectionState.astro';
+---
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Recorded sleep stages and duration in the independent open-source Google Health dashboard">
+  <title>Sleep — Health Canvas</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="health-shell">
+    <TopBar page="sleep" />
+    <main class="health-main" id="main-content">
+      <div id="setup-warning" class="setup-warning" hidden role="alert">
+        <strong>Setup required:</strong> Google OAuth credentials are missing. <a href="/settings">Open settings</a> or see START.md.
+      </div>
+      <ConnectionState id="sleep-connection" title="Connect Google Health" message="The dashboard is running, but Google Health is not connected or authorization expired. Restore the read-only connection to load this page." />
+      <ApiError id="sleep-api-error" />
+
+      <header class="page-heading">
+        <div>
+          <p class="eyebrow">Nightly records</p>
+          <h1>Sleep</h1>
+          <p>Duration and stage detail without scores, targets or medical interpretation.</p>
+        </div>
+        <DateRange id="sleep-range" label="Sleep date range" value={7} />
+      </header>
+
+      <section class="health-grid" aria-label="Sleep metrics">
+        <MetricCard id="sleep-duration" label="Asleep" domain="sleep" icon="sleep" />
+        <MetricCard id="sleep-period" label="Sleep period" domain="sleep" icon="sleep" />
+        <MetricCard id="sleep-awake" label="Awake" domain="sleep" icon="sleep" />
+        <MetricCard id="sleep-nights" label="Nights" domain="sleep" icon="sleep" />
+      </section>
+
+      <div class="canvas-two-col wide-left">
+        <SleepStages id="sleep-stage-detail" title="Latest sleep stages" />
+        <TrendChart id="sleep-duration-chart" title="Duration by night" unit="minutes" domain="sleep" note="Minutes asleep for recorded nights only" />
+      </div>
+
+      <SummaryList id="sleep-recap" title="Sleep detail" note="UTC offsets and range context remain visible" />
+    </main>
+  </div>
+
+  <script>
+    import { initSleepPage } from '@lib/canvas/sleep';
+    initSleepPage();
+  </script>
+</body>
+</html>
