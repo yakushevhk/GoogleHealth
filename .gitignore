@@ -37,3 +37,8 @@ raw_api_responses.json
 
 # MCP plugin temp files
 .playwright-mcp/
+# Android local build state
+android/local.properties
+android/.gradle/
+android/app/build/
+android/build/

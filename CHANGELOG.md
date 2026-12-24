@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+#### Native Android synthetic preview
+- Optional Kotlin/Jetpack Compose Health Canvas Android preview in `android/`, scoped as an offline read-only companion demo with Today/Fitness/Sleep/Health navigation, Material 3 light/dark palettes, English/Russian localization, responsive phone/tablet layouts, exact-value chart semantics, timed sleep-stage hypnogram/table fallback, and persistent UI-only selections
+- Deterministic 30-day synthetic fixture generated from the validated repository mock, contract validation, repository stale-load protection, empty/zero/error/recovery demo modes, null-versus-zero preservation, timezone-independent civil date handling, and unit/Compose UI test coverage
+- Strict privacy boundary for the demo build: no `INTERNET` permission, backup disabled, no medical cache, no analytics/tracking/raw payload logging, no credentials/OAuth/Health Connect/background sync, and documentation of the authenticated TLS tenant-bound read-only gateway required before any future live mode
+- Android validation evidence in `android/docs/validation.md` with synthetic screenshots, emulator accessibility/responsive/state checks, APK hash, and clearly contextual emulator-only startup/frame measurements
+
 #### Health Canvas dashboard redesign
 - Consumer-oriented Astro dashboard visual redesign with independent Health Canvas branding, light/dark Material-inspired color roles, desktop left navigation, mobile bottom navigation, safe-area-aware responsive cards, token-driven controls, and advanced views kept reachable inside the new shell
 - Today, Fitness, Sleep, and Health routes now expose source freshness, explicit units/ranges, concise charts with data-table alternatives, timed deep/light/REM/awake sleep stages, workout facts, vital drill-ins, partial/missing flags, and clear separation between zero and unavailable measurements
