@@ -20,8 +20,12 @@ PY = ROOT / "py/.venv/bin/python"
 if not PY.exists():
     PY = Path(sys.executable)
 
+RUST_BIN = ROOT / "target/release/google-health-mcp"
+if not RUST_BIN.exists():
+    RUST_BIN = ROOT / "target/debug/google-health-mcp"
+
 IMPLS = {
-    "rust": ([str(ROOT / "target/release/google-health-mcp"), "--http"], ROOT),
+    "rust": ([str(RUST_BIN), "--http"], ROOT),
     "go": ([str(ROOT / "go/google-health-mcp"), "--http"], ROOT / "go"),
     "typescript": ([str(BUN), "src/index.ts", "--http"], ROOT / "ts"),
     "python": ([str(PY), "-m", "google_health_mcp.server", "--http"], ROOT / "py"),
