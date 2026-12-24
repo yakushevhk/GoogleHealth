@@ -2,8 +2,8 @@
 /** Sleep — nightly duration comparison and detailed stage hypnogram. */
 export const prerender = false;
 import '../styles/global.css';
+import '../styles/health-canvas.css';
 import TopBar from '@components/TopBar.astro';
-import MetricCard from '@components/canvas/MetricCard.astro';
 import TrendChart from '@components/canvas/TrendChart.astro';
 import SleepStages from '@components/canvas/SleepStages.astro';
 import DateRange from '@components/canvas/DateRange.astro';
@@ -31,28 +31,55 @@ import ConnectionState from '@components/canvas/ConnectionState.astro';
       <ConnectionState id="sleep-connection" title="Connect Google Health" message="The dashboard is running, but Google Health is not connected or authorization expired. Restore the read-only connection to load this page." />
       <ApiError id="sleep-api-error" />
 
-      <header class="page-heading">
+      <header class="page-heading consumer-heading">
         <div>
-          <p class="eyebrow">Nightly records</p>
-          <h1>Sleep</h1>
-          <p>Duration and stage detail without scores, targets or medical interpretation.</p>
+          <h1 data-i18n="nav.sleep">Sleep</h1>
+          <p data-i18n="page.sleep.subtitle">Duration and stage detail without scores, targets or medical interpretation.</p>
         </div>
         <DateRange id="sleep-range" label="Sleep date range" value={7} />
       </header>
 
-      <section class="health-grid" aria-label="Sleep metrics">
-        <MetricCard id="sleep-duration" label="Asleep" domain="sleep" icon="sleep" />
-        <MetricCard id="sleep-period" label="Sleep period" domain="sleep" icon="sleep" />
-        <MetricCard id="sleep-awake" label="Awake" domain="sleep" icon="sleep" />
-        <MetricCard id="sleep-nights" label="Nights" domain="sleep" icon="sleep" />
+      <section class="sleep-overview" aria-label="Latest recorded night">
+        <article class="health-card sleep-primary-card domain-sleep">
+          <div class="glance-heading">
+            <div>
+              <h2 data-i18n="metric.asleep">Asleep</h2>
+              <p class="card-source" data-sleep-source>Google Health API</p>
+            </div>
+            <span class="unit-chip" data-sleep-date>latest night</span>
+          </div>
+          <div class="glance-value-row"><span class="glance-value" data-sleep-duration>—</span></div>
+          <p class="glance-meta" data-sleep-note>Recorded duration only; no quality score.</p>
+        </article>
+        <div class="sleep-fact-grid">
+          <article class="health-card sleep-fact-card">
+            <span data-i18n="metric.bedtime">Bedtime</span>
+            <strong data-sleep-bedtime>—</strong>
+          </article>
+          <article class="health-card sleep-fact-card">
+            <span data-i18n="metric.wake">Wake time</span>
+            <strong data-sleep-wake>—</strong>
+          </article>
+          <article class="health-card sleep-fact-card">
+            <span data-i18n="metric.awake">Awake</span>
+            <strong data-sleep-awake>—</strong>
+          </article>
+          <article class="health-card sleep-fact-card">
+            <span data-i18n="metric.nights">Nights</span>
+            <strong data-sleep-nights>—</strong>
+          </article>
+        </div>
       </section>
 
-      <div class="canvas-two-col wide-left">
-        <SleepStages id="sleep-stage-detail" title="Latest sleep stages" />
-        <TrendChart id="sleep-duration-chart" title="Duration by night" unit="minutes" domain="sleep" note="Minutes asleep for recorded nights only" />
+      <div class="sleep-visual-layout">
+        <SleepStages id="sleep-stage-detail" title="Latest sleep stages" titleKey="chart.sleep_stages" />
+        <TrendChart id="sleep-duration-chart" title="Duration by night" titleKey="chart.sleep_duration" unit="minutes" domain="sleep" note="Minutes asleep for recorded nights only" />
       </div>
 
-      <SummaryList id="sleep-recap" title="Sleep detail" note="UTC offsets and range context remain visible" />
+      <details class="secondary-details">
+        <summary data-i18n="details.range">Range details</summary>
+        <SummaryList id="sleep-recap" title="Sleep detail" note="UTC offsets and range context remain visible" />
+      </details>
     </main>
   </div>
 

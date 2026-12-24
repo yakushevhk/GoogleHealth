@@ -3,15 +3,16 @@
 interface Props {
   id: string;
   title: string;
+  titleKey?: string;
   note?: string;
 }
-const { id, title, note = '' } = Astro.props;
+const { id, title, titleKey = '', note = '' } = Astro.props;
 ---
 
 <section class="health-card summary-list-card" id={`${id}-card`}>
   <div class="section-heading">
     <div>
-      <h2>{title}</h2>
+      <h2 data-i18n={titleKey || undefined}>{title}</h2>
       {note && <p>{note}</p>}
     </div>
   </div>

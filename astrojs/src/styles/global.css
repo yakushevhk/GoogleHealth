@@ -13,21 +13,21 @@
   --surface: #ffffff;
   --surface-low: #eaf1eb;
   --surface-high: #f7faf7;
-  --outline: #d7e2da;
+  --outline: #dee6df;
   --outline-strong: #b9c9be;
-  --ink: #19251f;
-  --muted: #52635a;
+  --ink: #17251e;
+  --muted: #58645a;
   --faint: #708078;
-  --primary: #196b50;
+  --primary: #27674b;
   --primary-ink: #ffffff;
   --primary-container: #d4efe0;
-  --activity: #e0f2e6;
+  --activity: #ddf3e4;
   --activity-ink: #245b43;
-  --sleep: #eeeafb;
+  --sleep: #e7e1f7;
   --sleep-ink: #584889;
-  --vitals: #e4effa;
+  --vitals: #dfecfa;
   --vitals-ink: #345d85;
-  --fitness: #fbece0;
+  --fitness: #fbe8de;
   --fitness-ink: #8c5130;
   --danger: #8c3d35;
   --danger-surface: #f9e7e3;
@@ -2516,7 +2516,7 @@ button, input, select, textarea { font: inherit; }
 .canvas-two-col { align-items: start; }
 .stage-segment.stage-light,
 .stage-segment.stage-rem,
-.stage-segment.stage-awake { color: #19251f; }
+.stage-segment.stage-awake { color: #17251e; }
 .sleep-stage-note {
   margin: 0 0 8px;
   color: var(--muted);

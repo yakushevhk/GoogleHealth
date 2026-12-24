@@ -3,7 +3,6 @@ import {
   dateText,
   devices,
   endDateForPage,
-  freshness,
   hideApiError,
   isConnectionError,
   history,
@@ -18,7 +17,8 @@ import {
   setConnectionState,
   setMetric,
   showApiError,
-  sourceName,
+  connectionSource,
+  uiText,
   updateSyncStatus,
   type ChartRow,
 } from './core';
@@ -102,7 +102,7 @@ export function initHealthPage(): void {
     if (title) title.textContent = result.config.label;
     const chartCard = document.getElementById(`chart-card-${result.config.chartId}`);
     const chartTitle = chartCard?.querySelector('h2');
-    if (chartTitle) chartTitle.textContent = result.config.label;
+    if (chartTitle) chartTitle.textContent = uiText('Trend', 'Тренд');
     const unitChip = chartCard?.querySelector('.unit-chip');
     if (unitChip) unitChip.textContent = result.config.unit;
     renderTrendChart(result.config.chartId, result.rows, {
@@ -112,11 +112,11 @@ export function initHealthPage(): void {
     });
     const latest = [...result.rows].reverse().find((row) => row.value !== null && row.value !== undefined);
     renderSummaryList('health-detail-list', [
-      ['Metric', result.config.label],
-      ['Latest value', latest?.value === null || latest?.value === undefined ? 'No data' : `${numberText(latest.value, result.config.digits)} ${result.config.unit}`],
-      ['Latest date', latest?.label ?? 'No data'],
-      ['Missing/partial days', result.missingDays ? `${result.missingDays} of ${result.totalDays} days missing` : 'No missing days in returned series'],
-      ['Interpretation', 'Measurement series only; the dashboard does not score or diagnose health.'],
+      [uiText('Metric', 'Показатель'), result.config.label],
+      [uiText('Latest value', 'Последнее значение'), latest?.value === null || latest?.value === undefined ? uiText('No data', 'Нет данных') : `${numberText(latest.value, result.config.digits)} ${result.config.unit}`],
+      [uiText('Latest date', 'Последняя дата'), latest?.label ?? uiText('No data', 'Нет данных')],
+      [uiText('Missing/partial days', 'Пропущенные/частичные дни'), result.missingDays ? `${result.missingDays} ${uiText('of', 'из')} ${result.totalDays} ${uiText('days missing', 'дней отсутствует')}` : uiText('No missing days in returned series', 'Нет пропущенных дней в полученной серии')],
+      [uiText('Interpretation', 'Интерпретация'), uiText('Measurement series only; the dashboard does not score or diagnose health.', 'Только серия измерений; дашборд не оценивает и не диагностирует здоровье.')],
     ]);
     document.querySelectorAll<HTMLButtonElement>('#health-metric-tabs button').forEach((button) => {
       const selected = button.dataset.metric === activeKey;
@@ -124,7 +124,9 @@ export function initHealthPage(): void {
     });
   };
 
+  let loadSeq = 0;
   const load = async (): Promise<void> => {
+    const seq = ++loadSeq;
     const endDate = endDateForPage();
     const days = selectedRange('health-range', 7);
     hideApiError('health-api-error');
@@ -132,7 +134,7 @@ export function initHealthPage(): void {
     try {
       const deviceList = await devices().catch(() => []);
       const device = deviceList[0];
-      const source = `${sourceName(device)} · ${freshness(device)}`;
+      const source = connectionSource(device);
       const fetched = await Promise.all(VITALS.map(async (config): Promise<VitalResult> => {
         try {
           const body = await history(config.type, days, endDate);
@@ -159,6 +161,7 @@ export function initHealthPage(): void {
           };
         }
       }));
+      if (seq !== loadSeq) return;
       results = new Map(fetched.map((result) => [result.config.key, result]));
 
       for (const result of fetched) {
@@ -168,10 +171,10 @@ export function initHealthPage(): void {
           result.config.cardId,
           value === null || value === undefined ? null : numberText(value, result.config.digits),
           result.error
-            ? 'Metric request failed'
+            ? uiText('Metric request failed', 'Запрос показателя не удался')
             : value === null || value === undefined
-              ? 'No measurement in selected range'
-              : `${latest?.label ?? ''} · ${result.missingDays ? `${result.missingDays}/${result.totalDays} days missing` : 'complete returned series'}`,
+              ? uiText('No measurement in selected range', 'Нет измерения в выбранном диапазоне')
+              : `${latest?.label ?? ''} · ${result.missingDays ? `${result.missingDays}/${result.totalDays} ${uiText('days missing', 'дней отсутствует')}` : uiText('complete returned series', 'полная полученная серия')}`,
           source,
         );
       }
@@ -180,20 +183,21 @@ export function initHealthPage(): void {
       const available = fetched.filter((result) => result.rows.some((row) => row.value !== null && row.value !== undefined)).length;
       const failed = fetched.filter((result) => result.error).length;
       renderSummaryList('health-recap', [
-        ['Range', `${endDate} backwards ${days} day${days === 1 ? '' : 's'}`],
-        ['Metrics with data', `${available} of ${VITALS.length}`],
-        ['Metrics unavailable', failed ? `${failed} request${failed === 1 ? '' : 's'} failed` : 'None'],
-        ['Source', source],
-        ['Privacy', 'Vitals remain in this dashboard deployment; demo evidence uses synthetic data.'],
+        [uiText('Range', 'Диапазон'), `${endDate} backwards ${days} day${days === 1 ? '' : 's'}`],
+        [uiText('Metrics with data', 'Показатели с данными'), `${available} of ${VITALS.length}`],
+        [uiText('Metrics unavailable', 'Показатели недоступны'), failed ? `${failed} ${uiText(failed === 1 ? 'request failed' : 'requests failed', failed === 1 ? 'запрос не выполнен' : 'запросов не выполнено')}` : uiText('None', 'Нет')],
+        [uiText('Source', 'Источник'), source],
+        [uiText('Privacy', 'Конфиденциальность'), uiText('Vitals remain in this dashboard deployment; demo evidence uses synthetic data.', 'Показатели остаются в этом развёртывании; демонстрационные данные синтетические.')],
       ]);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      if (seq !== loadSeq) return;
       if (isConnectionError(message)) setConnectionState('health-connection', true, load);
       else showApiError('health-api-error', message, load);
-      for (const vital of VITALS) setMetric(vital.cardId, null, 'Unable to load data');
+      for (const vital of VITALS) setMetric(vital.cardId, null, uiText('Unable to load data', 'Не удалось загрузить данные'));
       renderSummaryList('health-recap', [
-        ['Status', 'Unable to load data'],
-        ['Interpretation', 'Measurement series only; the dashboard does not score or diagnose health.'],
+        [uiText('Status', 'Статус'), uiText('Unable to load data', 'Не удалось загрузить данные')],
+        [uiText('Interpretation', 'Интерпретация'), uiText('Measurement series only; the dashboard does not score or diagnose health.', 'Только серия измерений; дашборд не оценивает и не диагностирует здоровье.')],
       ]);
     }
   };

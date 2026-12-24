@@ -105,6 +105,12 @@ const navItems = [
       <button id="gh-settings-compact" class="tb-btn ghost-btn compact-toggle" type="button" data-i18n="settings.compact" aria-pressed="false">Compact mode</button>
       <button id="gh-settings-reset" class="tb-btn ghost-btn" type="button" data-i18n="settings.reset">Reset</button>
     </div>
+    <div class="mobile-overflow-controls" aria-label="Compact dashboard controls">
+      <a class="mobile-settings-link" href="/settings">Settings &amp; privacy</a>
+      <button class="tb-btn ghost-btn" type="button" data-mobile-proxy="#gh-lang-btn">Language</button>
+      <button class="tb-btn ghost-btn" type="button" data-mobile-proxy="#gh-refresh-btn">Refresh data</button>
+      <label class="mobile-auto-row"><input type="checkbox" id="gh-mobile-autorefresh" /> <span>Auto-refresh</span></label>
+    </div>
     <div class="settings-cards" id="gh-settings-cards">
       <label><input type="checkbox" data-card="vitals" checked /> <span data-i18n="settings.card.vitals">Vitals</span></label>
       <label><input type="checkbox" data-card="activity" checked /> <span data-i18n="settings.card.activity">Activity</span></label>
@@ -193,12 +199,6 @@ const navItems = [
   }
   $('#gh-settings-btn')?.addEventListener('click', (e) => {
     e.stopPropagation();
-    // Mobile has a four-item bottom nav by design; on consumer routes the
-    // top-bar gear is the compact route to the full settings/privacy page.
-    if (window.innerWidth <= 820 && page !== 'day' && page !== 'settings') {
-      window.location.href = '/settings';
-      return;
-    }
     const panel = $('#gh-settings-panel');
     const open = panel ? !panel.hidden : false;
     if (panel) panel.hidden = open;
@@ -212,6 +212,13 @@ const navItems = [
       panel.hidden = true;
       $('#gh-settings-btn')?.setAttribute('aria-expanded', 'false');
     }
+  });
+  $('#gh-settings-panel')?.addEventListener('click', (event) => {
+    const proxy = (event.target as Element).closest<HTMLElement>('[data-mobile-proxy]');
+    const selector = proxy?.dataset.mobileProxy;
+    if (!selector) return;
+    event.preventDefault();
+    document.querySelector<HTMLElement>(selector)?.click();
   });
   $('#gh-settings-cards')?.addEventListener('change', (e) => {
     const input = (e.target as HTMLInputElement | null);
@@ -249,7 +256,8 @@ const navItems = [
   const greetingEl = $('#gh-greeting');
   if (greetingEl) {
     const hour = new Date().getHours();
-    greetingEl.textContent = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+    const lang = currentLocale(window.localStorage.getItem(LANG_KEY), document.documentElement.lang);
+    greetingEl.textContent = hour < 12 ? t('greeting.morning', lang) : hour < 18 ? t('greeting.afternoon', lang) : t('greeting.evening', lang);
   }
   void loadIdentity();
   void loadStatus();
@@ -360,7 +368,14 @@ const navItems = [
         }, sec * 1000);
       }
     };
+    const mobileAuto = $('#gh-mobile-autorefresh') as HTMLInputElement | null;
+    if (mobileAuto) mobileAuto.checked = autoChk.checked;
+    mobileAuto?.addEventListener('change', () => {
+      autoChk.checked = mobileAuto.checked;
+      autoChk.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     autoChk.addEventListener('change', () => {
+      if (mobileAuto) mobileAuto.checked = autoChk.checked;
       updateSettings(window.localStorage, { refreshSec: autoChk.checked ? 60 : 0 });
       scheduleAuto();
     });
@@ -371,6 +386,7 @@ const navItems = [
     window.addEventListener('gh:settings', () => {
       const sec = readSettings(window.localStorage).refreshSec;
       autoChk.checked = sec > 0;
+      if (mobileAuto) mobileAuto.checked = autoChk.checked;
       $('#gh-auto-label')!.dataset.i18nSec = String(sec > 0 ? sec : 60);
       const autoLabel = $('#gh-auto-label');
       if (autoLabel) {

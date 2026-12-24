@@ -15,7 +15,7 @@ import sys
 import threading
 import time
 from copy import deepcopy
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -55,7 +55,7 @@ def scale_numbers(value, factor: float):
     if isinstance(value, bool) or value is None or isinstance(value, str):
         return value
     if isinstance(value, int):
-        return int(round(value * factor))
+        return round(value * factor)
     if isinstance(value, float):
         return round(value * factor, 3)
     if isinstance(value, list):
@@ -116,11 +116,11 @@ def in_requested_dates(point_date, query) -> bool:
 
 
 def utc_iso(moment: datetime) -> str:
-    return moment.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    return moment.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 def parse_iso(value: str) -> datetime:
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return datetime.fromisoformat(value)
 
 
 def synthetic_sleep_series() -> list:
@@ -137,13 +137,13 @@ def synthetic_sleep_series() -> list:
         base_end = parse_iso(interval["endTime"]) + timedelta(days=offset)
         base_minutes = sum(int(stage.get("minutes", 0)) for stage in sleep.get("stages", []))
         factor = factors[index]
-        total_minutes = max(240, int(round(base_minutes * factor)))
+        total_minutes = max(240, round(base_minutes * factor))
         ratio = total_minutes / max(1, base_minutes)
         cursor = base_end - timedelta(minutes=total_minutes)
         asleep = 0
         awake = 0
         for stage in sleep.get("stages", []):
-            minutes = max(1, int(round(int(stage.get("minutes", 0)) * ratio)))
+            minutes = max(1, round(int(stage.get("minutes", 0)) * ratio))
             start = cursor
             cursor += timedelta(minutes=minutes)
             stage["startTime"] = utc_iso(start)

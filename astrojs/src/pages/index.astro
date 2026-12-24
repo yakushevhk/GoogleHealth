@@ -5,9 +5,9 @@
  */
 export const prerender = false;
 import '../styles/global.css';
+import '../styles/health-canvas.css';
 import TopBar from '@components/TopBar.astro';
 import MetricCard from '@components/canvas/MetricCard.astro';
-import TrendChart from '@components/canvas/TrendChart.astro';
 import SleepStages from '@components/canvas/SleepStages.astro';
 import SummaryList from '@components/canvas/SummaryList.astro';
 import ConnectionState from '@components/canvas/ConnectionState.astro';
@@ -33,48 +33,68 @@ import ApiError from '@components/canvas/ApiError.astro';
       <ConnectionState id="today-connection" title="Connect Google Health" message="The dashboard is running, but Google Health is not connected or authorization expired. No measurements can be loaded until the read-only connection is restored." />
       <ApiError id="today-api-error" />
 
-      <section class="today-hero" aria-labelledby="today-title">
-        <div class="hero-copy">
-          <p class="eyebrow">Independent open-source dashboard</p>
-          <h1 id="today-title">Today</h1>
-          <p id="hero-date">Your recorded wellness data for the selected date.</p>
+      <header class="page-heading consumer-heading">
+        <div>
+          <h1 data-i18n="nav.today">Today</h1>
+          <p data-i18n="page.today.subtitle">Recorded wellness data for the selected date.</p>
         </div>
-        <div class="hero-card domain-activity">
-          <span class="metric-label">Steps</span>
-          <span class="metric-value" data-hero-steps>—</span>
-          <span class="metric-meta">Daily total from connected sources</span>
-        </div>
+      </header>
+
+      <section class="today-bento" aria-label="Daily activity and sleep glance">
+        <article class="health-card today-activity-card domain-activity" aria-labelledby="today-activity-title">
+          <div class="glance-heading">
+            <div>
+              <h2 id="today-activity-title" data-i18n="metric.steps">Steps</h2>
+              <p class="card-source" data-today-source>Google Health API</p>
+            </div>
+            <span class="unit-chip" data-i18n="range.7days">7 days</span>
+          </div>
+          <div class="glance-value-row">
+            <span class="glance-value" data-hero-steps>—</span>
+            <span class="metric-unit" data-i18n="unit.steps">steps</span>
+          </div>
+          <p class="glance-meta" data-hero-distance>Distance unavailable</p>
+          <div class="sparkline" id="today-step-sparkline" role="group" aria-label="Seven day steps sparkline"></div>
+          <output class="chart-exact-value compact-exact" aria-live="polite" data-i18n="chart.hover_steps">Hover or focus a point for exact steps.</output>
+        </article>
+
+        <article class="health-card today-sleep-card domain-sleep" aria-labelledby="today-sleep-title">
+          <div class="glance-heading">
+            <div>
+              <h2 id="today-sleep-title" data-i18n="metric.sleep">Sleep</h2>
+              <p class="card-source" data-today-sleep-source>Google Health API</p>
+            </div>
+          </div>
+          <div class="glance-value-row">
+            <span class="glance-value" data-hero-sleep>—</span>
+          </div>
+          <div class="sleep-glance-facts" aria-label="Recorded sleep period">
+            <span><b data-i18n="metric.bedtime">Bedtime</b><strong data-hero-bedtime>—</strong></span>
+            <span><b data-i18n="metric.wake">Wake time</b><strong data-hero-wake>—</strong></span>
+          </div>
+          <p class="glance-meta" data-hero-sleep-meta>No sleep session for this night</p>
+        </article>
       </section>
 
-      <section class="health-grid" aria-label="Quick metrics">
-        <MetricCard id="steps" label="Steps" unit="steps" domain="activity" icon="steps" />
-        <MetricCard id="activity" label="Active energy" unit="kcal" domain="fitness" icon="calories" />
-        <MetricCard id="sleep" label="Sleep" domain="sleep" icon="sleep" />
-        <MetricCard id="heart" label="Heart rate" unit="bpm avg" domain="vitals" icon="heart" />
+      <section class="health-grid secondary-metrics" aria-label="Quick metrics">
+        <MetricCard id="activity" label="Active energy" labelKey="metric.activity" unit="kcal" domain="fitness" icon="calories" compact />
+        <MetricCard id="heart" label="Heart rate" labelKey="metric.heart" unit="bpm avg" domain="vitals" icon="heart" compact />
+        <MetricCard id="distance" label="Distance" labelKey="metric.distance" unit="km" domain="fitness" icon="fitness" compact />
+        <MetricCard id="workouts" label="Workouts" labelKey="metric.workouts" domain="fitness" icon="fitness" compact />
       </section>
 
-      <div class="canvas-two-col">
-        <TrendChart id="today-steps" title="Steps trend" unit="steps" domain="activity" note="Trailing seven days ending on the selected date" />
-        <SleepStages id="today-sleep-stages" title="Latest sleep session" />
-      </div>
+      <SleepStages id="today-sleep-stages" title="Latest sleep session" titleKey="chart.sleep_session" />
 
-      <SummaryList id="today-recap" title="Daily recap" note="Dates, source freshness, units and privacy context" />
+      <details class="secondary-details">
+        <summary data-i18n="details.daily">Daily details</summary>
+        <SummaryList id="today-recap" title="Daily recap" note="Dates, source freshness, units and privacy context" />
+      </details>
     </main>
   </div>
 
   <script>
     import { initTodayPage } from '@lib/canvas/today';
     initTodayPage();
-  </script>
-  <script>
-    // Keep the hero synchronized with the steps tile without duplicating API work.
-    const observer = new MutationObserver(() => {
-      const tile = document.querySelector('[data-metric-card="steps"] [data-value]');
-      const hero = document.querySelector('[data-hero-steps]');
-      if (tile && hero) hero.textContent = tile.textContent;
-    });
-    const target = document.querySelector('[data-metric-card="steps"] [data-value]');
-    if (target) observer.observe(target, { childList: true, characterData: true, subtree: true });
   </script>
 </body>
 </html>

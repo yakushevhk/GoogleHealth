@@ -57,6 +57,10 @@ export function locale(): string {
   return typeof document !== 'undefined' && document.documentElement.lang?.startsWith('ru') ? 'ru-RU' : 'en-US';
 }
 
+export function uiText(en: string, ru: string): string {
+  return locale() === 'ru-RU' ? ru : en;
+}
+
 export function numberText(value: number | null | undefined, digits = 0): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '—';
   return new Intl.NumberFormat(locale(), {
@@ -89,13 +93,30 @@ export function minutesText(minutes: number | null | undefined): string {
   const rounded = Math.round(minutes);
   const hours = Math.floor(rounded / 60);
   const mins = rounded % 60;
-  if (!hours) return `${mins} min`;
+  const ru = locale() === 'ru-RU';
+  if (!hours) return ru ? `${mins} мин` : `${mins} min`;
+  if (ru) return mins ? `${hours} ч ${mins} мин` : `${hours} ч`;
   return mins ? `${hours} h ${mins} min` : `${hours} h`;
 }
 
 export function secondsText(seconds: number | null | undefined): string {
   if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return '—';
   return minutesText(seconds / 60);
+}
+
+export function stageText(type: string): string {
+  const normalized = type.toUpperCase();
+  const ru = locale() === 'ru-RU';
+  const names: Record<string, [string, string]> = {
+    AWAKE: ['Awake', 'бодрствование'],
+    REM: ['REM', 'БДГ'],
+    LIGHT: ['Light', 'лёгкий'],
+    DEEP: ['Deep', 'глубокий'],
+    ASLEEP: ['Asleep', 'сон'],
+    OUT_OF_BED: ['Out of bed', 'вне кровати'],
+  };
+  const pair = names[normalized] ?? [type.toLowerCase(), type.toLowerCase()];
+  return ru ? pair[1] : pair[0];
 }
 
 export function kilometers(millimeters: number | null | undefined): number | null {
@@ -193,6 +214,14 @@ export function sourceName(device?: PairedDevice): string {
   return device.deviceDisplayName ?? device.displayName ?? device.deviceVersion ?? (fallback || 'Google Health API');
 }
 
+/** Truthful account/source label: paired-device sync metadata is not proof
+ * that an individual measurement came from that device, so phrase it as API
+ * data plus latest paired-device sync rather than per-metric attribution. */
+export function connectionSource(device?: PairedDevice): string {
+  if (!device) return 'Google Health API · sync time unavailable';
+  return `Google Health API · ${freshness(device)}`;
+}
+
 export function setMetric(id: string, value: string | number | null, meta: string, source?: string): void {
   const card = document.querySelector<HTMLElement>(`[data-metric-card="${id}"]`);
   if (!card) return;
@@ -217,11 +246,11 @@ export function renderSummaryList(id: string, rows: [string, string][]): void {
   if (!host) return;
   host.innerHTML = rows.length
     ? rows.map(([term, value]) => `<div><dt>${esc(term)}</dt><dd>${esc(value)}</dd></div>`).join('')
-    : '<div><dt>No data</dt><dd>No measurements in this range</dd></div>';
+    : `<div><dt>${esc(uiText('No data', 'Нет данных'))}</dt><dd>${esc(uiText('No measurements in this range', 'Нет измерений в этом диапазоне'))}</dd></div>`;
 }
 
-export function chartEmpty(message = 'No measurements in this range'): string {
-  return `<div class="chart-empty" role="status"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 17h16M6 14l4-5 3 3 5-8"/><path d="M4 5v14h16"/></svg><strong>No data</strong><span>${esc(message)}</span></div>`;
+export function chartEmpty(message = uiText('No measurements in this range', 'Нет измерений в этом диапазоне')): string {
+  return `<div class="chart-empty" role="status"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 17h16M6 14l4-5 3 3 5-8"/><path d="M4 5v14h16"/></svg><strong>${esc(uiText('No data', 'Нет данных'))}</strong><span>${esc(message)}</span></div>`;
 }
 
 export interface ChartRow {
@@ -253,6 +282,38 @@ export function trendScale(values: number[]): { min: number; max: number } {
   return { min, max };
 }
 
+function bindExactChartValues(host: HTMLElement): void {
+  const scope = host.closest('section, article');
+  const output = scope?.querySelector<HTMLOutputElement>('.chart-exact-value');
+  if (!output) return;
+  const idle = output.dataset.idle ?? output.textContent ?? '';
+  output.dataset.idle = idle;
+  for (const point of host.querySelectorAll<SVGElement>('[aria-label]')) {
+    const exact = point.getAttribute('aria-label') ?? '';
+    const show = (): void => { output.textContent = exact; };
+    const clear = (): void => { output.textContent = idle; };
+    point.addEventListener('mouseenter', show);
+    point.addEventListener('focus', show);
+    point.addEventListener('focusin', show);
+    point.addEventListener('mouseleave', clear);
+    point.addEventListener('blur', clear);
+    point.addEventListener('focusout', clear);
+  }
+}
+
+function renderSleepStageTable(id: string, rows: { stage: string; start: string; end: string; minutes: number | null }[]): void {
+  const details = document.getElementById(`${id}-data`);
+  const wrap = details?.querySelector<HTMLElement>('.table-wrap');
+  if (!details || !wrap) return;
+  if (!rows.length) {
+    details.setAttribute('hidden', '');
+    wrap.innerHTML = '';
+    return;
+  }
+  details.removeAttribute('hidden');
+  wrap.innerHTML = `<table><thead><tr><th>${esc(uiText('Stage', 'Стадия'))}</th><th>${esc(uiText('Start', 'Начало'))}</th><th>${esc(uiText('End', 'Конец'))}</th><th>${esc(uiText('Minutes', 'Минуты'))}</th></tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(row.stage)}</td><td>${esc(row.start)}</td><td>${esc(row.end)}</td><td>${esc(row.minutes === null ? uiText('No data', 'Нет данных') : String(Math.round(row.minutes)))}</td></tr>`).join('')}</tbody></table>`;
+}
+
 export function renderTrendChart(id: string, rows: ChartRow[], options: { unit: string; color: string; digits?: number }): void {
   const host = document.getElementById(`chart-${id}`);
   const details = document.getElementById(`chart-data-${id}`);
@@ -265,8 +326,9 @@ export function renderTrendChart(id: string, rows: ChartRow[], options: { unit: 
     return;
   }
 
-  const width = 640;
-  const height = 220;
+  const narrow = host.clientWidth > 0 && host.clientWidth < 430;
+  const width = narrow ? 380 : 640;
+  const height = narrow ? 236 : 220;
   const left = 48;
   const right = 16;
   const top = 18;
@@ -281,22 +343,60 @@ export function renderTrendChart(id: string, rows: ChartRow[], options: { unit: 
     const value = max - (line / 2) * (max - min);
     return `<line x1="${left}" x2="${width - right}" y1="${yy}" y2="${yy}" class="chart-grid"/><text x="${left - 8}" y="${yy + 4}" text-anchor="end" class="chart-axis-label">${esc(numberText(value, options.digits ?? 0))}</text>`;
   }).join('');
-  const circles = valid.map((row, index) => `<circle cx="${x(index)}" cy="${y(row.value)}" r="4" class="chart-point"/>`).join('');
+  const circles = valid.map((row, index) => {
+    const exact = `${row.label}: ${numberText(row.value, options.digits ?? 0)} ${options.unit}`;
+    return `<circle cx="${x(index)}" cy="${y(row.value)}" r="4.5" class="chart-point" tabindex="0" role="img" aria-label="${esc(exact)}"><title>${esc(exact)}</title></circle>`;
+  }).join('');
   const first = esc(valid[0].label);
   const last = esc(valid[valid.length - 1].label);
   const xLabels = valid.length === 1
     ? `<text x="${left + (width - left - right) / 2}" y="${height - 10}" text-anchor="middle" class="chart-axis-label">${first}</text>`
     : `<text x="${left}" y="${height - 10}" class="chart-axis-label">${first}</text><text x="${width - right}" y="${height - 10}" text-anchor="end" class="chart-axis-label">${last}</text>`;
-  host.innerHTML = `<svg class="trend-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true" style="--chart-color:${esc(options.color)}">${grid}<path d="${path}" class="chart-line"/>${circles}${xLabels}</svg>`;
+  host.innerHTML = `<svg class="trend-svg" viewBox="0 0 ${width} ${height}" style="--chart-color:${esc(options.color)}">${grid}<path d="${path}" class="chart-line"/>${circles}${xLabels}</svg>`;
+  bindExactChartValues(host);
   host.setAttribute('aria-label', `${valid.length} measurements, unit ${options.unit}`);
 
   if (details) {
     const wrap = details.querySelector('.table-wrap');
     if (wrap) {
-      wrap.innerHTML = `<table><thead><tr><th>Date</th><th>Value (${esc(options.unit)})</th></tr></thead><tbody>${valid.map((row) => `<tr><td>${esc(row.label)}</td><td>${esc(numberText(row.value, options.digits ?? 0))}</td></tr>`).join('')}</tbody></table>`;
+      wrap.innerHTML = `<table><thead><tr><th>${esc(uiText('Date', 'Дата'))}</th><th>${esc(uiText('Value', 'Значение'))} (${esc(options.unit)})</th></tr></thead><tbody>${valid.map((row) => `<tr><td>${esc(row.label)}</td><td>${esc(numberText(row.value, options.digits ?? 0))}</td></tr>`).join('')}</tbody></table>`;
     }
     details.hidden = false;
   }
+}
+
+
+/** Compact actual-data sparkline for glance surfaces. Unlike a decorative
+ * placeholder, every point exposes its exact measured value on hover/focus. */
+export function renderSparkline(id: string, rows: ChartRow[], options: { unit: string; color: string; digits?: number }): void {
+  const host = document.getElementById(id);
+  if (!host) return;
+  const valid = rows.filter((row): row is { label: string; value: number } => row.value !== null && row.value !== undefined && Number.isFinite(row.value));
+  if (!valid.length) {
+    host.innerHTML = `<span class="sparkline-empty">${esc(uiText('No measurements', 'Нет измерений'))}</span>`;
+    host.setAttribute('aria-label', `No ${options.unit} measurements`);
+    return;
+  }
+  const width = 300;
+  const height = 72;
+  const left = 14;
+  const right = 12;
+  const top = 12;
+  const bottom = 18;
+  const values = valid.map((row) => row.value);
+  let min = Math.min(...values);
+  let max = Math.max(...values);
+  if (min === max) { min -= 1; max += 1; }
+  const x = (index: number) => left + (valid.length === 1 ? (width - left - right) / 2 : (index / (valid.length - 1)) * (width - left - right));
+  const y = (value: number) => top + (1 - (value - min) / (max - min)) * (height - top - bottom);
+  const path = valid.map((row, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)},${y(row.value).toFixed(1)}`).join(' ');
+  const points = valid.map((row, index) => {
+    const exact = `${row.label}: ${numberText(row.value, options.digits ?? 0)} ${options.unit}`;
+    return `<circle cx="${x(index)}" cy="${y(row.value)}" r="4" class="chart-point" tabindex="0" role="img" aria-label="${esc(exact)}"><title>${esc(exact)}</title></circle>`;
+  }).join('');
+  host.innerHTML = `<svg class="sparkline-svg" viewBox="0 0 ${width} ${height}" style="--chart-color:${esc(options.color)}"><path d="${path}" class="chart-line"/>${points}</svg>`;
+  bindExactChartValues(host);
+  host.setAttribute('aria-label', `${valid.length} measurements, unit ${options.unit}`);
 }
 
 export function renderSleepStages(id: string, session: SleepHistorySession | null | undefined): void {
@@ -304,7 +404,8 @@ export function renderSleepStages(id: string, session: SleepHistorySession | nul
   const summaryHost = document.getElementById(`${id}-summary`);
   if (!host) return;
   if (!session) {
-    host.innerHTML = chartEmpty('No sleep session in this range');
+    host.innerHTML = chartEmpty(uiText('No sleep session in this range', 'Нет записи сна в этом диапазоне'));
+    renderSleepStageTable(id, []);
     if (summaryHost) summaryHost.innerHTML = '';
     return;
   }
@@ -316,9 +417,10 @@ export function renderSleepStages(id: string, session: SleepHistorySession | nul
     .filter((stage) => Number.isFinite(stage.startMs) && Number.isFinite(stage.endMs) && stage.endMs > stage.startMs)
     .sort((a, b) => a.startMs - b.startMs);
   const asleep = session.asleepMinutes ?? parseNumber(session.summary?.minutesAsleep);
-  const inPeriod = session.minutesInSleepPeriod ?? parseNumber(session.summary?.minutesInSleepPeriod) ?? (session.seconds ? session.seconds / 60 : null);
+  const inPeriod = session.minutesInSleepPeriod ?? parseNumber(session.summary?.minutesInSleepPeriod) ?? (typeof session.seconds === 'number' ? session.seconds / 60 : null);
   if (summaryHost) {
-    summaryHost.innerHTML = `<span><strong>${esc(minutesText(asleep))}</strong> asleep</span><span>${esc(timeText(session.start))}–${esc(timeText(session.end))}</span><span>${esc(minutesText(inPeriod))} in sleep period</span>`;
+    const ru = locale() === 'ru-RU';
+    summaryHost.innerHTML = `<span><strong>${esc(minutesText(asleep))}</strong> ${ru ? 'сон' : 'asleep'}</span><span>${esc(timeText(session.start))}–${esc(timeText(session.end))}</span><span>${esc(minutesText(inPeriod))} ${ru ? 'в периоде сна' : 'in sleep period'}</span>`;
   }
 
   if (!stages.length) {
@@ -330,15 +432,23 @@ export function renderSleepStages(id: string, session: SleepHistorySession | nul
       .filter((stage) => parseNumber(stage.minutes) !== null);
     const parts = session.stagesSummary ?? compactStages;
     if (!parts.length) {
-      host.innerHTML = chartEmpty('Sleep stage detail is unavailable for this session');
+      host.innerHTML = chartEmpty(uiText('Sleep stage detail is unavailable for this session', 'Детали стадий сна недоступны для этой записи'));
+      renderSleepStageTable(id, []);
       return;
     }
     const total = parts.reduce((sum, part) => sum + (parseNumber(part.minutes) ?? 0), 0);
     if (!total) {
-      host.innerHTML = chartEmpty('Sleep stage detail is unavailable for this session');
+      host.innerHTML = chartEmpty(uiText('Sleep stage detail is unavailable for this session', 'Детали стадий сна недоступны для этой записи'));
+      renderSleepStageTable(id, []);
       return;
     }
     let offset = 0;
+    renderSleepStageTable(id, parts.map((part) => ({
+      stage: stageText(part.type),
+      start: uiText('Unavailable in source summary', 'Недоступно в сводке источника'),
+      end: uiText('Unavailable in source summary', 'Недоступно в сводке источника'),
+      minutes: parseNumber(part.minutes),
+    })));
     host.innerHTML = `<p class="sleep-stage-note">Stage timing detail is unavailable; the bar shows recorded duration composition.</p><div class="stage-stack">${parts.map((part) => {
       const minutes = parseNumber(part.minutes) ?? 0;
       const widthPercent = (minutes / total) * 100;
@@ -352,8 +462,9 @@ export function renderSleepStages(id: string, session: SleepHistorySession | nul
 
   const startMs = stages[0].startMs;
   const endMs = stages[stages.length - 1].endMs;
-  const width = 760;
-  const height = 180;
+  const narrow = host.clientWidth > 0 && host.clientWidth < 430;
+  const width = narrow ? 390 : 760;
+  const height = narrow ? 204 : 180;
   const left = 46;
   const right = 12;
   const top = 16;
@@ -363,11 +474,23 @@ export function renderSleepStages(id: string, session: SleepHistorySession | nul
   const segments = stages.map((stage) => {
     const y = yFor(stage.type);
     const cls = stageClass[stage.type] ?? 'light';
-    return `<rect x="${x(stage.startMs).toFixed(1)}" y="${y}" width="${Math.max(1.5, x(stage.endMs) - x(stage.startMs)).toFixed(1)}" height="22" rx="5" class="hypno-segment hypno-${cls}"/>`;
+    const minutes = Math.round((stage.endMs - stage.startMs) / 60000);
+    const exact = `${stageText(stage.type)} · ${timeText(new Date(stage.startMs).toISOString())}–${timeText(new Date(stage.endMs).toISOString())} · ${minutesText(minutes)}`;
+    return `<rect x="${x(stage.startMs).toFixed(1)}" y="${y}" width="${Math.max(1.5, x(stage.endMs) - x(stage.startMs)).toFixed(1)}" height="22" rx="5" class="hypno-segment hypno-${cls}" tabindex="0" role="img" aria-label="${esc(exact)}"><title>${esc(exact)}</title></rect>`;
   }).join('');
-  const labels = ['Awake', 'REM', 'Light', 'Deep'].map((label, index) => `<text x="${left - 8}" y="${top + index * rowHeight + 15}" text-anchor="end" class="chart-axis-label">${label}</text>`).join('');
+  const labels = ['AWAKE', 'REM', 'LIGHT', 'DEEP'].map((type, index) => {
+    const label = stageText(type);
+    return `<text x="${left - 8}" y="${top + index * rowHeight + 15}" text-anchor="end" class="chart-axis-label">${label}</text>`;
+  }).join('');
   const times = [startMs, startMs + (endMs - startMs) / 2, endMs].map((time, index) => `<text x="${index === 0 ? left : index === 2 ? width - right : left + (width - left - right) / 2}" y="${height - 10}" text-anchor="${index === 0 ? 'start' : index === 2 ? 'end' : 'middle'}" class="chart-axis-label">${esc(timeText(new Date(time).toISOString()))}</text>`).join('');
-  host.innerHTML = `<svg class="hypnogram-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">${labels}${segments}${times}</svg>`;
+  renderSleepStageTable(id, stages.map((stage) => ({
+    stage: stageText(stage.type),
+    start: timeText(new Date(stage.startMs).toISOString()),
+    end: timeText(new Date(stage.endMs).toISOString()),
+    minutes: (stage.endMs - stage.startMs) / 60000,
+  })));
+  host.innerHTML = `<svg class="hypnogram-svg" viewBox="0 0 ${width} ${height}">${labels}${segments}${times}</svg>`;
+  bindExactChartValues(host);
 }
 
 export function installRadioArrowKeys(host: HTMLElement): void {

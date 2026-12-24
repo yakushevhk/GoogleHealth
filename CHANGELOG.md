@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New dashboard component system covering metric cards, trend charts, sleep stages, segmented date ranges, source tags, summary lists, empty charts, skeleton loading, connection state, and explicit API error recovery
 - Dashboard demo fixtures now generate deterministic multi-day synthetic step, workout, sleep-stage and vital series for reproducible visual validation; documentation screenshots and a silent walkthrough use only fictional synthetic data
 - Dashboard browser validation evidence in `docs/redesign-validation.md`, including before/after evidence, responsive/theme/state captures, axe/Lighthouse results, interaction/date/time-zone checks, and exact test totals
+- Composition polish from design review: asymmetric Today activity/sleep bento, compact adaptive metric tiles, duration-first Sleep/Fitness/Health hierarchy, wrapping Health metric selector, flattened drill-in detail, scoped `health-canvas.css`, expanded English/Russian consumer labels, and mobile overflow settings controls
+- Dashboard correctness hardening: no duplicated hero observer, neutral source wording that does not misattribute measurements to the first paired device, null-safe numeric-zero handling, exact keyboard/hover chart values, and stale async response guards when dates/ranges change quickly
 
 #### Public onboarding, isolated demo, and release validation
 - Unified five-minute quickstart in `START.md`, truthful full/partial implementation matrix, copy-paste stdio/HTTP configuration, secret-free `.env.example`, and optional read-only live-OAuth guidance

@@ -2,6 +2,7 @@
 /** Health — vital measurement drill-in with missing/partial range flags. */
 export const prerender = false;
 import '../styles/global.css';
+import '../styles/health-canvas.css';
 import TopBar from '@components/TopBar.astro';
 import MetricCard from '@components/canvas/MetricCard.astro';
 import TrendChart from '@components/canvas/TrendChart.astro';
@@ -32,31 +33,29 @@ import ConnectionState from '@components/canvas/ConnectionState.astro';
 
       <header class="page-heading">
         <div>
-          <p class="eyebrow">Measurements</p>
-          <h1>Health</h1>
-          <p>Vitals and body measurements returned by connected sources; no diagnosis or health scoring.</p>
+          <h1 data-i18n="nav.health">Health</h1>
+          <p data-i18n="page.health.subtitle">Vitals and body measurements returned by connected sources; no diagnosis or health scoring.</p>
         </div>
         <DateRange id="health-range" label="Health date range" value={7} />
       </header>
 
       <section class="health-grid" aria-label="Vital metrics">
-        <MetricCard id="resting-hr" label="Resting HR" unit="bpm" domain="vitals" icon="heart" />
-        <MetricCard id="hrv" label="HRV" unit="ms" domain="vitals" icon="activity" />
-        <MetricCard id="spo2" label="SpO₂" unit="%" domain="vitals" icon="oxygen" />
-        <MetricCard id="weight" label="Weight" unit="kg" domain="vitals" icon="weight" />
+        <MetricCard id="resting-hr" label="Resting HR" labelKey="metric.resting_hr" unit="bpm" domain="vitals" icon="heart" compact />
+        <MetricCard id="hrv" label="HRV" labelKey="metric.hrv" unit="ms" domain="vitals" icon="activity" compact />
+        <MetricCard id="spo2" label="SpO₂" labelKey="metric.spo2" unit="%" domain="vitals" icon="oxygen" compact />
+        <MetricCard id="weight" label="Weight" labelKey="metric.weight" unit="kg" domain="vitals" icon="weight" compact />
       </section>
 
       <section class="health-card metric-detail-card" aria-labelledby="health-detail-title">
         <div class="section-heading detail-heading">
           <div>
-            <p class="eyebrow">Metric detail</p>
-            <h2 id="health-detail-title">Resting heart rate</h2>
+            <h2 id="health-detail-title" data-i18n="chart.vitals_detail">Metric detail</h2>
           </div>
           <div class="date-range metric-tabs" id="health-metric-tabs" role="radiogroup" aria-label="Choose vital metric">
-            <button class="chip" type="button" role="radio" aria-checked="true" data-metric="resting-hr">Resting HR</button>
-            <button class="chip" type="button" role="radio" aria-checked="false" data-metric="hrv">HRV</button>
-            <button class="chip" type="button" role="radio" aria-checked="false" data-metric="spo2">SpO₂</button>
-            <button class="chip" type="button" role="radio" aria-checked="false" data-metric="weight">Weight</button>
+            <button class="chip" type="button" role="radio" aria-checked="true" data-metric="resting-hr"><span data-i18n="metric.resting_hr">Resting HR</span></button>
+            <button class="chip" type="button" role="radio" aria-checked="false" data-metric="hrv"><span data-i18n="metric.hrv">HRV</span></button>
+            <button class="chip" type="button" role="radio" aria-checked="false" data-metric="spo2"><span data-i18n="metric.spo2">SpO₂</span></button>
+            <button class="chip" type="button" role="radio" aria-checked="false" data-metric="weight"><span data-i18n="metric.weight">Weight</span></button>
           </div>
         </div>
         <div class="detail-grid">
@@ -65,7 +64,10 @@ import ConnectionState from '@components/canvas/ConnectionState.astro';
         </div>
       </section>
 
-      <SummaryList id="health-recap" title="Vitals recap" note="Missing data is explicit and partial ranges are flagged" />
+      <details class="secondary-details">
+        <summary data-i18n="details.vitals">Vitals recap</summary>
+        <SummaryList id="health-recap" title="Vitals recap" note="Missing data is explicit and partial ranges are flagged" />
+      </details>
     </main>
   </div>
 

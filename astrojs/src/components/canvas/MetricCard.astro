@@ -13,9 +13,12 @@ interface Props {
   domain?: 'activity' | 'sleep' | 'vitals' | 'fitness' | 'neutral';
   icon?: 'steps' | 'heart' | 'sleep' | 'activity' | 'fitness' | 'weight' | 'oxygen' | 'temperature' | 'calories';
   hero?: boolean;
+  compact?: boolean;
+  labelKey?: string;
+  showSource?: boolean;
   source?: string;
 }
-const { id, label, unit = '', domain = 'neutral', icon = 'activity', hero = false, source = 'Google Health API' } = Astro.props;
+const { id, label, unit = '', domain = 'neutral', icon = 'activity', hero = false, compact = false, labelKey = '', showSource = false, source = 'Google Health API' } = Astro.props;
 
 const icons: Record<string, string> = {
   steps: '<path d="M8 4c2 0 3 2 3 5s-1 6-3 6-3-2-3-5 1-6 3-6Zm8 5c2 0 3 2 3 5s-1 6-3 6-3-2-3-5 1-6 3-6Z"/><path d="M6 17c2 1 4 1 6 0M12 22c2 1 4 1 6 0"/>',
@@ -30,14 +33,14 @@ const icons: Record<string, string> = {
 };
 ---
 
-<article class:list={['health-card', 'metric-card', `domain-${domain}`, { 'metric-hero': hero }]} id={`metric-${id}`} data-metric-card={id}>
+<article class:list={['health-card', 'metric-card', `domain-${domain}`, { 'metric-hero': hero, 'metric-compact': compact }]} id={`metric-${id}`} data-metric-card={id}>
   <div class="metric-heading">
     <span class="metric-icon" aria-hidden="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" set:html={icons[icon]} />
     </span>
     <div>
-      <h2 class="metric-label">{label}</h2>
-      <p class="metric-source" data-source>{source}</p>
+      <h2 class="metric-label" data-i18n={labelKey || undefined}>{label}</h2>
+      {showSource && <p class="metric-source" data-source>{source}</p>}
     </div>
   </div>
   <div class="metric-value-row">

@@ -1,30 +1,23 @@
 # Documentation Assets
 
-This directory contains the repository logo and README screenshots.
+This directory contains the repository logo, README screenshots, state captures, and the silent Health Canvas walkthrough.
 
 ## Screenshot policy
 
-The dashboard screenshots intentionally use deterministic synthetic health data, not a real person's Google account. They are documentation fixtures and must not be treated as evidence of live Google API behavior.
+Dashboard screenshots intentionally use deterministic fictional health data from `demo/synthetic-fixtures.json` through `scripts/mock-google-health.py`; they are not a real person's Google account, patient data, or evidence of live Google API behavior.
 
-When updating the UI, retake desktop and mobile screenshots together so the README does not mix old and new visual states. Use the deterministic capture harness against a running production build:
+When updating the UI, retake desktop and mobile screenshots together so the README does not mix old and new visual states. Current evidence was captured against a production `astrojs` build running on loopback with the authenticated synthetic mock. The browser harness uses Chrome DevTools Protocol only for viewport/theme/input/capture control; it never uses Google credentials or live health data.
 
-```bash
-# terminal 1 — from the repository root
-cd astrojs && npm run build && HOST=127.0.0.1 PORT=4321 node server.mjs
+Minimum refresh set:
 
-# terminal 2 — from the repository root
-node scripts/capture-dashboard-screenshots.mjs
-```
+- Today, Fitness, Sleep, Health desktop and mobile
+- Health metric-detail drill-in
+- 320px responsive captures
+- forced dark-theme captures
+- setup, loading, empty, zero-vs-missing, and disconnected/error states
+- before/after contact sheet and silent walkthrough
 
-The harness intercepts only browser `/api/*` calls through CDP; it never uses Google credentials or live health data. Check at minimum:
-
-- overview desktop
-- overview mobile
-- trends desktop
-- zones desktop
-- inspector desktop
-
-Keep images reasonably compressed; these files are loaded by GitHub README viewers.
+Keep images reasonably compressed; these files are loaded by GitHub README viewers. Exact validation results and limitations are documented in [`../redesign-validation.md`](../redesign-validation.md).
 
 ## Logo usage
 
