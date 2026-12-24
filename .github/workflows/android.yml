@@ -21,7 +21,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK components
+        run: |
+          sdkmanager="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then
+            sdkmanager="$(find "${ANDROID_HOME}/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort | head -1)"
+          fi
+          yes | "$sdkmanager" --licenses >/dev/null
+          "$sdkmanager" "platforms;android-34" "build-tools;34.0.0" >/dev/null
       - name: Validate synthetic fixture contract
         working-directory: android
         run: python3 tools/check_fixture_contract.py
