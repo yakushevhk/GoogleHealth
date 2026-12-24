@@ -2,7 +2,10 @@ package dev.yakushevhk.healthcanvas.data
 
 import java.io.InputStream
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 object FixtureCodec {
@@ -62,11 +65,17 @@ class SyntheticFixtureRepository(
         delay(latencyMillis)
         if (token != generation.get()) return LoadResult.Stale
         if (mode == FixtureMode.ERROR) return LoadResult.Failure("synthetic fixture error state")
-        return runCatching {
-            val base = cached ?: openAsset().bufferedReader().use { it.readText() }.let(FixtureCodec::parse).also { cached = it }
-            if (!base.synthetic) error("fixture is not marked synthetic")
-            LoadResult.Success(FixtureCodec.transform(base, mode))
-        }.getOrElse { LoadResult.Failure(it.message ?: "fixture parse failure") }
+        return withContext(Dispatchers.IO) {
+            try {
+                val base = cached ?: openAsset().bufferedReader().use { it.readText() }.let(FixtureCodec::parse).also { cached = it }
+                if (!base.synthetic) error("fixture is not marked synthetic")
+                if (token != generation.get()) LoadResult.Stale else LoadResult.Success(FixtureCodec.transform(base, mode))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                LoadResult.Failure(error.message ?: "fixture parse failure")
+            }
+        }
     }
 }
 

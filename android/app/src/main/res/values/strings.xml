@@ -99,7 +99,7 @@
     <string name="recorded_distance">Recorded distance</string>
     <string name="no_recorded_workout">No recorded workout</string>
     <string name="exact_values">Exact values</string>
-    <string name="reduce_motion_note">Transitions are limited to 120–200 ms.</string>
+    <string name="reduce_motion_note">No custom whole-screen transition is used; component motion follows system reduced-motion settings.</string>
     <string name="date_label">Selected date</string>
     <string name="day_count_day">1 day</string>
     <string name="day_count_week">7 days</string>
@@ -116,4 +116,12 @@
     <string name="unit_min">min</string>
     <string name="bpm">bpm</string>
     <string name="fixture_mode_label">Mode</string>
+    <string name="partial_aggregate_note">Partial: measured in %1$d of %2$d workouts</string>
+    <string name="chart_coverage">%1$d/%2$d measured · %3$d missing · %4$d outside coverage</string>
+    <string name="show_exact_values">Show exact values</string>
+    <string name="hide_exact_values">Hide exact values</string>
+    <string name="outside_coverage">Outside fixture coverage</string>
+    <string name="missing_day">Missing day</string>
+    <string name="source_time_note">Times use the recorded source UTC offset when present; otherwise the device time zone.</string>
+    <string name="settings_error">Settings could not be saved locally; the visible selection may not persist.</string>
 </resources>

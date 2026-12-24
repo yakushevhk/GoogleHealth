@@ -99,7 +99,7 @@
     <string name="recorded_distance">Записанная дистанция</string>
     <string name="no_recorded_workout">Нет записанной тренировки</string>
     <string name="exact_values">Точные значения</string>
-    <string name="reduce_motion_note">Переходы ограничены 120–200 мс.</string>
+    <string name="reduce_motion_note">Нет собственного полноэкранного перехода; движение компонентов следует системной настройке reduced motion.</string>
     <string name="date_label">Выбранная дата</string>
     <string name="day_count_day">1 день</string>
     <string name="day_count_week">7 дней</string>
@@ -116,4 +116,12 @@
     <string name="unit_min">мин</string>
     <string name="bpm">уд/мин</string>
     <string name="fixture_mode_label">Режим</string>
+    <string name="partial_aggregate_note">Частично: измерено у %1$d из %2$d тренировок</string>
+    <string name="chart_coverage">%1$d/%2$d измерено · нет %3$d · вне покрытия %4$d</string>
+    <string name="show_exact_values">Показать точные значения</string>
+    <string name="hide_exact_values">Скрыть точные значения</string>
+    <string name="outside_coverage">Вне покрытия набора</string>
+    <string name="missing_day">День отсутствует</string>
+    <string name="source_time_note">Время использует записанный UTC-offset источника, если он есть; иначе — часовой пояс устройства.</string>
+    <string name="settings_error">Настройки не удалось сохранить локально; видимый выбор может не восстановиться.</string>
 </resources>

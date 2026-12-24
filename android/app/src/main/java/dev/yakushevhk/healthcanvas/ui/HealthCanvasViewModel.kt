@@ -17,15 +17,22 @@ import dev.yakushevhk.healthcanvas.data.SyntheticFixtureRepository
 import dev.yakushevhk.healthcanvas.data.ThemeMode
 import dev.yakushevhk.healthcanvas.data.UnitSystem
 import dev.yakushevhk.healthcanvas.data.UserSelection
-import dev.yakushevhk.healthcanvas.data.selectedDay
+import dev.yakushevhk.healthcanvas.data.fixtureEndDate
+import dev.yakushevhk.healthcanvas.data.fixtureStartDate
+import dev.yakushevhk.healthcanvas.data.isDateWithinFixtureBounds
 import dev.yakushevhk.healthcanvas.data.rangeDays
+import dev.yakushevhk.healthcanvas.data.selectedDay
+import dev.yakushevhk.healthcanvas.data.shiftedDateWithinFixture
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class FixtureLoadState(
     val loading: Boolean = true,
@@ -36,11 +43,14 @@ data class FixtureLoadState(
 data class HealthCanvasUiState(
     val loading: Boolean = true,
     val error: String? = null,
+    val settingsError: String? = null,
     val fixture: DemoFixture? = null,
     val selectedDate: String = "",
     val selectedDay: DemoDay? = null,
     val range: RangeDays = RangeDays.WEEK,
     val rangedDays: List<DemoDay> = emptyList(),
+    val minDate: String? = null,
+    val maxDate: String? = null,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val locale: LocaleOption = LocaleOption.SYSTEM,
     val units: UnitSystem = UnitSystem.METRIC,
@@ -54,22 +64,38 @@ class HealthCanvasViewModel @JvmOverloads constructor(
 ) : AndroidViewModel(application) {
     private val selectionState = MutableStateFlow(UserSelection())
     private val fixtureLoadState = MutableStateFlow(FixtureLoadState())
+    private val settingsErrorState = MutableStateFlow<String?>(null)
+    private val selectionWriteMutex = Mutex()
     private var appliedLocale: LocaleOption? = null
+    private var loadedFixtureMode: FixtureMode? = null
 
-    val uiState: StateFlow<HealthCanvasUiState> = combine(selectionState, fixtureLoadState) { selection, load ->
+    val uiState: StateFlow<HealthCanvasUiState> = combine(
+        selectionState,
+        fixtureLoadState,
+        settingsErrorState,
+    ) { selection, load, settingsError ->
         val fixture = load.fixture
+        val minDate = fixture?.let(::fixtureStartDate)
+        val maxDate = fixture?.let(::fixtureEndDate)
         val fallbackDate = fixture?.baseDate ?: LocalDate.now().toString()
-        val date = selection.date?.takeIf { candidate ->
-            fixture?.days?.any { it.date == candidate } != false
+        val selected = selection.date?.takeIf { candidate ->
+            if (fixture == null || fixture.days.isEmpty()) {
+                candidate == fallbackDate
+            } else {
+                isDateWithinFixtureBounds(fixture, candidate)
+            }
         } ?: fallbackDate
         HealthCanvasUiState(
             loading = load.loading,
             error = load.error,
+            settingsError = settingsError,
             fixture = fixture,
-            selectedDate = date,
-            selectedDay = fixture?.let { selectedDay(it, date) },
+            selectedDate = selected,
+            selectedDay = fixture?.let { selectedDay(it, selected) },
             range = selection.range,
-            rangedDays = fixture?.let { rangeDays(it, date, selection.range) }.orEmpty(),
+            rangedDays = fixture?.let { rangeDays(it, selected, selection.range) }.orEmpty(),
+            minDate = minDate,
+            maxDate = maxDate,
             theme = selection.theme,
             locale = selection.locale,
             units = selection.units,
@@ -79,12 +105,17 @@ class HealthCanvasViewModel @JvmOverloads constructor(
 
     init {
         viewModelScope.launch {
-            settingsStore.selection.collect { selection ->
-                val modeChanged = selectionState.value.fixtureMode != selection.fixtureMode
-                selectionState.value = selection
-                applyLocale(selection.locale)
-                if (modeChanged || fixtureLoadState.value.fixture == null) reload(selection.fixtureMode)
-            }
+            settingsStore.selection
+                .catch { error ->
+                    settingsErrorState.value = error.message ?: "settings read failure"
+                    emit(UserSelection())
+                }
+                .collect { selection ->
+                    val modeChanged = selection.fixtureMode != loadedFixtureMode
+                    selectionState.value = selection
+                    applyLocale(selection.locale)
+                    if (modeChanged || fixtureLoadState.value.fixture == null) reload(selection.fixtureMode)
+                }
         }
     }
 
@@ -101,12 +132,13 @@ class HealthCanvasViewModel @JvmOverloads constructor(
 
     fun reload(mode: FixtureMode = selectionState.value.fixtureMode) {
         viewModelScope.launch {
+            loadedFixtureMode = mode
             fixtureLoadState.value = fixtureLoadState.value.copy(loading = true, error = null)
             when (val result = repository.load(mode)) {
                 is LoadResult.Success -> {
                     if (selectionState.value.date == null) {
                         selectionState.value = selectionState.value.copy(date = result.fixture.baseDate)
-                        settingsStore.update { current ->
+                        persistSelection { current ->
                             if (current.date == null) current.copy(date = result.fixture.baseDate) else current
                         }
                     }
@@ -118,11 +150,19 @@ class HealthCanvasViewModel @JvmOverloads constructor(
         }
     }
 
-    fun selectDate(date: String) = update { it.copy(date = date) }
-    fun shiftDate(days: Long) {
-        val current = uiState.value.selectedDate
-        runCatching { LocalDate.parse(current).plusDays(days).toString() }.getOrNull()?.let(::selectDate)
+    fun selectDate(date: String) {
+        val fixture = fixtureLoadState.value.fixture ?: return
+        if (!isDateWithinFixtureBounds(fixture, date)) return
+        update { it.copy(date = date) }
     }
+
+    fun shiftDate(days: Long) {
+        val fixture = fixtureLoadState.value.fixture ?: return
+        val current = selectionState.value.date?.takeIf { isDateWithinFixtureBounds(fixture, it) } ?: fixture.baseDate
+        val target = shiftedDateWithinFixture(fixture, current, days) ?: return
+        update { it.copy(date = target) }
+    }
+
     fun selectRange(range: RangeDays) = update { it.copy(range = range) }
     fun selectTheme(theme: ThemeMode) = update { it.copy(theme = theme) }
     fun selectLocale(locale: LocaleOption) = update { it.copy(locale = locale) }
@@ -130,6 +170,17 @@ class HealthCanvasViewModel @JvmOverloads constructor(
     fun selectFixtureMode(mode: FixtureMode) = update { it.copy(fixtureMode = mode) }
 
     private fun update(transform: (UserSelection) -> UserSelection) {
-        viewModelScope.launch { settingsStore.update(transform) }
+        selectionState.value = transform(selectionState.value)
+        persistSelection(transform)
+    }
+
+    private fun persistSelection(transform: (UserSelection) -> UserSelection) {
+        viewModelScope.launch {
+            selectionWriteMutex.withLock {
+                runCatching { settingsStore.update(transform) }
+                    .onFailure { settingsErrorState.value = it.message ?: "settings write failure" }
+                    .onSuccess { settingsErrorState.value = null }
+            }
+        }
     }
 }

@@ -33,13 +33,24 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -50,11 +61,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.yakushevhk.healthcanvas.R
+import dev.yakushevhk.healthcanvas.data.DayPresence
 import dev.yakushevhk.healthcanvas.data.RangeDays
 import dev.yakushevhk.healthcanvas.data.SeriesPoint
 import dev.yakushevhk.healthcanvas.data.SleepSession
+import dev.yakushevhk.healthcanvas.data.coverageCounts
+import dev.yakushevhk.healthcanvas.data.parseDateTimeMillis
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import kotlin.math.max
 import kotlin.math.min
 
@@ -99,32 +114,55 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun DateController(
     date: String,
+    minDate: String?,
+    maxDate: String?,
     onShift: (Long) -> Unit,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val parsedDate = runCatching { LocalDate.parse(date) }.getOrNull()
+    val parsedMin = minDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val parsedMax = maxDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val canGoBack = parsedDate != null && (parsedMin == null || parsedDate.isAfter(parsedMin))
+    val canGoForward = parsedDate != null && (parsedMax == null || parsedDate.isBefore(parsedMax))
     Row(
         modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = { onShift(-1) }, modifier = Modifier.size(48.dp).testTag("datePrevious")) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.date_previous))
+        val previousLabel = stringResource(R.string.date_previous)
+        IconButton(
+            onClick = { onShift(-1) },
+            enabled = canGoBack,
+            modifier = Modifier.size(48.dp).testTag("datePrevious").semantics { contentDescription = previousLabel },
+        ) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null)
         }
         TextButton(
             onClick = {
-                val parsed = runCatching { LocalDate.parse(date) }.getOrDefault(LocalDate.now())
-                DatePickerDialog(context, { _, year, month, day ->
-                    onSelect(LocalDate.of(year, month + 1, day).toString())
-                }, parsed.year, parsed.monthValue - 1, parsed.dayOfMonth).show()
+                val parsed = parsedDate ?: LocalDate.now()
+                val dialog = DatePickerDialog(context, { _, year, month, day ->
+                    val candidate = LocalDate.of(year, month + 1, day).toString()
+                    val valid = (parsedMin == null || !LocalDate.parse(candidate).isBefore(parsedMin)) &&
+                        (parsedMax == null || !LocalDate.parse(candidate).isAfter(parsedMax))
+                    if (valid) onSelect(candidate)
+                }, parsed.year, parsed.monthValue - 1, parsed.dayOfMonth)
+                parsedMin?.let { dialog.datePicker.minDate = it.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli() }
+                parsedMax?.let { dialog.datePicker.maxDate = it.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli() }
+                dialog.show()
             },
             modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("datePicker"),
         ) {
             Text(dateText(date), fontWeight = FontWeight.Medium)
         }
-        IconButton(onClick = { onShift(1) }, modifier = Modifier.size(48.dp).testTag("dateNext")) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.date_next))
+        val nextLabel = stringResource(R.string.date_next)
+        IconButton(
+            onClick = { onShift(1) },
+            enabled = canGoForward,
+            modifier = Modifier.size(48.dp).testTag("dateNext").semantics { contentDescription = nextLabel },
+        ) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         }
     }
 }
@@ -204,79 +242,152 @@ fun TrendChart(
     digits: Int = 0,
     modifier: Modifier = Modifier,
 ) {
-    val valid = points.mapIndexedNotNull { index, point -> point.value?.let { index to it } }
+    val valid = remember(points) { points.mapIndexedNotNull { index, point -> point.value?.let { index to it } } }
     val axis = MaterialTheme.colorScheme.onSurfaceVariant
     val grid = MaterialTheme.colorScheme.outline
     val noData = stringResource(R.string.no_data)
-    val exact = points.joinToString(separator = "; ") { "${shortDayLabel(it.date)}: ${it.value?.let { v -> numberText(v, digits) } ?: noData} $unit" }
+    val outsideCoverage = stringResource(R.string.outside_coverage)
+    val missingDay = stringResource(R.string.missing_day)
+    val exact = points.joinToString(separator = "; ") { point ->
+        val status = when {
+            point.presence == DayPresence.OUTSIDE_COVERAGE -> outsideCoverage
+            point.presence == DayPresence.MISSING_DAY -> missingDay
+            else -> point.value?.let { "${numberText(it, digits)} $unit" } ?: noData
+        }
+        "${shortDayLabel(point.date)}: $status"
+    }
     if (valid.isEmpty()) {
         EmptyState(stringResource(R.string.no_measurements), stringResource(R.string.empty_state_body), modifier)
         return
     }
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(140.dp)
-            .testTag("trendChart")
-            .semantics { contentDescription = exact },
-    ) {
-        val left = 44.dp.toPx()
-        val right = 12.dp.toPx()
-        val top = 12.dp.toPx()
-        val bottom = 30.dp.toPx()
-        val width = size.width - left - right
-        val height = size.height - top - bottom
-        val values = valid.map { it.second }
-        var minValue = values.minOrNull() ?: 0.0
-        var maxValue = values.maxOrNull() ?: 1.0
-        if (minValue == maxValue) {
-            if (minValue == 0.0) {
-                maxValue = 1.0
-            } else {
-                val padding = kotlin.math.abs(minValue * 0.1).coerceAtLeast(1.0)
-                minValue -= padding
-                maxValue += padding
+    val values = valid.map { it.second }
+    var minValue = values.minOrNull() ?: 0.0
+    var maxValue = values.maxOrNull() ?: 1.0
+    if (minValue == maxValue) {
+        if (minValue == 0.0) {
+            maxValue = 1.0
+        } else {
+            val padding = kotlin.math.abs(minValue * 0.1).coerceAtLeast(1.0)
+            minValue -= padding
+            maxValue += padding
+        }
+    }
+    val yMin = minValue
+    val yMax = maxValue
+    val renderInput = rememberUpdatedState(TrendRenderInput(points, valid, yMin, yMax, color, axis, grid, locale().language))
+    val coverage = coverageCounts(points)
+    val chartHeight = if (LocalConfiguration.current.screenHeightDp < 560) 96.dp else 124.dp
+    var expanded by rememberSaveable(points) { mutableStateOf(false) }
+    Column(modifier = modifier.fillMaxWidth()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(chartHeight)
+                .testTag("trendChart")
+                .semantics { contentDescription = exact }
+                .drawWithCache {
+                    val input = renderInput.value
+                    val cachedPoints = input.points
+                    val cachedValid = input.valid
+                    val left = 44.dp.toPx()
+                    val right = 12.dp.toPx()
+                    val top = 12.dp.toPx()
+                    val bottom = 30.dp.toPx()
+                    val width = size.width - left - right
+                    val height = size.height - top - bottom
+                    fun x(index: Int): Float = left + if (cachedPoints.size == 1) width / 2f else width * index / (cachedPoints.size - 1).toFloat()
+                    fun y(value: Double): Float = top + (height * (1f - ((value - input.minValue) / (input.maxValue - input.minValue)).toFloat()))
+                    val path = Path()
+                    var previousIndex: Int? = null
+                    cachedValid.forEach { (index, value) ->
+                        if (previousIndex == index - 1) path.lineTo(x(index), y(value)) else path.moveTo(x(index), y(value))
+                        previousIndex = index
+                    }
+                    val centers = cachedValid.map { (index, value) -> Offset(x(index), y(value)) }
+                    val paint = android.graphics.Paint().apply {
+                        this.color = input.axisColor.toArgb()
+                        textSize = 11.dp.toPx()
+                        isAntiAlias = true
+                    }
+                    val maxLabel = numberText(input.maxValue, digits)
+                    val minLabel = numberText(input.minValue, digits)
+                    val startLabel = shortDayLabel(cachedPoints.first().date)
+                    val endLabel = shortDayLabel(cachedPoints.last().date)
+                    val strokeWidth = 3.dp.toPx()
+                    val gridWidth = 1.dp.toPx()
+                    val outerRadius = 5.dp.toPx()
+                    val innerRadius = 3.dp.toPx()
+                    onDrawBehind {
+                        repeat(3) { line ->
+                            val yy = top + height * line / 2f
+                            drawLine(input.gridColor, Offset(left, yy), Offset(size.width - right, yy), gridWidth)
+                        }
+                        if (cachedValid.size > 1) drawPath(path, input.lineColor, style = Stroke(width = strokeWidth))
+                        centers.forEach { center ->
+                            drawCircle(Color.White, radius = outerRadius, center = center)
+                            drawCircle(input.lineColor, radius = innerRadius, center = center)
+                        }
+                        drawContext.canvas.nativeCanvas.drawText(maxLabel, 4.dp.toPx(), top + 4.dp.toPx(), paint)
+                        drawContext.canvas.nativeCanvas.drawText(minLabel, 4.dp.toPx(), top + height, paint)
+                        drawContext.canvas.nativeCanvas.drawText(startLabel, left, size.height - 8.dp.toPx(), paint)
+                        drawContext.canvas.nativeCanvas.drawText(endLabel, size.width - right - paint.measureText(endLabel), size.height - 8.dp.toPx(), paint)
+                    }
+                },
+        ) {}
+        val coverageText = stringResource(R.string.chart_coverage, coverage.first, points.size, coverage.second, coverage.third)
+        val exactToggle: @Composable () -> Unit = {
+            TextButton(
+                onClick = { expanded = !expanded },
+                modifier = Modifier.heightIn(min = 48.dp).testTag("toggleExactValues"),
+            ) {
+                Text(if (expanded) stringResource(R.string.hide_exact_values) else stringResource(R.string.show_exact_values))
             }
         }
-        fun x(index: Int): Float = left + if (points.size == 1) width / 2f else width * index / (points.size - 1).toFloat()
-        fun y(value: Double): Float = top + (height * (1f - ((value - minValue) / (maxValue - minValue)).toFloat()))
-        repeat(3) { line ->
-            val yy = top + height * line / 2f
-            drawLine(grid, androidx.compose.ui.geometry.Offset(left, yy), androidx.compose.ui.geometry.Offset(size.width - right, yy), 1.dp.toPx())
-        }
-        if (valid.size > 1) {
-            val path = Path()
-            valid.forEachIndexed { position, (index, value) ->
-                if (position == 0) path.moveTo(x(index), y(value)) else path.lineTo(x(index), y(value))
+        if (LocalConfiguration.current.fontScale >= 1.5f) {
+            Column {
+                Text(
+                    coverageText,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+                exactToggle()
             }
-            drawPath(path, color, style = Stroke(width = 3.dp.toPx()))
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    coverageText,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp,
+                    modifier = Modifier.weight(1f).padding(top = 2.dp),
+                )
+                exactToggle()
+            }
         }
-        valid.forEach { (index, value) ->
-            drawCircle(Color.White, radius = 5.dp.toPx(), center = androidx.compose.ui.geometry.Offset(x(index), y(value)))
-            drawCircle(color, radius = 3.dp.toPx(), center = androidx.compose.ui.geometry.Offset(x(index), y(value)))
+        if (expanded) {
+            Column(Modifier.fillMaxWidth().testTag("trendExactTable")) {
+                points.forEach { point ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Text(shortDayLabel(point.date), Modifier.weight(0.38f), fontSize = 12.sp)
+                        Text(
+                            when {
+                                point.presence == DayPresence.OUTSIDE_COVERAGE -> outsideCoverage
+                                point.presence == DayPresence.MISSING_DAY -> missingDay
+                                else -> point.value?.let { "${numberText(it, digits)} $unit" } ?: noData
+                            },
+                            Modifier.weight(0.62f),
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
+            }
         }
-        val paint = android.graphics.Paint().apply {
-            this.color = axis.toArgb()
-            textSize = 10.dp.toPx()
-            isAntiAlias = true
-        }
-        drawContext.canvas.nativeCanvas.drawText(numberText(maxValue, digits), 4.dp.toPx(), top + 4.dp.toPx(), paint)
-        drawContext.canvas.nativeCanvas.drawText(numberText(minValue, digits), 4.dp.toPx(), top + height, paint)
-        drawContext.canvas.nativeCanvas.drawText(shortDayLabel(points.first().date), left, size.height - 8.dp.toPx(), paint)
-        val endLabel = shortDayLabel(points.last().date)
-        drawContext.canvas.nativeCanvas.drawText(endLabel, size.width - right - paint.measureText(endLabel), size.height - 8.dp.toPx(), paint)
     }
 }
 
 @Composable
 fun Hypnogram(session: SleepSession?, modifier: Modifier = Modifier) {
     if (session == null || session.stages.isEmpty()) {
-        EmptyState(stringResource(R.string.no_data), stringResource(R.string.empty_state_body), modifier)
-        return
-    }
-    val startMs = session.stages.mapNotNull { it.startTime?.let { t -> runCatching { Instant.parse(t).toEpochMilli() }.getOrNull() } }.minOrNull()
-    val endMs = session.stages.mapNotNull { it.endTime?.let { t -> runCatching { Instant.parse(t).toEpochMilli() }.getOrNull() } }.maxOrNull()
-    if (startMs == null || endMs == null || endMs <= startMs) {
         EmptyState(stringResource(R.string.no_data), stringResource(R.string.empty_state_body), modifier)
         return
     }
@@ -293,44 +404,134 @@ fun Hypnogram(session: SleepSession?, modifier: Modifier = Modifier) {
         "LIGHT" to Color(0xFFA79BD8),
         "DEEP" to Color(0xFF584889),
     )
-    Column(modifier = modifier.fillMaxWidth().testTag("hypnogram")) {
-        order.forEach { type ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 28.dp)) {
-                Text(labels[type] ?: type, modifier = Modifier.width(70.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Box(modifier = Modifier.weight(1f).height(18.dp)) {
-                    session.stages.filter { it.type.equals(type, true) }.forEach { stage ->
-                        val start = stage.startTime?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: return@forEach
-                        val end = stage.endTime?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: return@forEach
-                        val fractionStart = ((start - startMs).toFloat() / (endMs - startMs)).coerceIn(0f, 1f)
-                        val fractionWidth = ((end - start).toFloat() / (endMs - startMs)).coerceAtLeast(0.006f)
-                        BoxWithConstraintsScopeApply(fractionStart, fractionWidth, colors[type] ?: MaterialTheme.colorScheme.primary)
-                    }
+    val geometry = remember(session) {
+        val starts = session.stages.mapNotNull { parseDateTimeMillis(it.startTime, session.startUtcOffset) }
+        val ends = session.stages.mapNotNull { parseDateTimeMillis(it.endTime, session.endUtcOffset ?: session.startUtcOffset) }
+        val startMs = starts.minOrNull()
+        val endMs = ends.maxOrNull()
+        if (startMs == null || endMs == null || endMs <= startMs) {
+            null
+        } else {
+            val segments = session.stages.mapNotNull { stage ->
+                val row = order.indexOf(stage.type.uppercase())
+                val start = parseDateTimeMillis(stage.startTime, session.startUtcOffset)
+                val end = parseDateTimeMillis(stage.endTime, session.endUtcOffset ?: session.startUtcOffset)
+                if (row < 0 || start == null || end == null || end <= start) {
+                    null
+                } else {
+                    HypnogramSegment(
+                        row = row,
+                        startFraction = ((start - startMs).toFloat() / (endMs - startMs)).coerceIn(0f, 1f),
+                        widthFraction = ((end - start).toFloat() / (endMs - startMs)).coerceAtLeast(0.006f),
+                        type = stage.type.uppercase(),
+                    )
                 }
             }
-        }
-        Row(modifier = Modifier.padding(start = 70.dp)) {
-            Text(timeText(session.startTime), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.weight(1f))
-            Text(timeText(Instant.ofEpochMilli((startMs + endMs) / 2).toString()), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.weight(1f))
-            Text(timeText(session.endTime), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Triple(startMs, endMs, segments)
         }
     }
+    if (geometry == null) {
+        EmptyState(stringResource(R.string.no_data), stringResource(R.string.empty_state_body), modifier)
+        return
+    }
+    val noData = stringResource(R.string.no_data)
+    val minuteUnit = stringResource(R.string.unit_min)
+    val exact = session.stages.joinToString(separator = "; ") { stage ->
+        val label = labels[stage.type.uppercase()] ?: stage.type
+        "$label ${timeText(stage.startTime, session.startUtcOffset)}–${timeText(stage.endTime, session.endUtcOffset ?: session.startUtcOffset)} ${stage.minutes?.let { "$it $minuteUnit" } ?: noData}"
+    }
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val renderInput = rememberUpdatedState(HypnogramRenderInput(geometry, labels, colors, labelColor, session.startUtcOffset, session.endUtcOffset ?: session.startUtcOffset, locale().language))
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(136.dp)
+            .testTag("hypnogram")
+            .semantics { contentDescription = exact }
+            .drawWithCache {
+                val input = renderInput.value
+                val cachedGeometry = input.geometry
+                val labelWidth = 72.dp.toPx()
+                val rowHeight = 28.dp.toPx()
+                val barHeight = 14.dp.toPx()
+                val plotRight = size.width - 4.dp.toPx()
+                val plotWidth = plotRight - labelWidth
+                val corner = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                val paint = android.graphics.Paint().apply {
+                    color = input.labelColor.toArgb()
+                    textSize = 11.dp.toPx()
+                    isAntiAlias = true
+                }
+                val startLabel = timeText(Instant.ofEpochMilli(cachedGeometry.first).toString(), input.startUtcOffset)
+                val midLabel = timeText(Instant.ofEpochMilli((cachedGeometry.first + cachedGeometry.second) / 2).toString(), input.startUtcOffset)
+                val endLabel = timeText(Instant.ofEpochMilli(cachedGeometry.second).toString(), input.endUtcOffset)
+                val bars = cachedGeometry.third.map { segment ->
+                    val x = labelWidth + plotWidth * segment.startFraction
+                    val width = (plotWidth * segment.widthFraction).coerceAtMost(plotRight - x)
+                    val y = rowHeight * segment.row + (rowHeight - barHeight) / 2f
+                    HypnogramBar(
+                        x = x,
+                        y = y,
+                        width = width.coerceAtLeast(2.dp.toPx()),
+                        color = input.colors[segment.type] ?: Color(0xFF584889),
+                    )
+                }
+                onDrawBehind {
+                    order.forEachIndexed { index, type ->
+                        val baseline = rowHeight * index + rowHeight * 0.68f
+                        drawContext.canvas.nativeCanvas.drawText(input.labels[type] ?: type, 0f, baseline, paint)
+                    }
+                    bars.forEach { bar ->
+                        drawRoundRect(
+                            color = bar.color,
+                            topLeft = Offset(bar.x, bar.y),
+                            size = Size(bar.width, barHeight),
+                            cornerRadius = corner,
+                        )
+                    }
+                    val axisBaseline = size.height - 5.dp.toPx()
+                    drawContext.canvas.nativeCanvas.drawText(startLabel, labelWidth, axisBaseline, paint)
+                    drawContext.canvas.nativeCanvas.drawText(midLabel, labelWidth + (plotWidth - paint.measureText(midLabel)) / 2f, axisBaseline, paint)
+                    drawContext.canvas.nativeCanvas.drawText(endLabel, plotRight - paint.measureText(endLabel), axisBaseline, paint)
+                }
+            },
+    ) {}
 }
 
-@Composable
-private fun BoxWithConstraintsScopeApply(fractionStart: Float, fractionWidth: Float, color: Color) {
-    BoxWithConstraints {
-        val width = maxWidth
-        Box(
-            Modifier
-                .offset(x = width * fractionStart)
-                .width(width * fractionWidth)
-                .height(14.dp)
-                .background(color, RoundedCornerShape(4.dp)),
-        )
-    }
-}
+private data class HypnogramRenderInput(
+    val geometry: Triple<Long, Long, List<HypnogramSegment>>,
+    val labels: Map<String, String>,
+    val colors: Map<String, Color>,
+    val labelColor: Color,
+    val startUtcOffset: String?,
+    val endUtcOffset: String?,
+    val localeLanguage: String,
+)
+
+private data class TrendRenderInput(
+    val points: List<SeriesPoint>,
+    val valid: List<Pair<Int, Double>>,
+    val minValue: Double,
+    val maxValue: Double,
+    val lineColor: Color,
+    val axisColor: Color,
+    val gridColor: Color,
+    val localeLanguage: String,
+)
+
+private data class HypnogramSegment(
+    val row: Int,
+    val startFraction: Float,
+    val widthFraction: Float,
+    val type: String,
+)
+
+private data class HypnogramBar(
+    val x: Float,
+    val y: Float,
+    val width: Float,
+    val color: Color,
+)
 
 @Composable
 fun HypnogramTable(session: SleepSession?, modifier: Modifier = Modifier) {
@@ -340,7 +541,7 @@ fun HypnogramTable(session: SleepSession?, modifier: Modifier = Modifier) {
         session.stages.forEach { stage ->
             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stageLabel(stage.type), modifier = Modifier.weight(1f), fontSize = 12.sp)
-                Text("${timeText(stage.startTime)}–${timeText(stage.endTime)}", fontSize = 12.sp)
+                Text("${timeText(stage.startTime, session.startUtcOffset)}–${timeText(stage.endTime, session.endUtcOffset ?: session.startUtcOffset)}", fontSize = 12.sp)
                 Text(stage.minutes?.let { "${numberText(it)} ${stringResource(R.string.unit_min)}" } ?: stringResource(R.string.no_data), fontSize = 12.sp)
             }
         }

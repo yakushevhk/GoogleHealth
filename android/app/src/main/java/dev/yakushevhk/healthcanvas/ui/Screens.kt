@@ -1,18 +1,22 @@
 package dev.yakushevhk.healthcanvas.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -41,25 +46,25 @@ import dev.yakushevhk.healthcanvas.data.SeriesPoint
 import dev.yakushevhk.healthcanvas.data.ThemeMode
 import dev.yakushevhk.healthcanvas.data.UnitSystem
 import dev.yakushevhk.healthcanvas.data.VitalMetric
+import dev.yakushevhk.healthcanvas.data.coverageCounts
+import dev.yakushevhk.healthcanvas.data.exerciseCaloriesAggregate
+import dev.yakushevhk.healthcanvas.data.exerciseDistanceAggregate
+import dev.yakushevhk.healthcanvas.data.exerciseMinutesAggregate
 import dev.yakushevhk.healthcanvas.data.exercisesInRange
-import dev.yakushevhk.healthcanvas.data.hasExerciseCalories
-import dev.yakushevhk.healthcanvas.data.hasExerciseDistance
-import dev.yakushevhk.healthcanvas.data.missingCount
 import dev.yakushevhk.healthcanvas.data.sleepDurationSeries
 import dev.yakushevhk.healthcanvas.data.sleepSessionsInRange
 import dev.yakushevhk.healthcanvas.data.stepsSeries
-import dev.yakushevhk.healthcanvas.data.totalExerciseCalories
-import dev.yakushevhk.healthcanvas.data.totalExerciseDistanceMillimeters
-import dev.yakushevhk.healthcanvas.data.totalExerciseMinutes
 import dev.yakushevhk.healthcanvas.data.vitalSeries
 
 @Composable
-private fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 10.dp),
+private fun ScreenLazyColumn(
+    modifier: Modifier = Modifier,
+    content: LazyListScope.() -> Unit,
+) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        state = rememberLazyListState(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         content = content,
     )
@@ -98,35 +103,42 @@ fun TodayScreen(state: HealthCanvasUiState) {
     val stepPoints = stepsSeries(heroDays)
     val sleep = day?.sleep
     val distance = distanceText(day?.distanceMillimeters, state.units)
-    ScreenColumn(Modifier.testTag("todayScreen")) {
-        PageTitle(stringResource(R.string.tab_today), stringResource(R.string.today_subtitle))
-        BoxWithConstraints {
-            val wide = maxWidth >= 700.dp
-            if (wide) {
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    ActivityHero(Modifier.weight(1.9f), state, stepPoints, distance)
-                    SleepGlance(Modifier.weight(1f), state)
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    ActivityHero(Modifier.fillMaxWidth(), state, stepPoints, distance)
-                    SleepGlance(Modifier.fillMaxWidth(), state)
+    ScreenLazyColumn(Modifier.testTag("todayScreen")) {
+        item(key = "title") { PageTitle(stringResource(R.string.tab_today), stringResource(R.string.today_subtitle)) }
+        item(key = "hero") {
+            BoxWithConstraints {
+                val wide = maxWidth >= 700.dp
+                if (wide) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        ActivityHero(Modifier.weight(1.9f), state, stepPoints, distance)
+                        SleepGlance(Modifier.weight(1f), state)
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        ActivityHero(Modifier.fillMaxWidth(), state, stepPoints, distance)
+                        SleepGlance(Modifier.fillMaxWidth(), state)
+                    }
                 }
             }
         }
-        MetricGrid(listOf(
-            { modifier -> MetricTile(stringResource(R.string.active_energy), day?.activeCaloriesKcal?.let(::numberText) ?: stringResource(R.string.no_data), stringResource(R.string.unit_kcal), day?.totalCaloriesKcal?.let { "${stringResource(R.string.total)} ${numberText(it)} ${stringResource(R.string.unit_kcal)}" } ?: stringResource(R.string.no_data), modifier) },
-            { modifier -> MetricTile(stringResource(R.string.heart_rate), day?.heartRateAverageBpm?.let(::numberText) ?: stringResource(R.string.no_data), stringResource(R.string.unit_bpm_avg), day?.hrvRmssdMs?.let { "${stringResource(R.string.average)} · HRV ${numberText(it)} ${stringResource(R.string.unit_ms)}" } ?: stringResource(R.string.average), modifier) },
-            { modifier -> MetricTile(stringResource(R.string.distance), distance?.first ?: stringResource(R.string.no_data), distance?.second, stringResource(R.string.recorded_distance), modifier) },
-            { modifier -> MetricTile(stringResource(R.string.workouts), day?.exercise?.size?.takeIf { it > 0 }?.let(::numberText) ?: stringResource(R.string.no_data), null, day?.exercise?.firstOrNull()?.durationMinutes?.let(::minutesText) ?: stringResource(R.string.no_recorded_workout), modifier) },
-        ))
-        CanvasCard {
-            SectionTitle(stringResource(R.string.latest_sleep_stages))
-            Spacer(Modifier.height(6.dp))
-            Hypnogram(sleep)
-            if (sleep != null) {
-                Spacer(Modifier.height(10.dp))
-                HypnogramTable(sleep)
+        item(key = "metrics") {
+            MetricGrid(listOf(
+                { modifier -> MetricTile(stringResource(R.string.active_energy), day?.activeCaloriesKcal?.let(::numberText) ?: stringResource(R.string.no_data), stringResource(R.string.unit_kcal), day?.totalCaloriesKcal?.let { "${stringResource(R.string.total)} ${numberText(it)} ${stringResource(R.string.unit_kcal)}" } ?: stringResource(R.string.no_data), modifier) },
+                { modifier -> MetricTile(stringResource(R.string.heart_rate), day?.heartRateAverageBpm?.let(::numberText) ?: stringResource(R.string.no_data), stringResource(R.string.unit_bpm_avg), day?.hrvRmssdMs?.let { "${stringResource(R.string.average)} · HRV ${numberText(it)} ${stringResource(R.string.unit_ms)}" } ?: stringResource(R.string.average), modifier) },
+                { modifier -> MetricTile(stringResource(R.string.distance), distance?.first ?: stringResource(R.string.no_data), distance?.second, stringResource(R.string.recorded_distance), modifier) },
+                { modifier -> MetricTile(stringResource(R.string.workouts), day?.exercise?.size?.let(::numberText) ?: stringResource(R.string.no_data), null, day?.exercise?.firstOrNull()?.durationMinutes?.let(::minutesText) ?: stringResource(R.string.no_recorded_workout), modifier) },
+            ))
+        }
+        item(key = "sleepStages") {
+            CanvasCard {
+                SectionTitle(stringResource(R.string.latest_sleep_stages))
+                Spacer(Modifier.height(6.dp))
+                Hypnogram(sleep)
+                if (sleep != null) {
+                    Spacer(Modifier.height(10.dp))
+                    HypnogramTable(sleep)
+                    Text(stringResource(R.string.source_time_note), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                }
             }
         }
     }
@@ -168,8 +180,8 @@ private fun SleepGlance(modifier: Modifier, state: HealthCanvasUiState) {
         Text(minutesText(sleep?.minutesAsleep), color = domain.onSleep, fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SleepFact(Modifier.weight(1f), stringResource(R.string.bedtime), timeText(sleep?.startTime), domain.onSleep)
-            SleepFact(Modifier.weight(1f), stringResource(R.string.wake_time), timeText(sleep?.endTime), domain.onSleep)
+            SleepFact(Modifier.weight(1f), stringResource(R.string.bedtime), timeText(sleep?.startTime, sleep?.startUtcOffset), domain.onSleep)
+            SleepFact(Modifier.weight(1f), stringResource(R.string.wake_time), timeText(sleep?.endTime, sleep?.endUtcOffset ?: sleep?.startUtcOffset), domain.onSleep)
         }
         Spacer(Modifier.height(8.dp))
         Text(
@@ -192,46 +204,71 @@ private fun SleepFact(modifier: Modifier, label: String, value: String, color: a
 fun FitnessScreen(state: HealthCanvasUiState, onRange: (RangeDays) -> Unit) {
     val domain = LocalDomainColors.current
     val sessions = exercisesInRange(state.rangedDays)
-    val duration = totalExerciseMinutes(sessions)
-    val distance = distanceText(totalExerciseDistanceMillimeters(sessions).takeIf { hasExerciseDistance(sessions) }, state.units)
-    val calories = totalExerciseCalories(sessions).takeIf { hasExerciseCalories(sessions) }
-    ScreenColumn(Modifier.testTag("fitnessScreen")) {
-        PageTitle(stringResource(R.string.tab_fitness), stringResource(R.string.fitness_subtitle))
-        RangeSelector(state.range, onRange)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CanvasCard(Modifier.weight(1.5f).testTag("fitnessDuration"), containerColor = domain.fitness) {
-                Text(stringResource(R.string.duration), color = domain.onFitness, fontWeight = FontWeight.SemiBold)
-                Text(if (sessions.isEmpty()) stringResource(R.string.no_data) else minutesText(duration), color = domain.onFitness, fontSize = 31.sp, fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.recorded_workout_time), color = domain.onFitness, fontSize = 12.sp)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                MetricTile(stringResource(R.string.distance), distance?.first ?: stringResource(R.string.no_data), distance?.second, stringResource(R.string.recorded_distance))
-                MetricTile(stringResource(R.string.energy), calories?.let { numberText(it, 0) } ?: stringResource(R.string.no_data), stringResource(R.string.estimated_kcal), stringResource(R.string.estimated_from_recorded_workouts))
-            }
-        }
-        CanvasCard {
-            SectionTitle(stringResource(R.string.workouts))
-            Text(stringResource(R.string.workouts_source_note), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-            Spacer(Modifier.height(6.dp))
-            if (sessions.isEmpty()) {
-                Text(stringResource(R.string.no_recorded_workout), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else sessions.forEachIndexed { index, session ->
-                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("workout$index")) {
-                    Text(session.name ?: session.type ?: stringResource(R.string.workouts), fontWeight = FontWeight.SemiBold)
-                    Text("${timeText(session.startTime)}–${timeText(session.endTime)} · ${session.date?.let(::dateText) ?: stringResource(R.string.no_data)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    val facts = listOfNotNull(
-                        session.durationMinutes?.let(::minutesText),
-                        distanceText(session.distanceMillimeters, state.units)?.let { "${it.first} ${it.second}" },
-                        session.caloriesKcal?.let { "${numberText(it, 0)} ${stringResource(R.string.estimated_kcal)}" },
-                    ).joinToString(" · ")
-                    Text(facts, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val duration = exerciseMinutesAggregate(sessions)
+    val distanceAggregate = exerciseDistanceAggregate(sessions)
+    val calorieAggregate = exerciseCaloriesAggregate(sessions)
+    val distance = distanceText(distanceAggregate.total, state.units)
+    val calories = calorieAggregate.total
+    ScreenLazyColumn(Modifier.testTag("fitnessScreen")) {
+        item(key = "title") { PageTitle(stringResource(R.string.tab_fitness), stringResource(R.string.fitness_subtitle)) }
+        item(key = "range") { RangeSelector(state.range, onRange) }
+        item(key = "summary") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                CanvasCard(Modifier.fillMaxWidth().testTag("fitnessDuration"), containerColor = domain.fitness) {
+                    Text(stringResource(R.string.duration), color = domain.onFitness, fontWeight = FontWeight.SemiBold)
+                    Text(if (sessions.isEmpty() || duration.total == null) stringResource(R.string.no_data) else minutesText(duration.total), color = domain.onFitness, fontSize = 31.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (duration.partial) stringResource(R.string.partial_aggregate_note, duration.presentCount, sessions.size) else stringResource(R.string.recorded_workout_time),
+                        color = domain.onFitness,
+                        fontSize = 12.sp,
+                    )
                 }
-                if (index < sessions.lastIndex) HorizontalDivider()
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MetricTile(
+                        stringResource(R.string.distance),
+                        distance?.first ?: stringResource(R.string.no_data),
+                        distance?.second,
+                        if (distanceAggregate.partial) stringResource(R.string.partial_aggregate_note, distanceAggregate.presentCount, sessions.size) else stringResource(R.string.recorded_distance),
+                        Modifier.weight(1f),
+                    )
+                    MetricTile(
+                        stringResource(R.string.energy),
+                        calories?.let { numberText(it, 0) } ?: stringResource(R.string.no_data),
+                        stringResource(R.string.unit_kcal),
+                        if (calorieAggregate.partial) stringResource(R.string.partial_aggregate_note, calorieAggregate.presentCount, sessions.size) else stringResource(R.string.estimated_from_recorded_workouts),
+                        Modifier.weight(1f),
+                    )
+                }
             }
         }
-        CanvasCard {
-            SectionTitle(stringResource(R.string.steps))
-            TrendChart(stepsSeries(state.rangedDays), domain.onFitness, stringResource(R.string.steps).lowercase())
+        item(key = "workouts") {
+            CanvasCard {
+                SectionTitle(stringResource(R.string.workouts))
+                Text(stringResource(R.string.workouts_source_note), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                Text(stringResource(R.string.source_time_note), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                Spacer(Modifier.height(6.dp))
+                if (sessions.isEmpty()) {
+                    Text(stringResource(R.string.no_recorded_workout), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else sessions.forEachIndexed { index, session ->
+                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("workout$index")) {
+                        Text(session.name ?: session.type ?: stringResource(R.string.workouts), fontWeight = FontWeight.SemiBold)
+                        Text("${timeText(session.startTime, session.startUtcOffset)}–${timeText(session.endTime, session.endUtcOffset ?: session.startUtcOffset)} · ${session.date?.let(::dateText) ?: stringResource(R.string.no_data)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val facts = listOfNotNull(
+                            session.durationMinutes?.let(::minutesText),
+                            distanceText(session.distanceMillimeters, state.units)?.let { "${it.first} ${it.second}" },
+                            session.caloriesKcal?.let { "${numberText(it, 0)} ${stringResource(R.string.estimated_kcal)}" },
+                        ).joinToString(" · ")
+                        Text(facts, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (index < sessions.lastIndex) HorizontalDivider()
+                }
+            }
+        }
+        item(key = "stepsTrend") {
+            CanvasCard {
+                SectionTitle(stringResource(R.string.steps))
+                TrendChart(stepsSeries(state.rangedDays), domain.onFitness, stringResource(R.string.steps).lowercase())
+            }
         }
     }
 }
@@ -241,29 +278,36 @@ fun SleepScreen(state: HealthCanvasUiState, onRange: (RangeDays) -> Unit) {
     val domain = LocalDomainColors.current
     val sessions = sleepSessionsInRange(state.rangedDays)
     val latest = sessions.lastOrNull()
-    ScreenColumn(Modifier.testTag("sleepScreen")) {
-        PageTitle(stringResource(R.string.tab_sleep), stringResource(R.string.sleep_subtitle))
-        RangeSelector(state.range, onRange)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CanvasCard(Modifier.weight(1.35f), containerColor = domain.sleep) {
-                Text(stringResource(R.string.asleep), color = domain.onSleep, fontWeight = FontWeight.SemiBold)
-                Text(if (latest == null) stringResource(R.string.no_data) else minutesText(latest.minutesAsleep), color = domain.onSleep, fontSize = 31.sp, fontWeight = FontWeight.SemiBold)
-                Text("${minutesText(latest?.minutesInSleepPeriod)} ${stringResource(R.string.in_sleep_period)} · ${stringResource(R.string.not_quality_score)}", color = domain.onSleep, fontSize = 12.sp)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                MetricTile(stringResource(R.string.bedtime), timeText(latest?.startTime), null, stringResource(R.string.latest_date))
-                MetricTile(stringResource(R.string.awake), latest?.awakeMinutesOrStages?.let(::minutesText) ?: stringResource(R.string.no_data), null, "${stringResource(R.string.recorded_sessions)}: ${numberText(sessions.size)}")
+    ScreenLazyColumn(Modifier.testTag("sleepScreen")) {
+        item(key = "title") { PageTitle(stringResource(R.string.tab_sleep), stringResource(R.string.sleep_subtitle)) }
+        item(key = "range") { RangeSelector(state.range, onRange) }
+        item(key = "summary") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                CanvasCard(Modifier.fillMaxWidth(), containerColor = domain.sleep) {
+                    Text(stringResource(R.string.asleep), color = domain.onSleep, fontWeight = FontWeight.SemiBold)
+                    Text(if (latest == null) stringResource(R.string.no_data) else minutesText(latest.minutesAsleep), color = domain.onSleep, fontSize = 31.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${minutesText(latest?.minutesInSleepPeriod)} ${stringResource(R.string.in_sleep_period)} · ${stringResource(R.string.not_quality_score)}", color = domain.onSleep, fontSize = 12.sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MetricTile(stringResource(R.string.bedtime), timeText(latest?.startTime, latest?.startUtcOffset), null, stringResource(R.string.latest_date), Modifier.weight(1f))
+                    MetricTile(stringResource(R.string.awake), latest?.awakeMinutesOrStages?.let(::minutesText) ?: stringResource(R.string.no_data), null, "${stringResource(R.string.recorded_sessions)}: ${numberText(sessions.size)}", Modifier.weight(1f))
+                }
             }
         }
-        CanvasCard {
-            SectionTitle(stringResource(R.string.latest_sleep_stages))
-            Hypnogram(latest)
-            Spacer(Modifier.height(10.dp))
-            HypnogramTable(latest)
+        item(key = "hypnogram") {
+            CanvasCard {
+                SectionTitle(stringResource(R.string.latest_sleep_stages))
+                Hypnogram(latest)
+                Spacer(Modifier.height(10.dp))
+                HypnogramTable(latest)
+                Text(stringResource(R.string.source_time_note), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+            }
         }
-        CanvasCard {
-            SectionTitle(stringResource(R.string.duration_by_night))
-            TrendChart(sleepDurationSeries(state.rangedDays), domain.onSleep, stringResource(R.string.unit_min))
+        item(key = "durationTrend") {
+            CanvasCard {
+                SectionTitle(stringResource(R.string.duration_by_night))
+                TrendChart(sleepDurationSeries(state.rangedDays), domain.onSleep, stringResource(R.string.unit_min))
+            }
         }
     }
 }
@@ -285,36 +329,48 @@ fun HealthScreen(state: HealthCanvasUiState, onRange: (RangeDays) -> Unit) {
         points.map { it.copy(value = it.value?.times(2.2046226218)) }
     } else points
     val latestDisplay = displayPoints.lastOrNull { it.value != null }
-    ScreenColumn(Modifier.testTag("healthScreen")) {
-        PageTitle(stringResource(R.string.tab_health), stringResource(R.string.health_subtitle))
-        RangeSelector(state.range, onRange)
-        MetricGrid(listOf(
-            { m -> VitalCard(m, stringResource(R.string.resting_hr), state.selectedDay?.restingHeartRateBpm?.toDouble(), stringResource(R.string.bpm), VitalMetric.RESTING_HR == metric, digits = 0) { selectedMetric = VitalMetric.RESTING_HR.name } },
-            { m -> VitalCard(m, stringResource(R.string.hrv), state.selectedDay?.hrvRmssdMs?.toDouble(), stringResource(R.string.unit_ms), VitalMetric.HRV == metric, digits = 0) { selectedMetric = VitalMetric.HRV.name } },
-            { m -> VitalCard(m, stringResource(R.string.spo2), state.selectedDay?.oxygenSaturationPercent, "%", VitalMetric.SPO2 == metric, digits = 1) { selectedMetric = VitalMetric.SPO2.name } },
-            { m ->
-                val weightValue = state.selectedDay?.weightKilograms?.let { if (state.units == UnitSystem.IMPERIAL) it * 2.2046226218 else it }
-                VitalCard(m, stringResource(R.string.weight), weightValue, weightText(state.selectedDay?.weightKilograms, state.units)?.second, VitalMetric.WEIGHT == metric, digits = 1) { selectedMetric = VitalMetric.WEIGHT.name }
-            },
-        ))
-        Text(stringResource(R.string.tap_measurement_to_inspect), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-        CanvasCard(Modifier.testTag("metricDetail")) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionTitle(stringResource(R.string.metric_detail), Modifier.weight(1f))
+    ScreenLazyColumn(Modifier.testTag("healthScreen")) {
+        item(key = "title") { PageTitle(stringResource(R.string.tab_health), stringResource(R.string.health_subtitle)) }
+        item(key = "range") { RangeSelector(state.range, onRange) }
+        item(key = "metrics") {
+            MetricGrid(listOf(
+                { m -> VitalCard(m, stringResource(R.string.resting_hr), state.selectedDay?.restingHeartRateBpm?.toDouble(), stringResource(R.string.bpm), VitalMetric.RESTING_HR == metric, digits = 0) { selectedMetric = VitalMetric.RESTING_HR.name } },
+                { m -> VitalCard(m, stringResource(R.string.hrv), state.selectedDay?.hrvRmssdMs?.toDouble(), stringResource(R.string.unit_ms), VitalMetric.HRV == metric, digits = 0) { selectedMetric = VitalMetric.HRV.name } },
+                { m -> VitalCard(m, stringResource(R.string.spo2), state.selectedDay?.oxygenSaturationPercent, "%", VitalMetric.SPO2 == metric, digits = 1) { selectedMetric = VitalMetric.SPO2.name } },
+                { m ->
+                    val weightValue = state.selectedDay?.weightKilograms?.let { if (state.units == UnitSystem.IMPERIAL) it * 2.2046226218 else it }
+                    VitalCard(m, stringResource(R.string.weight), weightValue, weightText(state.selectedDay?.weightKilograms, state.units)?.second, VitalMetric.WEIGHT == metric, digits = 1) { selectedMetric = VitalMetric.WEIGHT.name }
+                },
+            ))
+        }
+        item(key = "hint") {
+            Text(stringResource(R.string.tap_measurement_to_inspect), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        }
+        item(key = "metricDetail") {
+            CanvasCard(Modifier.testTag("metricDetail")) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SectionTitle(stringResource(R.string.metric_detail), Modifier.weight(1f))
+                }
+                Text(vitalLabel(metric), fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.trend), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                TrendChart(displayPoints, domain.onVitals, unit, digits = if (metric == VitalMetric.WEIGHT || metric == VitalMetric.SPO2) 1 else 0)
+                Spacer(Modifier.height(8.dp))
+                HorizontalDivider()
+                Spacer(Modifier.height(8.dp))
+                SectionTitle(stringResource(R.string.source_completeness))
+                DetailRow(stringResource(R.string.latest_value), latestDisplay?.value?.let { "${numberText(it, if (metric == VitalMetric.WEIGHT || metric == VitalMetric.SPO2) 1 else 0)} $unit" } ?: stringResource(R.string.no_data))
+                DetailRow(stringResource(R.string.latest_date), latest?.date?.let(::dateText) ?: stringResource(R.string.no_data))
+                DetailRow(stringResource(R.string.missing_days), coverageCounts(points).let { coverage ->
+                    if (coverage.second == 0 && coverage.third == 0) {
+                        stringResource(R.string.complete_returned_series)
+                    } else {
+                        stringResource(R.string.chart_coverage, coverage.first, points.size, coverage.second, coverage.third)
+                    }
+                })
+                DetailRow(stringResource(R.string.interpretation), stringResource(R.string.measurement_series_only))
+                DetailRow(stringResource(R.string.source_label), state.fixture?.source?.label ?: stringResource(R.string.no_data))
+                Text(stringResource(R.string.source_attribution_notice), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             }
-            Text(vitalLabel(metric), fontWeight = FontWeight.SemiBold)
-            Text(stringResource(R.string.trend), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-            TrendChart(displayPoints, domain.onVitals, unit, digits = if (metric == VitalMetric.WEIGHT || metric == VitalMetric.SPO2) 1 else 0)
-            Spacer(Modifier.height(8.dp))
-            HorizontalDivider()
-            Spacer(Modifier.height(8.dp))
-            SectionTitle(stringResource(R.string.source_completeness))
-            DetailRow(stringResource(R.string.latest_value), latestDisplay?.value?.let { "${numberText(it, if (metric == VitalMetric.WEIGHT || metric == VitalMetric.SPO2) 1 else 0)} $unit" } ?: stringResource(R.string.no_data))
-            DetailRow(stringResource(R.string.latest_date), latest?.date?.let(::dateText) ?: stringResource(R.string.no_data))
-            DetailRow(stringResource(R.string.missing_days), missingCount(points).let { if (it == 0) stringResource(R.string.complete_returned_series) else "${numberText(it)} ${stringResource(R.string.days_missing)}" })
-            DetailRow(stringResource(R.string.interpretation), stringResource(R.string.measurement_series_only))
-            DetailRow(stringResource(R.string.source_label), state.fixture?.source?.label ?: stringResource(R.string.no_data))
-            Text(stringResource(R.string.source_attribution_notice), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         }
     }
 }
@@ -322,7 +378,12 @@ fun HealthScreen(state: HealthCanvasUiState, onRange: (RangeDays) -> Unit) {
 @Composable
 private fun VitalCard(modifier: Modifier, label: String, value: Double?, unit: String?, selected: Boolean, digits: Int, onClick: () -> Unit) {
     CanvasCard(modifier = modifier.testTag("vital$label"), containerColor = if (selected) LocalDomainColors.current.vitals else MaterialTheme.colorScheme.surface) {
-        androidx.compose.material3.TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .selectable(selected = selected, enabled = true, role = Role.Button, onClick = onClick),
+        ) {
             Column(Modifier.fillMaxWidth()) {
                 Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -355,45 +416,53 @@ private fun DetailRow(label: String, value: String) {
 
 @Composable
 fun SettingsScreen(state: HealthCanvasUiState, viewModel: HealthCanvasViewModel) {
-    ScreenColumn(Modifier.testTag("settingsScreen")) {
-        PageTitle(stringResource(R.string.tab_settings), stringResource(R.string.independent_dashboard))
-        CanvasCard {
-            SectionTitle(stringResource(R.string.settings_appearance))
-            ChoiceRow(stringResource(R.string.theme), listOf(
-                ThemeMode.SYSTEM to stringResource(R.string.theme_system),
-                ThemeMode.LIGHT to stringResource(R.string.theme_light),
-                ThemeMode.DARK to stringResource(R.string.theme_dark),
-            ), state.theme) { viewModel.selectTheme(it) }
-            ChoiceRow(stringResource(R.string.language), listOf(
-                LocaleOption.SYSTEM to stringResource(R.string.language_system),
-                LocaleOption.EN to "English",
-                LocaleOption.RU to "Русский",
-            ), state.locale) { viewModel.selectLocale(it) }
-            ChoiceRow(stringResource(R.string.units), listOf(
-                UnitSystem.METRIC to stringResource(R.string.units_metric),
-                UnitSystem.IMPERIAL to stringResource(R.string.units_imperial),
-            ), state.units) { viewModel.selectUnits(it) }
+    ScreenLazyColumn(Modifier.testTag("settingsScreen")) {
+        item(key = "title") { PageTitle(stringResource(R.string.tab_settings), stringResource(R.string.independent_dashboard)) }
+        item(key = "appearance") {
+            CanvasCard {
+                SectionTitle(stringResource(R.string.settings_appearance))
+                ChoiceRow(stringResource(R.string.theme), listOf(
+                    ThemeMode.SYSTEM to stringResource(R.string.theme_system),
+                    ThemeMode.LIGHT to stringResource(R.string.theme_light),
+                    ThemeMode.DARK to stringResource(R.string.theme_dark),
+                ), state.theme) { viewModel.selectTheme(it) }
+                ChoiceRow(stringResource(R.string.language), listOf(
+                    LocaleOption.SYSTEM to stringResource(R.string.language_system),
+                    LocaleOption.EN to "English",
+                    LocaleOption.RU to "Русский",
+                ), state.locale) { viewModel.selectLocale(it) }
+                ChoiceRow(stringResource(R.string.units), listOf(
+                    UnitSystem.METRIC to stringResource(R.string.units_metric),
+                    UnitSystem.IMPERIAL to stringResource(R.string.units_imperial),
+                ), state.units) { viewModel.selectUnits(it) }
+            }
         }
-        CanvasCard {
-            SectionTitle(stringResource(R.string.demo_fixture_mode))
-            ChoiceRow(stringResource(R.string.fixture_mode_label), listOf(
-                FixtureMode.NORMAL to stringResource(R.string.mode_normal),
-                FixtureMode.EMPTY to stringResource(R.string.mode_empty),
-                FixtureMode.ZERO to stringResource(R.string.mode_zero),
-                FixtureMode.ERROR to stringResource(R.string.mode_error),
-            ), state.fixtureMode) { viewModel.selectFixtureMode(it) }
-            Text(stringResource(R.string.zero_state_note), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        item(key = "fixtureMode") {
+            CanvasCard {
+                SectionTitle(stringResource(R.string.demo_fixture_mode))
+                ChoiceRow(stringResource(R.string.fixture_mode_label), listOf(
+                    FixtureMode.NORMAL to stringResource(R.string.mode_normal),
+                    FixtureMode.EMPTY to stringResource(R.string.mode_empty),
+                    FixtureMode.ZERO to stringResource(R.string.mode_zero),
+                    FixtureMode.ERROR to stringResource(R.string.mode_error),
+                ), state.fixtureMode) { viewModel.selectFixtureMode(it) }
+                Text(stringResource(R.string.zero_state_note), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            }
         }
-        CanvasCard {
-            SectionTitle(stringResource(R.string.privacy_title))
-            Text(stringResource(R.string.privacy_body), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.offline_ready), fontWeight = FontWeight.Medium, fontSize = 13.sp)
-            Text(stringResource(R.string.reduce_motion_note), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        item(key = "privacy") {
+            CanvasCard {
+                SectionTitle(stringResource(R.string.privacy_title))
+                Text(stringResource(R.string.privacy_body), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.offline_ready), fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                Text(stringResource(R.string.reduce_motion_note), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        CanvasCard {
-            SectionTitle(stringResource(R.string.future_gateway_title))
-            Text(stringResource(R.string.future_gateway_body), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        item(key = "futureGateway") {
+            CanvasCard {
+                SectionTitle(stringResource(R.string.future_gateway_title))
+                Text(stringResource(R.string.future_gateway_body), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

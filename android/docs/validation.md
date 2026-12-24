@@ -1,12 +1,13 @@
 # Android synthetic preview validation
 
-Validation date: 2026-12-24. Evidence is synthetic and emulator-specific. It does not demonstrate production readiness, hardware performance, live Google access, or medical correctness.
+Validation date: 2026-12-25 (Australia/Sydney). Evidence is synthetic and emulator-specific. It does not demonstrate production readiness, hardware performance, live Google access, or medical correctness.
 
 ## Build integrity
 
 - Debug APK: `app-debug.apk`, 12 MiB class artifact, local/demo only
-- Final SHA256: `f3700ea031a98d4042d83f3925770d384b273f4916d26de4ffdff6a94bed1bf2`
+- Final SHA256: `b2b2714ae170c36999d16f9a45cb931abff09c5c956ae3cd3aa488af3be438d4`
 - Reproducible local build command: `cd android && ./gradlew --no-daemon testDebugUnitTest assembleDebug`
+- Final local verification command: `cd android && ./gradlew --no-daemon testDebugUnitTest assembleDebug connectedDebugAndroidTest`
 - Merged manifest contains no `android.permission.INTERNET`; `allowBackup=false`, `fullBackupContent=false`, and cleartext traffic is disabled
 - Main-source scan found no `Log.*`, `System.out`, or `println` raw-payload logging
 
@@ -15,15 +16,24 @@ Validation date: 2026-12-24. Evidence is synthetic and emulator-specific. It doe
 | Check | Result |
 |---|---|
 | Fixture contract | PASS — 30 days, 4 exercises, 7 sleep sessions |
-| Unit tests | PASS — 12 tests, 0 failures, 0 errors, 0 skipped |
-| Compose instrumented tests | PASS — 3 tests, 0 failures, 0 skipped |
+| Unit tests | PASS — 17 tests, 0 failures, 0 errors, 0 skipped |
+| Compose instrumented tests | PASS — 7 tests, 0 failures, 0 skipped |
 | Debug assemble | PASS |
 | Manifest network audit | PASS — no `INTERNET` permission |
 | Synthetic fixture generator contract | PASS |
 
-Unit coverage includes deterministic fixture shape, unknown-field tolerance, null versus numeric zero, inclusive civil ranges, series missingness, exercise duration parsing, exact timed sleep-stage lengths, timezone-independent civil/instant calculations, repository stale-response rejection, empty mode, and non-synthetic fixture rejection.
+Unit coverage includes deterministic fixture shape, unknown-field tolerance, null versus numeric zero, inclusive civil ranges, explicit missing and outside-coverage placeholders, invalid date-bound rejection, zero-preserving exercise counts, partial exercise aggregates, exercise duration parsing, exact timed sleep-stage lengths, timezone-independent civil/instant calculations, source UTC offsets, midnight/DST/missing/invalid time inputs, oversized numeric-offset rejection, repository stale-response rejection, empty mode, and non-synthetic fixture rejection.
 
-Compose coverage includes bottom navigation across Today/Fitness/Sleep/Health, date and range controls, settings fixture-mode selection, error state, and retry recovery.
+Compose coverage includes bottom navigation across Today/Fitness/Sleep/Health, boundary-disabled date controls, exact rapid-tap date landing (`Dec 27, 2025` after six previous taps from the fixture end), range controls, expandable exact chart values, per-tab scroll restoration, rotation/recreation with a valid restored date, settings fixture-mode selection, error state, and retry recovery.
+
+## Correctness changes validated in this pass
+
+- Date controls now use explicit fixture calendar bounds. Invalid direct selection/shift is a no-op, boundary arrows are disabled, the picker receives min/max dates, and rapid taps use the current selection rather than stale composed UI state.
+- `rangeDays` returns the full inclusive civil axis for day/week/month. Missing fixture days and days outside fixture coverage remain explicit placeholders; they are not compressed away and are not converted to zero.
+- Trend lines connect only adjacent measured points, so a line does not interpolate across a gap. Chart semantics and expandable tables expose exact measured/missing/outside-coverage values plus coverage counts.
+- A recorded zero workout count is rendered as zero. Fitness duration/distance/energy totals distinguish measured zero, missing fields, and partial aggregates.
+- Timed sleep/exercise values use the recorded source UTC offset when present. Device-zone fallback is explicit in the UI. Invalid/missing timestamps are rendered as missing rather than guessed.
+- No score, diagnosis, readiness judgment, or clinical interpretation was added.
 
 ## Emulator interaction evidence
 
@@ -35,59 +45,69 @@ Device context: Android 14 `google_apis/x86_64` emulator on the development VM, 
 | 360dp width | PASS — no horizontal-overflow nodes |
 | 390dp width | PASS — no horizontal-overflow nodes |
 | 430dp width | PASS — no horizontal-overflow nodes |
-| Landscape tablet | PASS — asymmetric activity/sleep layout, no horizontal-overflow nodes |
+| Landscape tablet | PASS — asymmetric activity/sleep layout; compact landscape chart; content scrolls vertically |
 | Light/dark themes | PASS — distinct palettes captured |
 | Russian locale | PASS — consumer labels, dates, units, and navigation localized |
 | Font scale 1.3 | PASS — no header collision; adaptive identity layout |
-| Font scale 2.0 | PASS — adaptive stacked identity; scrollable settings/content |
+| Font scale 2.0 | PASS — adaptive stacked identity; bottom navigation labels remain separated; content scrolls |
 | Rotation/resume | PASS — landscape layout rendered without process crash |
-| Process recreation | PASS — manually selected Jan 1 date restored after force-stop/relaunch |
-| Airplane mode | PASS — `airplane_mode_on=1`; bundled fixture still rendered 10,000 steps |
-| Rapid navigation | PASS — no crash during repeated bottom-tab switching/scrolling |
+| Process recreation | PASS — manually selected valid date restored after force-stop/relaunch |
+| Rapid navigation | PASS — exact boundary landing verified; no crash during repeated bottom-tab switching/scrolling |
+| Per-tab scroll restoration | PASS — Health detail scroll position restored after Today round-trip |
 | Range across tabs | PASS — Month remained visually selected after tab switches |
-| Error/zero/empty states | PASS — distinct copy/states; retry recovered normal fixture |
-| Reduced-motion setting | Implemented — tab changes use 150 ms fade unless Android animator scale is zero |
+| Empty/error/zero states | PASS — distinct copy/states; retry recovered normal fixture |
+| Reduced motion | PASS — no custom whole-screen transition is used; only system component micro-motion remains |
 
 ## TalkBack and semantics evidence
 
-Android Accessibility Suite/TalkBack was enabled on the emulator. A system notification-permission prompt for the accessibility suite appeared first and was dismissed/allowed before navigation validation. With TalkBack touch exploration active, navigation required the expected double-tap activation and reached the Sleep screen.
+Android Accessibility Suite/TalkBack evidence from the emulator was retained from the first pass and the changed semantics were rechecked through Compose semantic tests plus a final `uiautomator` inspection in this pass. Exact chart descriptions include measured, missing, and outside-coverage states. Expandable exact-values tables are semantic text, hypnogram stages have exact text alternatives, stage meaning is not color-only, vital cards expose selectable selected state, clickable date/settings controls carry labels on the clickable parent, and primary controls meet the 48dp target requirement.
 
-Observed semantic evidence:
-
-- exact chart description: `Dec 27: 7,200 steps; … Jan 2: 10,000 steps`;
-- bottom navigation labels exposed: Today, Fitness, Sleep, Health;
-- Sleep headings and exact-values table exposed;
-- color-independent stage text exposed: Awake, REM, Light, Deep;
-- measurement values and units exposed as text, not color alone.
-
-The uiautomator dump did not expose chip selected-state inheritance in a simple text-node scan, although the selected chip was visually unambiguous. This is recorded as a residual verification limitation rather than a claimed full screen-reader audit.
+This is not a substitute for a full human TalkBack audit on physical hardware.
 
 ## Visual evidence
 
 - [Today/Fitness/Sleep/Health contact sheet](assets/tabs-contact.png)
-- [Empty/zero/error/recovery contact sheet](assets/states-contact.png)
+- [Empty/zero/error/exact-values contact sheet](assets/states-contact.png)
 - [Dark/Russian/font-scale contact sheet](assets/accessibility-contact.png)
 - [Responsive width/tablet contact sheet](assets/responsive-matrix.png)
 
-A 31.2-second silent emulator walkthrough was captured separately at 2.5 MiB. It demonstrates date movement, Fitness, Sleep, Health metric drill-in, settings, and return to Today. The video is session/PR evidence and is intentionally not committed as repository binary data.
+Two visual critique-fix loops were performed on actual emulator captures:
+
+1. The first pass of this revision exposed oversized chart-control stacking and dead space in Fitness/Sleep summary rows. Controls were compacted into a row, and summary hierarchy was changed to a prominent full-width measurement card plus two compact facts.
+2. Tablet landscape showed excessive vertical pressure in the activity hero. Landscape chart height is now compact while exact values remain available, and content is bounded above the bottom navigation rather than permanently obscured.
+
+A silent emulator walkthrough was captured separately as session/PR evidence and is intentionally not committed as repository binary data.
 
 ## Emulator-only performance measurements
 
-These numbers are not universal performance claims. They were measured on the software-rendered emulator after scripted bottom-navigation cycles and scrolls; injected input and SwiftShader materially affect frame timings.
+These numbers are not universal performance claims. They were measured with the final committed `tools/measure_performance.py` on the same Android 14 software-rendered emulator, same display script, debug APKs, three cold starts, three warm starts, and three separated navigation/scroll runs. Injected `adb` input and SwiftShader materially affect frame timings. The compared “before” APK was the previous PR head `a0e32ac`; its content was shorter because the corrective exact-values/coverage UI did not yet exist.
 
-Final debug-APK measurement after two bottom-navigation cycles and three scroll up/down pairs:
+The scroll target is the Health tab because it remains scrollable throughout the gesture sequence. An earlier Today-target draft mostly measured overscroll idle time and was not used for the final comparison.
 
-- Cold start `TotalTime` samples: 1736, 1668, 2006, 1628, 1591 ms; median 1668 ms
-- Warm start `WaitTime` samples: 115, 106, 61 ms; median 106 ms
-- Frames rendered / janky: 260 / 116 (44.62%)
-- Frame percentiles: 50th 40 ms, 90th 69 ms, 95th 250 ms, 99th 450 ms
-- Pipeline: Skia OpenGL through SwiftShader; high input latency was reported for injected `adb` input
+### Paired final comparison
+
+| Metric | Before (`a0e32ac`) | After (this pass) | Measured difference |
+|---|---:|---:|---:|
+| Cold `TotalTime`, ms | 1828, 1535, 1525 — median 1535 | 1425, 1386, 1393 — median 1393 | median −142 ms; within emulator noise |
+| Warm `WaitTime`, ms | 68, 32, 65 — median 65 | 31, 45, 13 — median 31 | median −34 ms; very high variance, no universal startup claim |
+| Navigation frames / janky | 496 / 221 (44.56%) | 588 / 98 (16.67%) | −27.89 percentage points janky in exact-final batch |
+| Navigation p50/p90/p95/p99, ms | 34–38 / 85–150 / 150–250 / 200–500 | 32 / 48–53 / 57–150 / 150–200 | median and tail improved in this batch; still emulator-affected |
+| Health-scroll frames / janky | 649 / 246 (37.90%) | 663 / 234 (35.29%) | −2.61 percentage points janky |
+| Health-scroll p50/p90/p95/p99, ms | 38–40 / 57–61 / 61–65 / 73–97 | 34–40 / 57–61 / 61–65 / 73–85 | overlapping medians; p90/p95 unchanged; p99 no worse |
+| Health-scroll total PSS, KB | 82631–84615 | 82402–83834 | overlapping; no PSS improvement claimed |
+| Health-scroll GPU memory | about 26.96 MB | about 11.85 MB | about −15.11 MB (−56.1%) |
+| Navigation GPU memory | about 18.09 MB | about 2.97 MB | about −15.12 MB (−83.6%) |
+
+A second control experiment with the older shallow Today-scroll target produced inconsistent janky percentages because the content often reached overscroll before the gesture sequence ended. It is retained only as raw session evidence, not as the final performance claim.
+
+Interpretation: startup measurements vary substantially on this host, so no universal startup improvement is claimed. A repeat after-build batch before the final localization-only semantics patch recorded navigation jank 33.71% and Health-scroll jank 34.39%; therefore the direction of the navigation/scroll improvement repeated, but its magnitude is unstable. The clearest resource-use improvement is consistently much lower GPU memory after bounded lazy layouts, removal of whole-screen transitions, and cached chart/hypnogram geometry. These are emulator/debug-build observations only.
 
 ## Honest limitations
 
 - No live mode, OAuth, Google credentials, patient data, Health Connect reads, background sync, analytics, tracking, or remote production connection.
 - The local debug APK excludes optional Compose tooling/test-manifest activities; the remaining AndroidX ProfileInstaller receiver is protected by the system `DUMP` permission. This is still not a release artifact.
 - Emulator accessibility evidence is not a substitute for a full human TalkBack audit on physical hardware.
-- Emulator frame measurements are poor because SwiftShader and injected input are slow; they document the tested environment rather than device quality.
+- Emulator frame measurements are strongly affected by SwiftShader, host load, and injected input; they document the tested environment rather than device quality.
+- The bundled 30-day fixture is contiguous, so missing-day gaps are validated by unit/semantic logic rather than shown as a default visual fixture gap.
 - The compact Android preview intentionally exposes fewer advanced/power-user diagnostics than the adaptive web dashboard.
 - Health Connect integration and the authenticated TLS tenant-bound read-only gateway remain future blockers for any live mode.

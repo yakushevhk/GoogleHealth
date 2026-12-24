@@ -1,16 +1,11 @@
 package dev.yakushevhk.healthcanvas
 
 import android.os.Bundle
-import android.provider.Settings
 import androidx.activity.compose.setContent
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -31,17 +26,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -91,46 +87,48 @@ fun HealthCanvasApp(viewModel: HealthCanvasViewModel = viewModel()) {
                         modifier = Modifier.padding(horizontal = 16.dp),
                         onSettings = { selectedTab = AppTab.SETTINGS.name },
                     )
-                    if (tab != AppTab.SETTINGS) {
+                    if (tab != AppTab.SETTINGS && state.minDate != null && state.maxDate != null) {
                         DateController(
                             date = state.selectedDate,
+                            minDate = state.minDate,
+                            maxDate = state.maxDate,
                             onShift = viewModel::shiftDate,
                             onSelect = viewModel::selectDate,
                             modifier = Modifier.padding(horizontal = 8.dp),
                         )
                     }
-                    val context = LocalContext.current
-                    val reduceMotion = remember {
-                        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+                    state.settingsError?.let {
+                        Text(
+                            stringResource(R.string.settings_error),
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                        )
                     }
                     val content: @Composable (AppTab) -> Unit = { targetTab ->
                         when {
                             targetTab == AppTab.SETTINGS -> SettingsScreen(state, viewModel)
                             state.loading -> LoadingPreview()
-                            state.error != null -> ErrorState(
-                                state.error ?: stringResource(R.string.unable_load),
-                                onRetry = { viewModel.selectFixtureMode(FixtureMode.NORMAL) },
-                                modifier = Modifier.padding(16.dp),
-                            )
-                            state.fixture?.days?.isEmpty() == true -> EmptyState(
-                                stringResource(R.string.empty_state_title),
-                                stringResource(R.string.empty_state_body),
-                                modifier = Modifier.padding(16.dp),
-                            )
+                            state.error != null -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                                ErrorState(
+                                    state.error ?: stringResource(R.string.unable_load),
+                                    onRetry = { viewModel.selectFixtureMode(FixtureMode.NORMAL) },
+                                )
+                            }
+                            state.fixture?.days?.isEmpty() == true -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                                EmptyState(
+                                    stringResource(R.string.empty_state_title),
+                                    stringResource(R.string.empty_state_body),
+                                )
+                            }
                             targetTab == AppTab.TODAY -> TodayScreen(state)
                             targetTab == AppTab.FITNESS -> FitnessScreen(state, viewModel::selectRange)
                             targetTab == AppTab.SLEEP -> SleepScreen(state, viewModel::selectRange)
                             targetTab == AppTab.HEALTH -> HealthScreen(state, viewModel::selectRange)
                         }
                     }
-                    if (reduceMotion) {
-                        content(tab)
-                    } else {
-                        AnimatedContent(
-                            targetState = tab,
-                            transitionSpec = { fadeIn(animationSpec = tween(150)) togetherWith fadeOut(animationSpec = tween(150)) },
-                            label = "tabContent",
-                        ) { targetTab -> content(targetTab) }
+                    Box(Modifier.weight(1f)) {
+                        key(tab) { content(tab) }
                     }
                 }
             }
@@ -169,8 +167,12 @@ private fun TopIdentityBar(modifier: Modifier = Modifier, onSettings: () -> Unit
             }
             Text(stringResource(R.string.independent_dashboard), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
         }
-        IconButton(onClick = onSettings, modifier = Modifier.size(48.dp).testTag("settingsButton")) {
-            Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.tab_settings), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        val settingsLabel = stringResource(R.string.tab_settings)
+        IconButton(
+            onClick = onSettings,
+            modifier = Modifier.size(48.dp).testTag("settingsButton").semantics { contentDescription = settingsLabel },
+        ) {
+            Icon(painterResource(R.drawable.ic_settings), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

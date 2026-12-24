@@ -1,6 +1,8 @@
 package dev.yakushevhk.healthcanvas.ui
 
 import dev.yakushevhk.healthcanvas.data.UnitSystem
+import dev.yakushevhk.healthcanvas.data.parseDateTimeMillis
+import dev.yakushevhk.healthcanvas.data.parseUtcOffset
 import java.text.DecimalFormat
 import java.text.NumberFormat
 import java.time.Instant
@@ -30,11 +32,22 @@ fun shortDayLabel(date: String): String = runCatching {
     parsed.format(DateTimeFormatter.ofPattern(if (locale().language == "ru") "d MMM" else "MMM d", locale()))
 }.getOrDefault(date)
 
-fun timeText(instant: String?, zone: ZoneId = ZoneId.systemDefault()): String {
+/**
+ * Formats a measurement instant in its recorded source offset when one is
+ * present and valid. If the source has no usable offset, the caller-visible
+ * fallback is explicitly the device zone rather than an implicit rewrite.
+ */
+fun timeText(
+    instant: String?,
+    utcOffset: String? = null,
+    fallbackZone: ZoneId = ZoneId.systemDefault(),
+): String {
     if (instant == null) return "—"
+    val displayZone = parseUtcOffset(utcOffset) ?: fallbackZone
+    val epochMillis = parseDateTimeMillis(instant, utcOffset, fallbackZone) ?: return "—"
     return runCatching {
-        val time = Instant.parse(instant).atZone(zone)
-        time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale()))
+        Instant.ofEpochMilli(epochMillis).atZone(displayZone)
+            .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale()))
     }.getOrDefault("—")
 }
 
@@ -70,7 +83,7 @@ fun weightText(kilograms: Double?, units: UnitSystem): Pair<String, String>? {
 
 fun durationFromIsoToMinutes(start: String?, end: String?, zone: ZoneId = ZoneId.systemDefault()): Int? {
     if (start == null || end == null) return null
-    val s = runCatching { Instant.parse(start).toEpochMilli() }.getOrNull()
-    val e = runCatching { Instant.parse(end).toEpochMilli() }.getOrNull()
+    val s = parseDateTimeMillis(start, fallbackZone = zone)
+    val e = parseDateTimeMillis(end, fallbackZone = zone)
     return if (s != null && e != null && e >= s) ((e - s) / 60000.0).roundToInt() else null
 }
