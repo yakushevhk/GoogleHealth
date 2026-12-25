@@ -111,10 +111,14 @@
   cursor: default;
   outline: none;
 }
-.chart-point:hover,
-.chart-point:focus-visible {
-  stroke: var(--surface);
+.chart-point:hover {
+  stroke: var(--primary);
   stroke-width: 2.5;
+  filter: none;
+}
+.chart-point:focus-visible {
+  stroke: var(--ink);
+  stroke-width: 3.5;
   filter: none;
 }
 .hypno-segment:hover,
@@ -141,6 +145,12 @@
 }
 .metric-compact .metric-icon svg { width: 18px; height: 18px; }
 .metric-compact .metric-value { font-size: 29px; }
+.metric-compact .metric-value[data-state="missing"] {
+  color: var(--muted);
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
 .metric-compact .metric-meta { min-height: 0; font-size: 12px; }
 .metric-meta { min-height: 0; }
 

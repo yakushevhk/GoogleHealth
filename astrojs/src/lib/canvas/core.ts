@@ -229,7 +229,7 @@ export function setMetric(id: string, value: string | number | null, meta: strin
   const metaEl = card.querySelector<HTMLElement>('[data-meta]');
   const sourceEls = [...card.querySelectorAll<HTMLElement>('[data-source]')];
   if (valueEl) {
-    valueEl.textContent = value === null || value === undefined || value === '' ? 'No data' : String(value);
+    valueEl.textContent = value === null || value === undefined || value === '' ? uiText('No data', 'Нет данных') : String(value);
     valueEl.dataset.state = value === null || value === undefined || value === '' ? 'missing' : 'value';
   }
   if (metaEl) metaEl.textContent = meta;
@@ -256,6 +256,7 @@ export function chartEmpty(message = uiText('No measurements in this range', 'Н
 export interface ChartRow {
   label: string;
   value: number | null | undefined;
+  status?: string;
 }
 
 
@@ -314,14 +315,15 @@ function renderSleepStageTable(id: string, rows: { stage: string; start: string;
   wrap.innerHTML = `<table><thead><tr><th>${esc(uiText('Stage', 'Стадия'))}</th><th>${esc(uiText('Start', 'Начало'))}</th><th>${esc(uiText('End', 'Конец'))}</th><th>${esc(uiText('Minutes', 'Минуты'))}</th></tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(row.stage)}</td><td>${esc(row.start)}</td><td>${esc(row.end)}</td><td>${esc(row.minutes === null ? uiText('No data', 'Нет данных') : String(Math.round(row.minutes)))}</td></tr>`).join('')}</tbody></table>`;
 }
 
-export function renderTrendChart(id: string, rows: ChartRow[], options: { unit: string; color: string; digits?: number }): void {
+export function renderTrendChart(id: string, rows: ChartRow[], options: { unit: string; color: string; digits?: number; emptyMessage?: string }): void {
   const host = document.getElementById(`chart-${id}`);
   const details = document.getElementById(`chart-data-${id}`);
   if (!host) return;
-  const valid = rows.filter((row): row is { label: string; value: number } => row.value !== null && row.value !== undefined && Number.isFinite(row.value));
+  const hasValue = (row: ChartRow): row is ChartRow & { value: number } => row.value !== null && row.value !== undefined && Number.isFinite(row.value);
+  const valid = rows.filter(hasValue);
   if (!valid.length) {
-    host.innerHTML = chartEmpty();
-    host.setAttribute('aria-label', 'No chart data');
+    host.innerHTML = chartEmpty(options.emptyMessage);
+    host.setAttribute('aria-label', uiText(`No chart data, unit ${options.unit}`, `Нет данных для графика, единица ${options.unit}`));
     if (details) details.hidden = true;
     return;
   }
@@ -335,31 +337,54 @@ export function renderTrendChart(id: string, rows: ChartRow[], options: { unit: 
   const bottom = 38;
   const values = valid.map((row) => row.value);
   const { min, max } = trendScale(values);
-  const x = (index: number) => left + (valid.length === 1 ? (width - left - right) / 2 : (index / (valid.length - 1)) * (width - left - right));
+  const x = (index: number) => left + (rows.length === 1 ? (width - left - right) / 2 : (index / (rows.length - 1)) * (width - left - right));
   const y = (value: number) => top + (1 - (value - min) / (max - min)) * (height - top - bottom);
-  const path = valid.map((row, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)},${y(row.value).toFixed(1)}`).join(' ');
+  const segments: string[] = [];
+  let currentSegment: string[] = [];
+  rows.forEach((row, index) => {
+    if (hasValue(row)) {
+      currentSegment.push(`${currentSegment.length ? 'L' : 'M'}${x(index).toFixed(1)},${y(row.value).toFixed(1)}`);
+      return;
+    }
+    if (currentSegment.length) {
+      segments.push(currentSegment.join(' '));
+      currentSegment = [];
+    }
+  });
+  if (currentSegment.length) segments.push(currentSegment.join(' '));
+  const path = segments.join(' ');
   const grid = [0, 1, 2].map((line) => {
     const yy = top + (line / 2) * (height - top - bottom);
     const value = max - (line / 2) * (max - min);
     return `<line x1="${left}" x2="${width - right}" y1="${yy}" y2="${yy}" class="chart-grid"/><text x="${left - 8}" y="${yy + 4}" text-anchor="end" class="chart-axis-label">${esc(numberText(value, options.digits ?? 0))}</text>`;
   }).join('');
-  const circles = valid.map((row, index) => {
+  const circles = rows.map((row, index) => {
+    if (!hasValue(row)) return '';
     const exact = `${row.label}: ${numberText(row.value, options.digits ?? 0)} ${options.unit}`;
     return `<circle cx="${x(index)}" cy="${y(row.value)}" r="4.5" class="chart-point" tabindex="0" role="img" aria-label="${esc(exact)}"><title>${esc(exact)}</title></circle>`;
   }).join('');
-  const first = esc(valid[0].label);
-  const last = esc(valid[valid.length - 1].label);
-  const xLabels = valid.length === 1
+  const first = esc(rows[0]?.label ?? '');
+  const last = esc(rows[rows.length - 1]?.label ?? '');
+  const xLabels = rows.length === 1
     ? `<text x="${left + (width - left - right) / 2}" y="${height - 10}" text-anchor="middle" class="chart-axis-label">${first}</text>`
     : `<text x="${left}" y="${height - 10}" class="chart-axis-label">${first}</text><text x="${width - right}" y="${height - 10}" text-anchor="end" class="chart-axis-label">${last}</text>`;
   host.innerHTML = `<svg class="trend-svg" viewBox="0 0 ${width} ${height}" style="--chart-color:${esc(options.color)}">${grid}<path d="${path}" class="chart-line"/>${circles}${xLabels}</svg>`;
   bindExactChartValues(host);
-  host.setAttribute('aria-label', `${valid.length} measurements, unit ${options.unit}`);
+  const measurementWord = locale() === 'ru-RU'
+    ? { zero: 'измерений', one: 'измерение', two: 'измерения', few: 'измерения', many: 'измерений', other: 'измерения' }[new Intl.PluralRules('ru-RU').select(valid.length)]
+    : valid.length === 1 ? 'measurement' : 'measurements';
+  const missingCount = rows.filter((row) => !hasValue(row) && !row.status).length;
+  const unavailableCount = rows.filter((row) => !hasValue(row) && row.status).length;
+  const stateText = [
+    missingCount ? uiText(`${missingCount} missing`, `отсутствует: ${missingCount}`) : '',
+    unavailableCount ? uiText(`${unavailableCount} unavailable`, `недоступно: ${unavailableCount}`) : '',
+  ].filter(Boolean).join(', ');
+  host.setAttribute('aria-label', `${valid.length} ${measurementWord}${stateText ? `, ${stateText}` : ''}, ${uiText('unit', 'единица')} ${options.unit}`);
 
   if (details) {
     const wrap = details.querySelector('.table-wrap');
     if (wrap) {
-      wrap.innerHTML = `<table><thead><tr><th>${esc(uiText('Date', 'Дата'))}</th><th>${esc(uiText('Value', 'Значение'))} (${esc(options.unit)})</th></tr></thead><tbody>${valid.map((row) => `<tr><td>${esc(row.label)}</td><td>${esc(numberText(row.value, options.digits ?? 0))}</td></tr>`).join('')}</tbody></table>`;
+      wrap.innerHTML = `<table><thead><tr><th>${esc(uiText('Date', 'Дата'))}</th><th>${esc(uiText('Value', 'Значение'))} (${esc(options.unit)})</th></tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(row.label)}</td><td>${esc(hasValue(row) ? numberText(row.value, options.digits ?? 0) : (row.status ?? uiText('No data', 'Нет данных')))}</td></tr>`).join('')}</tbody></table>`;
     }
     details.hidden = false;
   }

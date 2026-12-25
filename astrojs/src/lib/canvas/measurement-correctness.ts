@@ -93,6 +93,7 @@ export function awakeMinutesCoverage(session: SleepLike | null | undefined): Awa
 export interface CivilSeriesRow {
   date: string;
   value: number | null;
+  conflict?: boolean;
 }
 
 export interface CivilSeriesCoverage {
@@ -191,14 +192,16 @@ export function normalizeCivilSeries(
     }
     const distinctValues = new Set(validValues);
     let value: number | null = null;
+    let conflict = false;
     if (distinctValues.size === 1) value = validValues[0];
     else if (distinctValues.size > 1) {
+      conflict = true;
       conflictRows += validValues.length;
       conflictDays += 1;
     }
-    if (value === null) missingDays += 1;
-    else measuredDays += 1;
-    rows.push({ date, value });
+    if (value === null && !conflict) missingDays += 1;
+    else if (value !== null) measuredDays += 1;
+    rows.push(conflict ? { date, value, conflict: true } : { date, value });
   }
 
   return { rows, measuredDays, missingDays, invalidRows, duplicateRows, conflictRows, conflictDays, outsideRows, totalDays };

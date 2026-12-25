@@ -83,6 +83,37 @@ The pure TypeScript regression suite covers those edge cases directly. Browser e
 | Correctness capture matrix | PASS — 36/36 captures across 3 pages × 3 widths × 2 themes × 2 locales |
 | Live network/upstream/credentials | Not used |
 
+## Bounded UX/accessibility matrix
+
+Date: 2026-12-26. Scope: Health detail trend charts only; synthetic deterministic fixtures; no live upstream, personal health data, backend writes, medical interpretation, or screen-reader certification claim.
+
+The reproducible harness is `scripts/capture-dashboard-screenshots.mjs` with `CANVAS_UX_MATRIX=1`. It intercepts same-origin dashboard API requests and exercises five fixture states: empty, conflict-only, interleaved true-zero/missing, one valid point, and a sparse 30-day multi-period series. Each state is captured at 320/360/390px mobile widths with a 20px root-font large-text simulation and at 1440px desktop, in light and dark themes (5 × 4 × 2 = 40 captures).
+
+| Assertion | Result |
+|---|---|
+| Browser/runtime baseline | PASS — no console errors, uncaught exceptions, unexpected HTTP ≥400, horizontal overflow, blank render, excessive layout shift, unlabeled visible controls, or positive tabindex |
+| Empty vs conflict | PASS — no fabricated points; empty and conflict copy are explicit and distinguishable; conflict coverage reports conflicting rows |
+| Zero vs missing | PASS — true zero remains visible in the exact table while missing civil days remain `No data`; missing days are not converted to zero |
+| Calendar geometry | PASS — sparse points keep calendar x positions, one latest point is at the latest date rather than centered, and line paths break at missing-day gaps |
+| Exact table alternative | PASS — 7/7 rows for the one-point week and 30/30 rows for the sparse month, including missing rows |
+| Hover/focus exact values | PASS — hover exact output matches the native point `<title>` and includes the unit; keyboard focus reaches a chart point, shows the same exact value, and uses a visible focus stroke distinct from the surface in both themes |
+| Accessible semantics smoke | PASS — chart group labels include measurement counts, missing counts, and units; point accessible names match exact date/value/unit output. This is a DOM/keyboard semantics smoke check, not a screen-reader certification |
+| Units/legend | PASS — visible unit chip and chart/group/point text all use the selected metric unit |
+| Compact missing typography | PASS — missing metric values render at 20px rather than oversized numeric typography in empty/conflict states |
+
+Reproduce from the repository root against a production build served at `127.0.0.1:4333` and Chrome CDP at `127.0.0.1:29229`:
+
+```bash
+CANVAS_UX_MATRIX=1 \
+DASHBOARD_URL=http://127.0.0.1:4333 \
+CHROME_CDP=http://127.0.0.1:29229 \
+SCREENSHOT_DIR=/tmp/googlehealth-ux-matrix \
+CAPTURE_CONCURRENCY=5 \
+node scripts/capture-dashboard-screenshots.mjs
+```
+
+The machine-readable output is `ux-matrix.json` in the chosen screenshot directory. Final result: **40/40 captures passed**.
+
 ## Lighthouse
 
 Final valid runs used explicit matching emulation flags: mobile routes used `--form-factor=mobile --screenEmulation.mobile`; desktop used `--form-factor=desktop --screenEmulation.mobile=false`, fixing the earlier CLI emulation mismatch rather than hiding it.
@@ -103,6 +134,9 @@ The deliberate `Cache-Control: no-store` policy limits back/forward-cache eligib
 |---|---|
 | Before/after contact sheet | `docs/assets/dashboard-before-after-contact-sheet.png` |
 | Measurement-correctness before/after contact sheet | `docs/assets/canvas-correctness-before-after.png` |
+| UX matrix machine-readable evidence | `docs/assets/dashboard-ux-matrix.json` |
+| UX empty/conflict/zero states | `docs/assets/dashboard-ux-empty-320-light.png`, `docs/assets/dashboard-ux-conflict-390-light.png`, `docs/assets/dashboard-ux-zero-missing-390-light.png` |
+| UX one-point/sparse calendar states | `docs/assets/dashboard-ux-one-point-320-dark.png`, `docs/assets/dashboard-ux-sparse-multi-390-dark.png`, `docs/assets/dashboard-ux-sparse-multi-1440-light.png` |
 | Silent walkthrough (27.0 s, 245 KiB) | `docs/assets/health-canvas-walkthrough.mp4` |
 | Today desktop/mobile | `docs/assets/dashboard-today-desktop.png`, `docs/assets/dashboard-today-mobile.png`, `docs/assets/dashboard-today-320.png` |
 | Fitness desktop/mobile/320px | `docs/assets/dashboard-fitness-desktop.png`, `docs/assets/dashboard-fitness-mobile.png`, `docs/assets/dashboard-fitness-320.png` |
