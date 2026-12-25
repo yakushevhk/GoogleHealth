@@ -5,8 +5,8 @@ Validation date: 2026-12-25 (Australia/Sydney). Evidence is synthetic and emulat
 ## Build integrity
 
 - Debug APK: `app-debug.apk`, 12 MiB class artifact, local/demo only
-- Final SHA256: `9df1e72cf30741894fd3f2fe15f780863c629b775380ea924a9d72940147eb19`
-- Reproducible local build command: `cd android && ./gradlew --no-daemon testDebugUnitTest assembleDebug`
+- Final SHA256: `f4d88622358fad68531e6b36fbb3b0b4eb4f72b7370ac5c3aedd1eaaade927db`
+- Reproducible local build command: `cd android && ./gradlew --no-daemon testDebugUnitTest assembleDebug compileDebugAndroidTestKotlin`
 - Final local verification command: `cd android && ./gradlew --no-daemon testDebugUnitTest assembleDebug connectedDebugAndroidTest`
 - Merged manifest contains no `android.permission.INTERNET`; `allowBackup=false`, `fullBackupContent=false`, and cleartext traffic is disabled
 - Main-source scan found no `Log.*`, `System.out`, or `println` raw-payload logging
@@ -45,6 +45,26 @@ The final pass tightened local synthetic data contracts without adding live conn
 - Fixture decoding is bounded and validated before use: maximum input size, schema version 1, synthetic-only, canonical valid unique sorted civil dates within the documented schema horizon, base/final-date consistency, exercise/containing-date consistency, nonnegative structural scalars, timed-interval ordering, and list/string/object/array/nesting limits. Validation errors are category-only and never echo raw payload content.
 - Exact-value tables now use stacked rows at large font scales so stage labels, times, durations, and values remain readable instead of being compressed into clipped narrow columns.
 
+## Final large-font accessibility polish
+
+The final narrow pass keeps normal-size labelled Material navigation unchanged at standard widths. At font scale 1.5+ or widths below 320dp it uses compact icon-only bottom navigation rather than clipped visual words. Each item keeps the localized full content description and selected state; the selected item remains visually distinct. The verbose synthetic provenance copy is replaced in compact mode by a visible localized demo badge plus a 48dp information button whose dialog states the independent/offline/fictional/non-medical provenance. Date controls and settings remain visible 48dp actions. Large-font range and settings choices stack full width instead of truncating EN/RU words; Russian coverage/provenance wording was also corrected.
+
+`tools/verify_large_font_accessibility.py` measured the final debug APK on the Android 14 emulator at font scale 2.0 using dp-corrected physical overrides: 320dp portrait = 960x2160 px at 480dpi and 390dp portrait = 1024x2248 px at 420dpi. Matrix axes were English/Russian × light/dark × 320/390dp. The script checked semantic tab labels and selected state, compact visual nav text absence, horizontal overflow, minimum target sizes, usable viewport before scrolling, the synthetic info disclosure, scrolling through all seven hypnogram exact-row time ranges and four stage labels to the provenance note, real emulator rotation to landscape, selected-tab restoration, and navigation through all four tabs while rotated.
+
+| Large-font measurement | Final result |
+|---|---|
+| Matrix | PASS — 8/8 combinations |
+| Portrait/landscape horizontal overflow | PASS — zero overflow nodes in every scan |
+| Bottom-nav minimum measured target | 74.0dp |
+| Header/date minimum measured target | 48.0dp |
+| Usable scroll viewport before content | 462.7–591.2dp (0.643–0.690 of screen height) |
+| Exact hypnogram rows reached | 7 time ranges per combination; 7 expected |
+| Exact stage labels reached | 4 localized labels per combination; 4 expected |
+| Real rotation and Sleep restoration | PASS — 8/8 combinations |
+| All four tabs while rotated | PASS — 8/8 combinations |
+
+The generated PNG captures were manually reviewed for broken words and clipped text. A separate 320dp/font-scale-1 capture confirmed that the normal labelled Material navigation and full identity header remain unchanged at standard constrained-phone width. This remains emulator evidence, not a physical-device TalkBack audit.
+
 ## Emulator interaction evidence
 
 Device context: Android 14 `google_apis/x86_64` emulator on the development VM, SwiftShader software rendering, debug APK.
@@ -59,7 +79,7 @@ Device context: Android 14 `google_apis/x86_64` emulator on the development VM, 
 | Light/dark themes | PASS — distinct palettes captured |
 | Russian locale | PASS — consumer labels, dates, units, and navigation localized |
 | Font scale 1.3 | PASS — no header collision; adaptive identity layout |
-| Font scale 2.0 | PASS — adaptive stacked identity; bottom navigation labels remain separated; content scrolls |
+| Font scale 2.0 | PASS — compact semantic icon navigation, compact provenance disclosure, no broken visual labels in reviewed 320/390 EN/RU light/dark captures; content scrolls |
 | Final contract responsive smoke | PASS — correct dp-equivalent 320 portrait, 390 portrait light/dark, tablet landscape, and 390 dark font 2.0; all four tabs loaded with zero horizontal-overflow nodes |
 | Rotation/resume | PASS — landscape layout rendered without process crash |
 | Process recreation | PASS — manually selected valid date restored after force-stop/relaunch |
@@ -81,11 +101,13 @@ This is not a substitute for a full human TalkBack audit on physical hardware.
 - [Empty/zero/error/exact-values contact sheet](assets/states-contact.png)
 - [Dark/Russian/font-scale contact sheet](assets/accessibility-contact.png)
 - [Responsive width/tablet contact sheet](assets/responsive-matrix.png)
+- [Font-scale 2.0 before/after navigation and header](assets/large-font-before-after.png)
 
 Two visual critique-fix loops were performed on actual emulator captures:
 
 1. The first pass of this revision exposed oversized chart-control stacking and dead space in Fitness/Sleep summary rows. Controls were compacted into a row, and summary hierarchy was changed to a prominent full-width measurement card plus two compact facts.
 2. Tablet landscape showed excessive vertical pressure in the activity hero. Landscape chart height is now compact while exact values remain available, and content is bounded above the bottom navigation rather than permanently obscured.
+3. Font-scale-2 review exposed a broken wrapped Fitness label and a verbose fixed identity/date header. Compact mode now uses semantic icon-only navigation, a short visible demo badge plus information disclosure, full-width large-text controls, and non-breaking value/unit pairing where Russian metadata otherwise orphaned the unit.
 
 A silent emulator walkthrough was captured separately as session/PR evidence and is intentionally not committed as repository binary data.
 

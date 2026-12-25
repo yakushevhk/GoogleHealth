@@ -24,7 +24,9 @@ It is intentionally read-only and compact; it is not a WebView duplicate and doe
 
 ![Responsive emulator width matrix](docs/assets/responsive-matrix.png)
 
-Detailed validation results and emulator context are in [`docs/validation.md`](docs/validation.md). The current validation pass is green: fixture contract, 22 unit tests, 8 Compose instrumented tests, offline manifest audit, responsive/state matrix, and paired emulator performance measurements.
+![Font-scale 2.0 navigation before and after](docs/assets/large-font-before-after.png)
+
+Detailed validation results and emulator context are in [`docs/validation.md`](docs/validation.md). The current validation pass is green: fixture contract, 22 unit tests, 8 Compose instrumented tests, offline manifest audit, responsive/state matrix, large-font accessibility matrix, and paired emulator performance measurements.
 
 ## Current honesty boundary
 
@@ -43,7 +45,7 @@ Detailed validation results and emulator context are in [`docs/validation.md`](d
 
 Kotlin + Jetpack Compose + Material 3:
 
-- `MainActivity.kt` — shell, bottom navigation, compact identity/date controls;
+- `MainActivity.kt` — shell, adaptive icon/label bottom navigation, compact synthetic-provenance disclosure and identity/date controls;
 - `ui/HealthCanvasViewModel.kt` — immutable UI state, lifecycle-aware `StateFlow`, bounded date selection, stale-load protection, explicit settings errors;
 - `data/FixtureRepository.kt` — repository boundary, offline bundled fixture loader on an IO dispatcher, cancellation-aware stale/error/empty/zero modes;
 - `data/HealthCalculations.kt` — inclusive civil-calendar axes, explicit missing/outside-coverage placeholders, zero-safe partial aggregates, and series mapping;
@@ -76,11 +78,11 @@ The Gradle wrapper pins Gradle. Plugin/dependency versions are pinned in `build.
 
 ## Performance validation scope
 
-`tools/measure_performance.py` captures cold/warm starts plus separated scripted navigation and scroll frame statistics on the emulator. Results are contextual debug/emulator measurements, not hardware performance claims.
+`tools/measure_performance.py` captures cold/warm starts plus separated scripted navigation and scroll frame statistics on the emulator. `tools/verify_large_font_accessibility.py` runs the 320/390dp English/Russian light/dark font-scale-2 emulator matrix, checks compact navigation semantics/touch targets/viewport use, scrolls exact rows, and rotates through all four tabs. Results are contextual debug/emulator measurements, not hardware performance claims.
 
 ## Demo states and accessibility validation scope
 
-The Settings screen can switch deterministic normal, empty, zero, and error fixture modes. These modes are development aids to verify recovery and do not represent upstream health conditions. English and Russian strings are bundled. The UI is designed for portrait/landscape, narrow phones through tablets, system font scaling, light/dark themes, exact chart values, data-table alternatives, and color-independent sleep-stage labels.
+The Settings screen can switch deterministic normal, empty, zero, and error fixture modes. These modes are development aids to verify recovery and do not represent upstream health conditions. English and Russian strings are bundled. The UI is designed for portrait/landscape, narrow phones through tablets, system font scaling, light/dark themes, exact chart values, data-table alternatives, and color-independent sleep-stage labels. At font scale 1.5+ or widths below 320dp, navigation uses icon-only tabs with full localized semantic labels/selected state instead of clipped visual words; the verbose provenance copy collapses into a visible demo badge plus a 48dp information disclosure, and range/settings choices stack full width rather than truncating localized words.
 
 Validation must be interpreted in context: emulator startup, frame, and jank measurements describe the tested emulator image and host only, not universal device performance.
 

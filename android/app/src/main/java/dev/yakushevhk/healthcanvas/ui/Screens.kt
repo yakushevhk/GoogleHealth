@@ -161,7 +161,7 @@ private fun ActivityHero(modifier: Modifier, state: HealthCanvasUiState, points:
             Text(stringResource(R.string.steps_unit), color = domain.onActivity, fontSize = 13.sp, modifier = Modifier.padding(bottom = 5.dp))
         }
         Text(
-            distance?.let { "${dateText(state.selectedDate)} · ${it.first} ${it.second}" } ?: stringResource(R.string.no_data),
+            distance?.let { "${dateText(state.selectedDate)} · ${it.first}\u00A0${it.second}" } ?: stringResource(R.string.no_data),
             color = domain.onActivity,
             fontSize = 12.sp,
         )
@@ -480,12 +480,24 @@ private fun <T> ChoiceRow(label: String, choices: List<Pair<T, String>>, selecte
     Column(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
         Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(6.dp))
-        choices.chunked(2).forEach { rowItems ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                rowItems.forEach { (value, text) ->
-                    FilterChip(selected = selected == value, onClick = { onSelect(value) }, label = { Text(text, maxLines = 1) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("choice$value"))
+        val largeText = LocalConfiguration.current.fontScale >= 1.5f
+        if (largeText) {
+            choices.forEach { (value, text) ->
+                FilterChip(
+                    selected = selected == value,
+                    onClick = { onSelect(value) },
+                    label = { Text(text, maxLines = 1) },
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).heightIn(min = 56.dp).testTag("choice$value"),
+                )
+            }
+        } else {
+            choices.chunked(2).forEach { rowItems ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                    rowItems.forEach { (value, text) ->
+                        FilterChip(selected = selected == value, onClick = { onSelect(value) }, label = { Text(text, maxLines = 1) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("choice$value"))
+                    }
+                    if (rowItems.size == 1) Spacer(Modifier.weight(1f))
                 }
-                if (rowItems.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }

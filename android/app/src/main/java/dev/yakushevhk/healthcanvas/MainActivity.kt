@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +25,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -74,11 +76,13 @@ fun HealthCanvasApp(viewModel: HealthCanvasViewModel = viewModel()) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Scaffold(
                 bottomBar = {
+                    val configuration = LocalConfiguration.current
+                    val compactNavigation = configuration.fontScale >= 1.5f || configuration.screenWidthDp < 320
                     NavigationBar(modifier = Modifier.testTag("bottomNav")) {
-                        NavigationItem(AppTab.TODAY, tab, R.drawable.ic_today, R.string.tab_today) { selectedTab = it.name }
-                        NavigationItem(AppTab.FITNESS, tab, R.drawable.ic_fitness, R.string.tab_fitness) { selectedTab = it.name }
-                        NavigationItem(AppTab.SLEEP, tab, R.drawable.ic_sleep, R.string.tab_sleep) { selectedTab = it.name }
-                        NavigationItem(AppTab.HEALTH, tab, R.drawable.ic_health, R.string.tab_health) { selectedTab = it.name }
+                        NavigationItem(AppTab.TODAY, tab, R.drawable.ic_today, R.string.tab_today, compactNavigation) { selectedTab = it.name }
+                        NavigationItem(AppTab.FITNESS, tab, R.drawable.ic_fitness, R.string.tab_fitness, compactNavigation) { selectedTab = it.name }
+                        NavigationItem(AppTab.SLEEP, tab, R.drawable.ic_sleep, R.string.tab_sleep, compactNavigation) { selectedTab = it.name }
+                        NavigationItem(AppTab.HEALTH, tab, R.drawable.ic_health, R.string.tab_health, compactNavigation) { selectedTab = it.name }
                     }
                 },
             ) { padding ->
@@ -137,43 +141,85 @@ fun HealthCanvasApp(viewModel: HealthCanvasViewModel = viewModel()) {
 }
 
 @Composable
-private fun RowScope.NavigationItem(tab: AppTab, selected: AppTab, icon: Int, label: Int, onSelect: (AppTab) -> Unit) {
+private fun RowScope.NavigationItem(
+    tab: AppTab,
+    selected: AppTab,
+    icon: Int,
+    label: Int,
+    compact: Boolean,
+    onSelect: (AppTab) -> Unit,
+) {
+    val labelText = stringResource(label)
     NavigationBarItem(
         selected = tab == selected,
         onClick = { onSelect(tab) },
         icon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp)) },
-        label = { Text(stringResource(label), fontSize = 12.sp) },
-        modifier = Modifier.heightIn(min = 56.dp).testTag("tab${tab.name}"),
+        label = if (compact) null else {
+            { Text(labelText, fontSize = 12.sp) }
+        },
+        modifier = Modifier.heightIn(min = 56.dp).testTag("tab${tab.name}").semantics { contentDescription = labelText },
     )
 }
 
 @Composable
 private fun TopIdentityBar(modifier: Modifier = Modifier, onSettings: () -> Unit) {
-    Row(
-        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            if (LocalConfiguration.current.fontScale >= 1.5f) {
-                Text(stringResource(R.string.app_name), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                Spacer(Modifier.size(4.dp))
-                DemoBadge()
-            } else {
+    val configuration = LocalConfiguration.current
+    val compact = configuration.fontScale >= 1.5f || configuration.screenWidthDp < 320
+    var infoOpen by rememberSaveable { mutableStateOf(false) }
+    val settingsLabel = stringResource(R.string.tab_settings)
+    if (compact) {
+        Row(
+            modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DemoBadge(compact = true)
+            Spacer(Modifier.weight(1f))
+            val infoLabel = stringResource(R.string.about_synthetic_preview)
+            IconButton(
+                onClick = { infoOpen = true },
+                modifier = Modifier.size(48.dp).testTag("previewInfoButton").semantics { contentDescription = infoLabel },
+            ) {
+                Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(
+                onClick = onSettings,
+                modifier = Modifier.size(48.dp).testTag("settingsButton").semantics { contentDescription = settingsLabel },
+            ) {
+                Icon(painterResource(R.drawable.ic_settings), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    } else {
+        Row(
+            modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.app_name), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                     Spacer(Modifier.width(8.dp))
                     DemoBadge()
                 }
+                Text(stringResource(R.string.independent_dashboard), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
-            Text(stringResource(R.string.independent_dashboard), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+            IconButton(
+                onClick = onSettings,
+                modifier = Modifier.size(48.dp).testTag("settingsButton").semantics { contentDescription = settingsLabel },
+            ) {
+                Icon(painterResource(R.drawable.ic_settings), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        val settingsLabel = stringResource(R.string.tab_settings)
-        IconButton(
-            onClick = onSettings,
-            modifier = Modifier.size(48.dp).testTag("settingsButton").semantics { contentDescription = settingsLabel },
-        ) {
-            Icon(painterResource(R.drawable.ic_settings), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    }
+    if (infoOpen) {
+        AlertDialog(
+            onDismissRequest = { infoOpen = false },
+            confirmButton = {
+                TextButton(onClick = { infoOpen = false }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.close))
+                }
+            },
+            title = { Text(stringResource(R.string.about_synthetic_preview)) },
+            text = { Text(stringResource(R.string.synthetic_preview_details)) },
+        )
     }
 }
 

@@ -2,6 +2,10 @@
 <resources>
     <string name="app_name">Health Canvas</string>
     <string name="independent_dashboard">независимый синтетический просмотр</string>
+    <string name="compact_demo_badge">Демо</string>
+    <string name="about_synthetic_preview">О синтетическом просмотре</string>
+    <string name="synthetic_preview_details">Health Canvas — независимый синтетический просмотр. Встроенные данные вымышленные, локальные и не являются медицинскими или живыми данными о здоровье.</string>
+    <string name="close">Закрыть</string>
     <string name="synthetic_demo_badge">Синтетическое демо</string>
     <string name="tab_today">Сегодня</string>
     <string name="tab_fitness">Фитнес</string>
@@ -116,14 +120,14 @@
     <string name="unit_min">мин</string>
     <string name="bpm">уд/мин</string>
     <string name="fixture_mode_label">Режим</string>
-    <string name="awake_stage_coverage_invalid">Измерено стадий бодрствования: %1$d/%2$d · пропущено некорректных: %3$d</string>
+    <string name="awake_stage_coverage_invalid">Измерено стадий бодрствования: %1$d/%2$d · некорректных пропущено: %3$d</string>
     <string name="awake_stage_coverage">Измерено стадий бодрствования: %1$d/%2$d</string>
     <string name="partial_aggregate_note">Частично: измерено у %1$d из %2$d тренировок</string>
-    <string name="chart_coverage">%1$d/%2$d измерено · нет %3$d · вне покрытия %4$d</string>
+    <string name="chart_coverage">%1$d/%2$d измерено · пропущено %3$d · вне покрытия %4$d</string>
     <string name="show_exact_values">Показать точные значения</string>
     <string name="hide_exact_values">Скрыть точные значения</string>
     <string name="outside_coverage">Вне покрытия набора</string>
     <string name="missing_day">День отсутствует</string>
-    <string name="source_time_note">Время использует корректный записанный UTC-offset источника; при отсутствии offset — часовой пояс устройства. Некорректный offset никогда не используется для вывода времени.</string>
+    <string name="source_time_note">Время использует корректное записанное смещение UTC источника; при его отсутствии — часовой пояс устройства. Некорректное смещение никогда не используется для вывода времени.</string>
     <string name="settings_error">Настройки не удалось сохранить локально; видимый выбор может не восстановиться.</string>
 </resources>

@@ -35,7 +35,7 @@ jobs:
       - name: Build and unit-test offline demo
         working-directory: android
         run: |
-          ./gradlew --no-daemon testDebugUnitTest assembleDebug
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug compileDebugAndroidTestKotlin
       - name: Verify no network permission in demo manifest
         run: |
           ! grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml

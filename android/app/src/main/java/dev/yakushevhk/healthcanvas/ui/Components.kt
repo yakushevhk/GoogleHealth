@@ -90,14 +90,14 @@ fun CanvasCard(
 }
 
 @Composable
-fun DemoBadge(modifier: Modifier = Modifier) {
+fun DemoBadge(modifier: Modifier = Modifier, compact: Boolean = false) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(999.dp),
         color = MaterialTheme.colorScheme.primaryContainer,
     ) {
         Text(
-            stringResource(R.string.synthetic_demo_badge),
+            stringResource(if (compact) R.string.compact_demo_badge else R.string.synthetic_demo_badge),
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             color = MaterialTheme.colorScheme.onPrimaryContainer,
             fontSize = 12.sp,
@@ -169,7 +169,8 @@ fun DateController(
 
 @Composable
 fun RangeSelector(selected: RangeDays, onSelect: (RangeDays) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val largeText = LocalConfiguration.current.fontScale >= 1.5f
+    val chips: @Composable (Modifier) -> Unit = { chipModifier ->
         RangeDays.entries.forEach { range ->
             val label = when (range) {
                 RangeDays.DAY -> stringResource(R.string.range_day)
@@ -180,8 +181,17 @@ fun RangeSelector(selected: RangeDays, onSelect: (RangeDays) -> Unit, modifier: 
                 selected = selected == range,
                 onClick = { onSelect(range) },
                 label = { Text(label) },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("range${range.name}"),
+                modifier = chipModifier.testTag("range${range.name}"),
             )
+        }
+    }
+    if (largeText) {
+        Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            chips(Modifier.fillMaxWidth().heightIn(min = 56.dp))
+        }
+    } else {
+        Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            chips(Modifier.weight(1f).heightIn(min = 48.dp))
         }
     }
 }

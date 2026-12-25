@@ -2,6 +2,10 @@
 <resources>
     <string name="app_name">Health Canvas</string>
     <string name="independent_dashboard">independent synthetic preview</string>
+    <string name="compact_demo_badge">Demo</string>
+    <string name="about_synthetic_preview">About synthetic preview</string>
+    <string name="synthetic_preview_details">Health Canvas is an independent synthetic preview. Bundled data is fictional, offline, and not medical or live health data.</string>
+    <string name="close">Close</string>
     <string name="synthetic_demo_badge">Synthetic demo</string>
     <string name="tab_today">Today</string>
     <string name="tab_fitness">Fitness</string>
