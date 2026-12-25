@@ -2,7 +2,7 @@ name: Android preview
 
 on:
   pull_request:
-    branches: [devin/health-canvas-redesign]
+    branches: [main, devin/health-canvas-redesign]
     paths:
       - 'android/**'
       - '.github/workflows/android.yml'
