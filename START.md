@@ -195,7 +195,7 @@ The Compose demo starts three containers on an isolated internal network:
 docker compose -f docker-compose.demo.yml up --build
 ```
 
-Open the dashboard at `http://127.0.0.1:4321`. The MCP endpoint is `http://127.0.0.1:3000/mcp` with bearer key `demo-local-key-change-before-reuse` (a demo value, not a secret). No real OAuth or patient data is involved. Stop with:
+Open the dashboard at `http://127.0.0.1:4321` and use the consumer routes `/` (Today), `/fitness`, `/sleep`, and `/health`; advanced routes remain under Settings. The deterministic mock returns multi-day fictional activity, workout, sleep-stage, and vital series so charts and empty/zero states can be checked without a Google account. The MCP endpoint is `http://127.0.0.1:3000/mcp` with bearer key `demo-local-key-change-before-reuse` (a demo value, not a secret). No real OAuth or patient data is involved. Stop with:
 
 ```bash
 docker compose -f docker-compose.demo.yml down

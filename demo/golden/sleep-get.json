@@ -14,20 +14,53 @@
     },
     "stages": [
       {
+        "endTime": "2026-01-01T23:45:00Z",
+        "minutes": 60,
+        "stage": "LIGHT",
+        "startTime": "2026-01-01T22:45:00Z",
+        "type": "LIGHT"
+      },
+      {
+        "endTime": "2026-01-02T01:17:00Z",
         "minutes": 92,
-        "stage": "DEEP"
+        "stage": "DEEP",
+        "startTime": "2026-01-01T23:45:00Z",
+        "type": "DEEP"
       },
       {
-        "minutes": 244,
-        "stage": "LIGHT"
+        "endTime": "2026-01-02T02:01:00Z",
+        "minutes": 44,
+        "stage": "LIGHT",
+        "startTime": "2026-01-02T01:17:00Z",
+        "type": "LIGHT"
       },
       {
-        "minutes": 108,
-        "stage": "REM"
-      },
-      {
+        "endTime": "2026-01-02T02:37:00Z",
         "minutes": 36,
-        "stage": "AWAKE"
+        "stage": "AWAKE",
+        "startTime": "2026-01-02T02:01:00Z",
+        "type": "AWAKE"
+      },
+      {
+        "endTime": "2026-01-02T04:37:00Z",
+        "minutes": 120,
+        "stage": "LIGHT",
+        "startTime": "2026-01-02T02:37:00Z",
+        "type": "LIGHT"
+      },
+      {
+        "endTime": "2026-01-02T06:25:00Z",
+        "minutes": 108,
+        "stage": "REM",
+        "startTime": "2026-01-02T04:37:00Z",
+        "type": "REM"
+      },
+      {
+        "endTime": "2026-01-02T06:45:00Z",
+        "minutes": 20,
+        "stage": "LIGHT",
+        "startTime": "2026-01-02T06:25:00Z",
+        "type": "LIGHT"
       }
     ],
     "summary": {

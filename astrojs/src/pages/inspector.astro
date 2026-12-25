@@ -44,8 +44,10 @@ const start7Iso = isoLocal(start7);
     <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   </head>
   <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <div class="health-shell">
     <TopBar page="inspector" />
-    <main class="wrap">
+    <main class="wrap" id="main-content">
       <div class="header-section">
         <h2>RAW Inspector</h2>
         <p class="dim">View and delete data points for all 50 data types in Google Health API.</p>
@@ -81,6 +83,7 @@ const start7Iso = isoLocal(start7);
 
       <DevicesFooter />
     </main>
+    </div>
 
     <script>
       import { esc, fetchJson } from '@lib/ui';

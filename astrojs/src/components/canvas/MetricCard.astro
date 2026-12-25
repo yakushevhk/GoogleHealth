@@ -1,0 +1,52 @@
+---
+/**
+ * Health Canvas metric tile.
+ *
+ * The component is intentionally presentational: page islands fill the stable
+ * data hooks from existing dashboard APIs. `missing` and zero are separate
+ * states because an absent measurement is not a measurement of zero.
+ */
+interface Props {
+  id: string;
+  label: string;
+  unit?: string;
+  domain?: 'activity' | 'sleep' | 'vitals' | 'fitness' | 'neutral';
+  icon?: 'steps' | 'heart' | 'sleep' | 'activity' | 'fitness' | 'weight' | 'oxygen' | 'temperature' | 'calories';
+  hero?: boolean;
+  compact?: boolean;
+  labelKey?: string;
+  showSource?: boolean;
+  source?: string;
+}
+const { id, label, unit = '', domain = 'neutral', icon = 'activity', hero = false, compact = false, labelKey = '', showSource = false, source = 'Google Health API' } = Astro.props;
+
+const icons: Record<string, string> = {
+  steps: '<path d="M8 4c2 0 3 2 3 5s-1 6-3 6-3-2-3-5 1-6 3-6Zm8 5c2 0 3 2 3 5s-1 6-3 6-3-2-3-5 1-6 3-6Z"/><path d="M6 17c2 1 4 1 6 0M12 22c2 1 4 1 6 0"/>',
+  heart: '<path d="M12 21s-7-4.6-9.2-9A5.2 5.2 0 0 1 12 6.8 5.2 5.2 0 0 1 21.2 12C19 16.4 12 21 12 21Z"/>',
+  sleep: '<path d="M20 15.5A8.5 8.5 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5Z"/>',
+  activity: '<path d="M4 13h4l2-7 4 13 2-6h4"/>',
+  fitness: '<circle cx="14" cy="4.5" r="2"/><path d="m5 20 4-6 3 2 3-5 4 2M10 8l4 2 3-3"/>',
+  weight: '<path d="M7 4h10l3 16H4L7 4Z"/><path d="M9 8a3 3 0 0 0 6 0"/>',
+  oxygen: '<path d="M7 17a5 5 0 1 1 1-9.9A6 6 0 0 1 19 9a5 5 0 0 1-1 9.9H7Z"/><path d="M9 14h6"/>',
+  temperature: '<path d="M10 4a2 2 0 0 1 4 0v9.3a5 5 0 1 1-4 0V4Z"/><path d="M12 9v7"/>',
+  calories: '<path d="M12 3c2 4 6 5.5 6 10a6 6 0 0 1-12 0c0-2 .8-3.7 2-5 .3 1.5 1 2.3 2 3 .3-2.8.8-5 2-8Z"/>',
+};
+---
+
+<article class:list={['health-card', 'metric-card', `domain-${domain}`, { 'metric-hero': hero, 'metric-compact': compact }]} id={`metric-${id}`} data-metric-card={id}>
+  <div class="metric-heading">
+    <span class="metric-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" set:html={icons[icon]} />
+    </span>
+    <div>
+      <h2 class="metric-label" data-i18n={labelKey || undefined}>{label}</h2>
+      {showSource && <p class="metric-source" data-source>{source}</p>}
+    </div>
+  </div>
+  <div class="metric-value-row">
+    <span class="metric-value" data-value data-state="loading" aria-live="polite">Loading</span>
+    {unit && <span class="metric-unit">{unit}</span>}
+  </div>
+  <p class="metric-meta" data-meta>No data yet</p>
+  <div class="metric-extra"><slot /></div>
+</article>

@@ -303,8 +303,9 @@ export function pointDate(p: Record<string, unknown>): string {
   }
   if (typeof civil === 'string') return civil.slice(0, 10);
 
-  const d = p.date as { year?: number; month?: number; day?: number } | undefined;
-  if (d?.year && d?.month && d?.day) {
+  const d = p.date as { year?: number; month?: number; day?: number } | string | undefined;
+  if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+  if (d && typeof d === 'object' && d.year && d.month && d.day) {
     return `${d.year}-${pad(d.month)}-${pad(d.day)}`;
   }
   const t = p.startTime as string | undefined;

@@ -8,12 +8,20 @@
   "profile": {
     "name": "users/synthetic-demo-user/profile",
     "displayName": "Synthetic Demo User",
-    "birthdate": { "year": 1990, "month": 1, "day": 1 },
+    "birthdate": {
+      "year": 1990,
+      "month": 1,
+      "day": 1
+    },
     "gender": "UNSPECIFIED"
   },
   "settings": {
     "name": "users/synthetic-demo-user/settings",
-    "units": { "distance": "METRIC", "weight": "METRIC", "temperature": "CELSIUS" }
+    "units": {
+      "distance": "METRIC",
+      "weight": "METRIC",
+      "temperature": "CELSIUS"
+    }
   },
   "identity": {
     "name": "users/synthetic-demo-user/identity",
@@ -31,46 +39,128 @@
         "displayName": "Synthetic Watch",
         "deviceType": "WATCH",
         "manufacturer": "ExampleCo",
-        "model": "Synthetic One"
+        "model": "Synthetic One",
+        "lastSyncTime": "2026-01-02T06:45:00Z"
       }
     ]
   },
   "rollupValues": {
     "steps": 10000,
-    "heartRate": { "average": 67, "min": 48, "max": 132 },
-    "activeEnergyBurned": { "energy": { "kcal": 643 } },
-    "totalCalories": { "energy": { "kcal": 2384 } },
-    "distance": { "millimeters": 8470000 },
-    "activeMinutes": { "totalMinutes": 434 },
-    "activeZoneMinutes": { "lightMinutes": 99, "moderateMinutes": 19, "vigorousMinutes": 15, "peakMinutes": 3 },
+    "heartRate": {
+      "average": 67,
+      "min": 48,
+      "max": 132
+    },
+    "activeEnergyBurned": {
+      "energy": {
+        "kcal": 643
+      }
+    },
+    "totalCalories": {
+      "energy": {
+        "kcal": 2384
+      }
+    },
+    "distance": {
+      "millimeters": 8470000
+    },
+    "activeMinutes": {
+      "totalMinutes": 434
+    },
+    "activeZoneMinutes": {
+      "lightMinutes": 99,
+      "moderateMinutes": 19,
+      "vigorousMinutes": 15,
+      "peakMinutes": 3
+    },
     "floors": 11,
-    "timeInHeartRateZone": { "lightMinutes": 99, "moderateMinutes": 19, "vigorousMinutes": 15, "peakMinutes": 3 },
-    "caloriesInHeartRateZone": { "lightKcal": 210, "moderateKcal": 94, "vigorousKcal": 121, "peakKcal": 28 },
-    "altitude": { "meters": 42 },
-    "swimLengthsData": { "lengths": 0 },
-    "weight": { "grams": 72400 },
-    "bodyFat": { "percentage": 18 },
-    "bloodGlucose": { "millimolesPerLiter": 5 },
-    "coreBodyTemperature": { "celsius": 36 },
-    "runVo2Max": { "millilitersPerKilogramPerMinute": 45 },
-    "sedentaryPeriod": { "minutes": 357 },
-    "nutritionLog": { "energy": { "kcal": 1840 } },
-    "hydrationLog": { "amountConsumed": { "milliliters": 1750 } }
+    "timeInHeartRateZone": {
+      "lightMinutes": 99,
+      "moderateMinutes": 19,
+      "vigorousMinutes": 15,
+      "peakMinutes": 3
+    },
+    "caloriesInHeartRateZone": {
+      "lightKcal": 210,
+      "moderateKcal": 94,
+      "vigorousKcal": 121,
+      "peakKcal": 28
+    },
+    "altitude": {
+      "meters": 42
+    },
+    "swimLengthsData": {
+      "lengths": 0
+    },
+    "weight": {
+      "grams": 72400
+    },
+    "bodyFat": {
+      "percentage": 18
+    },
+    "bloodGlucose": {
+      "millimolesPerLiter": 5
+    },
+    "coreBodyTemperature": {
+      "celsius": 36
+    },
+    "runVo2Max": {
+      "millilitersPerKilogramPerMinute": 45
+    },
+    "sedentaryPeriod": {
+      "minutes": 357
+    },
+    "nutritionLog": {
+      "energy": {
+        "kcal": 1840
+      }
+    },
+    "hydrationLog": {
+      "amountConsumed": {
+        "milliliters": 1750
+      }
+    }
   },
   "dailyValues": {
-    "dailyRestingHeartRate": { "beatsPerMinute": 54 },
-    "dailyHeartRateVariability": { "rmssdMillis": 58 },
-    "dailyOxygenSaturation": { "averagePercentage": 97, "minPercentage": 95 },
-    "dailyRespiratoryRate": { "breathsPerMinute": 15 },
-    "dailySleepTemperatureDerivations": { "relativeCelsius": 0 },
-    "dailyVo2Max": { "millilitersPerKilogramPerMinute": 46 },
-    "dailyHeartRateZones": { "lightMinutes": 99, "moderateMinutes": 19, "vigorousMinutes": 15, "peakMinutes": 3 }
+    "dailyRestingHeartRate": {
+      "beatsPerMinute": 54
+    },
+    "dailyHeartRateVariability": {
+      "rmssdMillis": 58
+    },
+    "dailyOxygenSaturation": {
+      "averagePercentage": 97,
+      "minPercentage": 95
+    },
+    "dailyRespiratoryRate": {
+      "breathsPerMinute": 15
+    },
+    "dailySleepTemperatureDerivations": {
+      "relativeCelsius": 0
+    },
+    "dailyVo2Max": {
+      "millilitersPerKilogramPerMinute": 46
+    },
+    "dailyHeartRateZones": {
+      "lightMinutes": 99,
+      "moderateMinutes": 19,
+      "vigorousMinutes": 15,
+      "peakMinutes": 3
+    }
   },
   "sampleValues": {
-    "vo2Max": { "millilitersPerKilogramPerMinute": 46 },
-    "heartRateVariability": { "rmssdMillis": 58 },
-    "oxygenSaturation": { "percentage": 97 },
-    "respiratoryRateSleepSummary": { "breathsPerMinute": 15 }
+    "vo2Max": {
+      "millilitersPerKilogramPerMinute": 46
+    },
+    "heartRateVariability": {
+      "rmssdMillis": 58
+    },
+    "oxygenSaturation": {
+      "percentage": 97
+    },
+    "respiratoryRateSleepSummary": {
+      "breathsPerMinute": 15
+    }
   },
   "sleep": [
     {
@@ -86,13 +176,64 @@
         },
         "type": "SLEEP",
         "stages": [
-          { "stage": "DEEP", "minutes": 92 },
-          { "stage": "LIGHT", "minutes": 244 },
-          { "stage": "REM", "minutes": 108 },
-          { "stage": "AWAKE", "minutes": 36 }
+          {
+            "stage": "LIGHT",
+            "type": "LIGHT",
+            "minutes": 60,
+            "startTime": "2026-01-01T22:45:00Z",
+            "endTime": "2026-01-01T23:45:00Z"
+          },
+          {
+            "stage": "DEEP",
+            "type": "DEEP",
+            "minutes": 92,
+            "startTime": "2026-01-01T23:45:00Z",
+            "endTime": "2026-01-02T01:17:00Z"
+          },
+          {
+            "stage": "LIGHT",
+            "type": "LIGHT",
+            "minutes": 44,
+            "startTime": "2026-01-02T01:17:00Z",
+            "endTime": "2026-01-02T02:01:00Z"
+          },
+          {
+            "stage": "AWAKE",
+            "type": "AWAKE",
+            "minutes": 36,
+            "startTime": "2026-01-02T02:01:00Z",
+            "endTime": "2026-01-02T02:37:00Z"
+          },
+          {
+            "stage": "LIGHT",
+            "type": "LIGHT",
+            "minutes": 120,
+            "startTime": "2026-01-02T02:37:00Z",
+            "endTime": "2026-01-02T04:37:00Z"
+          },
+          {
+            "stage": "REM",
+            "type": "REM",
+            "minutes": 108,
+            "startTime": "2026-01-02T04:37:00Z",
+            "endTime": "2026-01-02T06:25:00Z"
+          },
+          {
+            "stage": "LIGHT",
+            "type": "LIGHT",
+            "minutes": 20,
+            "startTime": "2026-01-02T06:25:00Z",
+            "endTime": "2026-01-02T06:45:00Z"
+          }
         ],
-        "summary": { "minutesAsleep": 444, "minutesInSleepPeriod": 480, "efficiencyPercentage": 92 },
-        "metadata": { "synthetic": true }
+        "summary": {
+          "minutesAsleep": 444,
+          "minutesInSleepPeriod": 480,
+          "efficiencyPercentage": 92
+        },
+        "metadata": {
+          "synthetic": true
+        }
       }
     }
   ],
@@ -102,7 +243,12 @@
       "exercise": {
         "exerciseType": "STRENGTH_TRAINING",
         "displayName": "Strength Training",
-        "metricsSummary": { "heartRate": { "average": 132, "max": 148 } },
+        "metricsSummary": {
+          "heartRate": {
+            "average": 132,
+            "max": 148
+          }
+        },
         "interval": {
           "startTime": "2026-01-02T18:00:00Z",
           "endTime": "2026-01-02T18:45:00Z",
@@ -112,7 +258,9 @@
           "civilEndTime": "2026-01-02"
         },
         "activeDuration": "2700s",
-        "exerciseMetadata": { "synthetic": true }
+        "exerciseMetadata": {
+          "synthetic": true
+        }
       }
     }
   ],
@@ -120,22 +268,72 @@
     {
       "name": "users/synthetic-demo-user/dataTypes/activity-level/dataPoints/synthetic-activity-1",
       "activityLevel": {
-        "interval": { "startTime": "2026-01-02T08:00:00Z", "endTime": "2026-01-02T08:30:00Z" },
+        "interval": {
+          "startTime": "2026-01-02T08:00:00Z",
+          "endTime": "2026-01-02T08:30:00Z"
+        },
         "activity": "WALKING"
       }
     }
   ],
   "betaPoints": {
     "speed": [
-      { "name": "users/synthetic-demo-user/dataTypes/speed/dataPoints/synthetic-speed-1", "speed": { "metersPerSecond": 2 }, "sampleTime": { "physicalTime": "2026-01-02T08:00:00Z", "civilTime": "2026-01-02" } },
-      { "name": "users/synthetic-demo-user/dataTypes/speed/dataPoints/synthetic-speed-2", "speed": { "metersPerSecond": 3 }, "sampleTime": { "physicalTime": "2026-01-02T08:01:00Z", "civilTime": "2026-01-02" } },
-      { "name": "users/synthetic-demo-user/dataTypes/speed/dataPoints/synthetic-speed-3", "speed": { "metersPerSecond": 4 }, "sampleTime": { "physicalTime": "2026-01-02T08:02:00Z", "civilTime": "2026-01-02" } }
+      {
+        "name": "users/synthetic-demo-user/dataTypes/speed/dataPoints/synthetic-speed-1",
+        "speed": {
+          "metersPerSecond": 2
+        },
+        "sampleTime": {
+          "physicalTime": "2026-01-02T08:00:00Z",
+          "civilTime": "2026-01-02"
+        }
+      },
+      {
+        "name": "users/synthetic-demo-user/dataTypes/speed/dataPoints/synthetic-speed-2",
+        "speed": {
+          "metersPerSecond": 3
+        },
+        "sampleTime": {
+          "physicalTime": "2026-01-02T08:01:00Z",
+          "civilTime": "2026-01-02"
+        }
+      },
+      {
+        "name": "users/synthetic-demo-user/dataTypes/speed/dataPoints/synthetic-speed-3",
+        "speed": {
+          "metersPerSecond": 4
+        },
+        "sampleTime": {
+          "physicalTime": "2026-01-02T08:02:00Z",
+          "civilTime": "2026-01-02"
+        }
+      }
     ],
     "mindfulness-session": [
-      { "name": "users/synthetic-demo-user/dataTypes/mindfulness-session/dataPoints/synthetic-mindfulness-1", "mindfulnessSession": { "interval": { "startTime": "2026-01-02T07:00:00Z", "endTime": "2026-01-02T07:10:00Z", "civilStartTime": "2026-01-02", "civilEndTime": "2026-01-02" }, "type": "BREATHING" } }
+      {
+        "name": "users/synthetic-demo-user/dataTypes/mindfulness-session/dataPoints/synthetic-mindfulness-1",
+        "mindfulnessSession": {
+          "interval": {
+            "startTime": "2026-01-02T07:00:00Z",
+            "endTime": "2026-01-02T07:10:00Z",
+            "civilStartTime": "2026-01-02",
+            "civilEndTime": "2026-01-02"
+          },
+          "type": "BREATHING"
+        }
+      }
     ],
     "step-cadence": [
-      { "name": "users/synthetic-demo-user/dataTypes/step-cadence/dataPoints/synthetic-cadence-1", "stepCadence": { "stepsPerMinute": 112 }, "sampleTime": { "physicalTime": "2026-01-02T08:00:00Z", "civilTime": "2026-01-02" } }
+      {
+        "name": "users/synthetic-demo-user/dataTypes/step-cadence/dataPoints/synthetic-cadence-1",
+        "stepCadence": {
+          "stepsPerMinute": 112
+        },
+        "sampleTime": {
+          "physicalTime": "2026-01-02T08:00:00Z",
+          "civilTime": "2026-01-02"
+        }
+      }
     ]
   }
 }

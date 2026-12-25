@@ -1,89 +1,100 @@
 ---
 /**
- * Google Health Dashboard — single page, date-driven.
- * Read/write dashboard for all Google Health API metrics.
+ * Today — consumer-style daily overview for the independent Google Health dashboard.
+ * Uses only existing same-origin dashboard APIs and marks absent data distinctly from zero.
  */
-import '@fontsource-variable/doto/full.css';
-import '@fontsource/ibm-plex-mono/400.css';
-import '@fontsource/ibm-plex-mono/500.css';
-import '@fontsource/ibm-plex-sans/400.css';
-import '@fontsource/ibm-plex-sans/500.css';
-import '@fontsource/ibm-plex-mono/600.css';
+export const prerender = false;
 import '../styles/global.css';
-
-import TopBar from '../components/TopBar.astro';
-import VitalsStrip from '../components/VitalsStrip.astro';
-import DayTimeline from '../components/DayTimeline.astro';
-import ActivityCard from '../components/ActivityCard.astro';
-import HeartCard from '../components/HeartCard.astro';
-import SleepCard from '../components/SleepCard.astro';
-import BodyCard from '../components/BodyCard.astro';
-import ExerciseCard from '../components/ExerciseCard.astro';
-import MiscCard from '../components/MiscCard.astro';
-import DevicesFooter from '../components/DevicesFooter.astro';
+import '../styles/health-canvas.css';
+import TopBar from '@components/TopBar.astro';
+import MetricCard from '@components/canvas/MetricCard.astro';
+import SleepStages from '@components/canvas/SleepStages.astro';
+import SummaryList from '@components/canvas/SummaryList.astro';
+import ConnectionState from '@components/canvas/ConnectionState.astro';
+import ApiError from '@components/canvas/ApiError.astro';
 ---
 
-<html lang="ru">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="noindex" />
-    <meta name="description" content="Local Google Health dashboard with daily activity, heart, sleep, body metrics, exercises, and manual entries." />
-    <title>Google Health — Dashboard</title>
-    <meta name="theme-color" content="#000000" />
-    <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png" />
-    <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
-  </head>
-  <body>
-    <TopBar />
-    <main class="wrap">
-      <VitalsStrip />
-      <DayTimeline />
-      <div class="bento">
-        <ActivityCard />
-        <HeartCard />
-        <SleepCard />
-        <BodyCard />
-        <ExerciseCard />
-        <MiscCard />
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Independent open-source Google Health dashboard — synthetic demo data in public screenshots">
+  <title>Today — Health Canvas</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="health-shell">
+    <TopBar page="today" />
+    <main class="health-main" id="main-content">
+      <div id="setup-warning" class="setup-warning" hidden role="alert">
+        <strong>Setup required:</strong> Google OAuth credentials are missing. <a href="/settings">Open settings</a> or see START.md.
       </div>
-      <DevicesFooter />
+      <ConnectionState id="today-connection" title="Connect Google Health" message="The dashboard is running, but Google Health is not connected or authorization expired. No measurements can be loaded until the read-only connection is restored." />
+      <ApiError id="today-api-error" />
+
+      <header class="page-heading consumer-heading">
+        <div>
+          <h1 data-i18n="nav.today">Today</h1>
+          <p data-i18n="page.today.subtitle">Recorded wellness data for the selected date.</p>
+        </div>
+      </header>
+
+      <section class="today-bento" aria-label="Daily activity and sleep glance">
+        <article class="health-card today-activity-card domain-activity" aria-labelledby="today-activity-title">
+          <div class="glance-heading">
+            <div>
+              <h2 id="today-activity-title" data-i18n="metric.steps">Steps</h2>
+              <p class="card-source" data-today-source>Google Health API</p>
+            </div>
+            <span class="unit-chip" data-i18n="range.7days">7 days</span>
+          </div>
+          <div class="glance-value-row">
+            <span class="glance-value" data-hero-steps>—</span>
+            <span class="metric-unit" data-i18n="unit.steps">steps</span>
+          </div>
+          <p class="glance-meta" data-hero-distance>Distance unavailable</p>
+          <div class="sparkline" id="today-step-sparkline" role="group" aria-label="Seven day steps sparkline"></div>
+          <output class="chart-exact-value compact-exact" aria-live="polite" data-i18n="chart.hover_steps">Hover or focus a point for exact steps.</output>
+        </article>
+
+        <article class="health-card today-sleep-card domain-sleep" aria-labelledby="today-sleep-title">
+          <div class="glance-heading">
+            <div>
+              <h2 id="today-sleep-title" data-i18n="metric.sleep">Sleep</h2>
+              <p class="card-source" data-today-sleep-source>Google Health API</p>
+            </div>
+          </div>
+          <div class="glance-value-row">
+            <span class="glance-value" data-hero-sleep>—</span>
+          </div>
+          <div class="sleep-glance-facts" aria-label="Recorded sleep period">
+            <span><b data-i18n="metric.bedtime">Bedtime</b><strong data-hero-bedtime>—</strong></span>
+            <span><b data-i18n="metric.wake">Wake time</b><strong data-hero-wake>—</strong></span>
+          </div>
+          <p class="glance-meta" data-hero-sleep-meta>No sleep session for this night</p>
+        </article>
+      </section>
+
+      <section class="health-grid secondary-metrics" aria-label="Quick metrics">
+        <MetricCard id="activity" label="Active energy" labelKey="metric.activity" unit="kcal" domain="fitness" icon="calories" compact />
+        <MetricCard id="heart" label="Heart rate" labelKey="metric.heart" unit="bpm avg" domain="vitals" icon="heart" compact />
+        <MetricCard id="distance" label="Distance" labelKey="metric.distance" unit="km" domain="fitness" icon="fitness" compact />
+        <MetricCard id="workouts" label="Workouts" labelKey="metric.workouts" domain="fitness" icon="fitness" compact />
+      </section>
+
+      <SleepStages id="today-sleep-stages" title="Latest sleep session" titleKey="chart.sleep_session" />
+
+      <details class="secondary-details">
+        <summary data-i18n="details.daily">Daily details</summary>
+        <SummaryList id="today-recap" title="Daily recap" note="Dates, source freshness, units and privacy context" />
+      </details>
     </main>
-    <script>
-      import { initReveal } from '@lib/ui';
-      import { CARD_IDS, readSettings } from '@lib/settings';
-      initReveal();
+  </div>
 
-      // Apply saved dashboard settings: hide/show cards and compact mode.
-      const applySettings = (): void => {
-        const s = readSettings(window.localStorage);
-        document.body.classList.toggle('compact', s.compact);
-        for (const id of CARD_IDS) {
-          const el = document.getElementById(id === 'vitals' ? 'vitals' : `${id}-card`);
-          if (el) el.hidden = !s.visible[id];
-        }
-      };
-      applySettings();
-      // Re-apply when settings change (e.g. from a settings panel elsewhere).
-      window.addEventListener('gh:settings', applySettings);
-
-      // Privacy mode: blur sensitive values when the window loses focus or when
-      // the user toggles the "hide" control (set via body.privacy on the page).
-      window.addEventListener('blur', () => document.body.classList.add('privacy'));
-      window.addEventListener('focus', () => {
-        // Honoring a manual toggle: if body has data-privacy=1 the user chose to
-        // keep it hidden even when focused; otherwise clear the blur state.
-        if (document.body.dataset.privacy !== '1') document.body.classList.remove('privacy');
-      });
-      // Keyboard: toggle privacy with "p".
-      window.addEventListener('keydown', (e) => {
-        if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-        if (e.key.toLowerCase() === 'p') {
-          document.body.classList.toggle('privacy');
-          document.body.dataset.privacy = document.body.classList.contains('privacy') ? '1' : '0';
-        }
-      });
-    </script>
-  </body>
+  <script>
+    import { initTodayPage } from '@lib/canvas/today';
+    initTodayPage();
+  </script>
+</body>
 </html>

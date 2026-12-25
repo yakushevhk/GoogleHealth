@@ -19,6 +19,25 @@ npm run build
 npm run start        # node server.mjs (compressed static + SSR) → http://127.0.0.1:4321
 ```
 
+## Synthetic demo without Google credentials
+
+Public screenshots and CI-style smoke tests must use fictional fixtures only.
+To run the same deterministic local demo used for documentation:
+
+```bash
+python3 ../scripts/mock-google-health.py 4101 127.0.0.1 &
+GOOGLE_CLIENT_ID=synthetic-demo-client \
+GOOGLE_CLIENT_SECRET=synthetic-demo-secret \
+GOOGLE_REFRESH_TOKEN=synthetic-demo-refresh \
+GOOGLE_HEALTH_API_BASE=http://127.0.0.1:4101 \
+GOOGLE_OAUTH_TOKEN_URL=http://127.0.0.1:4101/token \
+npm run dev
+```
+
+The mock generates deterministic multi-day synthetic activity, workout, sleep
+and vital series from `../demo/synthetic-fixtures.json`. It is not a Google
+implementation and must not be represented as live upstream verification.
+
 ## Authorization
 
 The token never leaves the server — the browser only calls its own `/api/*` routes.
@@ -37,18 +56,33 @@ Copy `.env.example` → `.env`.
 
 ## Pages
 
-Four routes (nav in the top bar), all driven by a date picker (‹ › + date input)
-and configurable auto-refresh (off / 60 s via the UI, persisted in settings):
+The consumer-facing **Health Canvas** shell uses a compact left rail on desktop
+and a bottom navigation bar on mobile:
 
-- **`/` Overview** — Vitals feed, Activity, Heart, Sleep, Body, Workouts, Misc cards, devices footer.
+- **`/` Today** — selected-day hero metric, steps/activity/sleep/heart tiles,
+  multi-day trend chart, true hypnogram when timed stage data is available, and
+  source/freshness/time-zone/privacy recap.
+- **`/fitness`** — recorded workouts with duration plus source-reported
+  distance/calorie estimates when present, daily steps trend, and day/week/month range.
+- **`/sleep`** — duration by recorded night, sleep-period/awake metrics, timed
+  deep/light/REM/awake hypnogram, UTC-offset detail, and day/week/month range.
+- **`/health`** — resting heart rate, HRV, SpO₂ and weight tiles only when data
+  exists, with metric drill-in charts, explicit missing/partial-day reporting,
+  source and completeness details.
+- **`/settings`** — connection facts, privacy/write-safety notes, dashboard
+  settings, and links to every advanced diagnostic view.
+
+Existing diagnostic surfaces remain reachable and functionally unchanged:
+
 - **`/trends`** — flexible 7/14/30/90-day or custom-range summary strip, steps heatmap, sleep/steps/HRV/RHR/SpO₂ trends, period comparison, expert insights, CSV/JSON export.
 - **`/zones`** — time-in-heart-rate-zone charts, active zone minutes, calories by zone over preset or custom date ranges.
 - **`/inspector`** — raw data-point browser for all listable types over a custom date range, with delete.
+- **`/legacy`** — the previous dense bento overview kept as an advanced compatibility view.
 
 A **+ Entry** button (QuickWriteModal, available on every page) writes data:
 weight, hydration, sleep sessions, exercise sessions, nutrition logs, or raw JSON. Browser mutations include explicit JSON `confirm:true`; destructive inspector actions additionally use a browser confirmation step.
 
-### Overview cards
+### Legacy overview cards
 
 - **Vitals feed** — HR (with ECG waveform), HRV·RMSSD, SpO₂, respiratory rate, temperature, resting heart rate: large numbers, sparklines, deltas vs previous day.
 - **Activity** — step ring (goal 10,000), calories, distance, floors, active minutes, heart rate zones, sedentary alert.
@@ -64,9 +98,10 @@ Missing metrics for a day show as "—"; empty sections are hidden automatically
 ### Dashboard settings
 
 - A settings module stores card visibility and compact mode in `localStorage`;
-  the dashboard applies them on load and on a `gh:settings` event. The top bar
-  has a **settings panel** (⚙): show/hide each of the seven cards, toggle
-  compact mode, and reset to defaults.
+  the dashboard applies them on load and on a `gh:settings` event. On desktop
+  the top bar has a **settings panel** (⚙): show/hide each of the seven cards,
+  toggle compact mode, and reset to defaults. On mobile the same control opens
+  `/settings` so it remains reachable without squeezing the top bar.
 - A **language toggle** switches ru/en and re-localizes the top-bar chrome
   (nav, connection status, settings panel labels, auto-refresh label) via the
   i18n dictionary (card/chart titles remain hardcoded for now). Auto-refresh
@@ -176,7 +211,12 @@ npm test             # vitest run
 npm run check        # astro check (typecheck)
 ```
 
-Unit tests: filter builders for all 50 data types, date edge cases (month boundaries, leap year), rollup response parsing, summary assembly, cache TTL/single-flight, settings persistence, i18n vocabulary parity, insights rules, exports (CSV/JSON), errors/privacy helpers. Route handlers and `.astro` components are not unit-tested.
+Unit tests cover filter builders for all 50 data types, date edge cases
+(month boundaries, leap year), rollup response parsing, summary assembly, cache
+TTL/single-flight, settings persistence, i18n vocabulary parity, Health Canvas
+missing/zero/source-freshness rendering helpers, insights rules, exports
+(CSV/JSON), errors and privacy helpers. Route handlers are exercised through
+browser/mock smoke evidence rather than a full server integration suite.
 
 ## Tech Stack
 

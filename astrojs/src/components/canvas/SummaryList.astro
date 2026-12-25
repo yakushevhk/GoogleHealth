@@ -1,0 +1,23 @@
+---
+/** Simple two-column fact list for recaps and metric details. */
+interface Props {
+  id: string;
+  title: string;
+  titleKey?: string;
+  note?: string;
+}
+const { id, title, titleKey = '', note = '' } = Astro.props;
+---
+
+<section class="health-card summary-list-card" id={`${id}-card`}>
+  <div class="section-heading">
+    <div>
+      <h2 data-i18n={titleKey || undefined}>{title}</h2>
+      {note && <p>{note}</p>}
+    </div>
+  </div>
+  <dl class="summary-list" id={id}>
+    <div class="skeleton-line"></div>
+    <div class="skeleton-line short"></div>
+  </dl>
+</section>

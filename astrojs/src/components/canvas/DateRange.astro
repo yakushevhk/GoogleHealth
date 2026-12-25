@@ -1,0 +1,20 @@
+---
+/** Pill segmented day/week/month range control. */
+interface Props {
+  id: string;
+  label?: string;
+  value?: number;
+}
+const { id, label = 'Range', value = 7 } = Astro.props;
+const options = [
+  { days: 1, label: 'Day', key: 'range.day' },
+  { days: 7, label: 'Week', key: 'range.week' },
+  { days: 30, label: 'Month', key: 'range.month' },
+];
+---
+
+<div class="date-range" id={id} role="radiogroup" aria-label={label} data-selected={value}>
+  {options.map((option) => (
+    <button class="chip" type="button" role="radio" aria-checked={option.days === value ? 'true' : 'false'} data-days={option.days}><span data-i18n={option.key}>{option.label}</span></button>
+  ))}
+</div>

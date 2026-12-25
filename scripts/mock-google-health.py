@@ -14,6 +14,8 @@ import re
 import sys
 import threading
 import time
+from copy import deepcopy
+from datetime import UTC, date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -32,6 +34,175 @@ def kebab_to_camel(value: str) -> str:
 
 def error_payload(status: int, code: str, message: str) -> dict:
     return {"error": {"code": status, "status": code, "message": message, "synthetic": True}}
+
+
+def parse_civil(value):
+    if isinstance(value, dict):
+        try:
+            return date(int(value.get("year")), int(value.get("month")), int(value.get("day")))
+        except (TypeError, ValueError):
+            return None
+    if isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        try:
+            return date.fromisoformat(value)
+        except ValueError:
+            return None
+    return None
+
+
+def scale_numbers(value, factor: float):
+    """Scale numeric synthetic measurements while preserving response structure."""
+    if isinstance(value, bool) or value is None or isinstance(value, str):
+        return value
+    if isinstance(value, int):
+        return round(value * factor)
+    if isinstance(value, float):
+        return round(value * factor, 3)
+    if isinstance(value, list):
+        return [scale_numbers(item, factor) for item in value]
+    if isinstance(value, dict):
+        return {key: scale_numbers(item, factor) for key, item in value.items()}
+    return value
+
+
+BASE_DATE = date(2026, 1, 2)
+SERIES_FACTORS = [0.72, 0.84, 0.91, 1.06, 0.78, 1.12, 1.0]
+
+
+def series_factor(field: str, day: date):
+    offset = (day - BASE_DATE).days
+    if offset > 0 or offset < -29:
+        return None
+    if offset >= -6:
+        factor = SERIES_FACTORS[offset + 6]
+    else:
+        # Deterministic continuation for longer synthetic ranges. The final/base
+        # day always remains exactly the checked-in fixture value.
+        factor = 0.82 + ((abs(offset) * 17) % 31) / 100
+    stable_fields = {
+        "weight", "bodyFat", "coreBodyTemperature", "heartRate", "heartRateVariability",
+        "oxygenSaturation", "respiratoryRateSleepSummary", "vo2Max", "runVo2Max",
+        "dailyRestingHeartRate", "dailyHeartRateVariability", "dailyOxygenSaturation",
+        "dailyRespiratoryRate", "dailySleepTemperatureDerivations", "dailyVo2Max",
+    }
+    if field in stable_fields:
+        # Physiological and body measurements do not plausibly swing by 20-30%
+        # overnight; activity totals may. Keep variation visible but realistic.
+        return 1 + (factor - 1) * 0.15
+    return factor
+
+
+def scaled_fixture_value(field: str, day: date):
+    base = FIXTURES["dailyValues"].get(field, FIXTURES["rollupValues"].get(field))
+    factor = series_factor(field, day)
+    if base is None or factor is None:
+        return None
+    return scale_numbers(deepcopy(base), factor)
+
+
+def quoted_filter_bounds(query):
+    expression = (query.get("filter") or [""])[0]
+    quoted = re.findall(r'"([^"<>]+)"', expression)
+    if len(quoted) < 2:
+        return None, None
+    return quoted[0][:10], quoted[1][:10]
+
+
+def in_requested_dates(point_date, query) -> bool:
+    start, end = quoted_filter_bounds(query)
+    if not start or not end or not point_date:
+        return True
+    return start <= point_date < end
+
+
+def utc_iso(moment: datetime) -> str:
+    return moment.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
+def parse_iso(value: str) -> datetime:
+    return datetime.fromisoformat(value)
+
+
+def synthetic_sleep_series() -> list:
+    """Deterministic multi-night synthetic series derived from the checked-in base record."""
+    if not FIXTURES.get("sleep"):
+        return []
+    base = deepcopy(FIXTURES["sleep"][0])
+    sessions = [base]
+    factors = [0.86, 1.08, 0.93, 1.04, 0.9, 1.12]
+    for index, offset in enumerate(range(-6, 0)):
+        item = deepcopy(base)
+        sleep = item["sleep"]
+        interval = sleep["interval"]
+        base_end = parse_iso(interval["endTime"]) + timedelta(days=offset)
+        base_minutes = sum(int(stage.get("minutes", 0)) for stage in sleep.get("stages", []))
+        factor = factors[index]
+        total_minutes = max(240, round(base_minutes * factor))
+        ratio = total_minutes / max(1, base_minutes)
+        cursor = base_end - timedelta(minutes=total_minutes)
+        asleep = 0
+        awake = 0
+        for stage in sleep.get("stages", []):
+            minutes = max(1, round(int(stage.get("minutes", 0)) * ratio))
+            start = cursor
+            cursor += timedelta(minutes=minutes)
+            stage["startTime"] = utc_iso(start)
+            stage["endTime"] = utc_iso(cursor)
+            stage["minutes"] = minutes
+            if str(stage.get("type", stage.get("stage", ""))).upper() in {"AWAKE", "OUT_OF_BED"}:
+                awake += minutes
+            else:
+                asleep += minutes
+        # Keep the wake time fixed and absorb rounding in the final light segment.
+        if sleep.get("stages"):
+            sleep["stages"][-1]["endTime"] = utc_iso(base_end)
+        start = parse_iso(sleep["stages"][0]["startTime"])
+        interval["startTime"] = utc_iso(start)
+        interval["endTime"] = utc_iso(base_end)
+        interval["civilStartTime"] = start.date().isoformat()
+        interval["civilEndTime"] = base_end.date().isoformat()
+        summary = sleep.setdefault("summary", {})
+        summary["minutesAsleep"] = asleep
+        summary["minutesAwake"] = awake
+        summary["minutesInSleepPeriod"] = asleep + awake
+        item["name"] = f'{item["name"]}-{base_end.date().isoformat()}'
+        sessions.append(item)
+    return sessions
+
+
+def synthetic_exercise_series() -> list:
+    if not FIXTURES.get("exercise"):
+        return []
+    base = deepcopy(FIXTURES["exercise"][0])
+    base["exercise"].setdefault("metricsSummary", {})["caloriesKcal"] = 214.5
+    sessions = [base]
+    variants = [
+        (-1, "WALKING", "Evening Walk", 32),
+        (-3, "RUNNING", "Tempo Run", 28),
+        (-5, "STRENGTH_TRAINING", "Strength Training", 41),
+    ]
+    for offset, exercise_type, title, minutes in variants:
+        item = deepcopy(base)
+        exercise = item["exercise"]
+        interval = exercise["interval"]
+        start = parse_iso(interval["startTime"]) + timedelta(days=offset)
+        end = start + timedelta(minutes=minutes)
+        interval["startTime"] = utc_iso(start)
+        interval["endTime"] = utc_iso(end)
+        interval["civilStartTime"] = start.date().isoformat()
+        interval["civilEndTime"] = end.date().isoformat()
+        exercise["exerciseType"] = exercise_type
+        exercise["displayName"] = title
+        exercise["activeDuration"] = f"PT{minutes}M"
+        metrics = {"caloriesKcal": round(minutes * (8.5 if exercise_type == "RUNNING" else 4.8 if exercise_type == "WALKING" else 5.2), 1)}
+        if exercise_type == "RUNNING":
+            metrics["distanceMillimeters"] = int(minutes * 155_000)
+        elif exercise_type == "WALKING":
+            metrics["distanceMillimeters"] = int(minutes * 82_000)
+        exercise["metricsSummary"] = metrics
+        item["name"] = f'{item["name"]}-{start.date().isoformat()}'
+        sessions.append(item)
+    return sessions
 
 
 class MockState:
@@ -160,12 +331,26 @@ class Handler(BaseHTTPRequestHandler):
         if data_type in FIXTURES["betaPoints"]:
             return list(FIXTURES["betaPoints"][data_type])
         if data_type == "sleep":
-            return list(FIXTURES["sleep"])
+            return synthetic_sleep_series()
         if data_type == "exercise":
-            return list(FIXTURES["exercise"])
+            return synthetic_exercise_series()
         if data_type == "activity-level":
             return list(FIXTURES["activityLevel"])
         field = kebab_to_camel(data_type)
+        if data_type.startswith("daily-"):
+            points = []
+            for offset in range(-6, 1):
+                day = BASE_DATE + timedelta(days=offset)
+                value = scaled_fixture_value(field, day)
+                if value is None:
+                    continue
+                points.append({
+                    "name": f"users/synthetic-demo-user/dataTypes/{data_type}/dataPoints/synthetic-{data_type}-{day.isoformat()}",
+                    "dataType": data_type,
+                    "date": day.isoformat(),
+                    field: value,
+                })
+            return points
         if field in FIXTURES["dailyValues"]:
             value = FIXTURES["dailyValues"][field]
         elif field in FIXTURES["sampleValues"]:
@@ -179,22 +364,28 @@ class Handler(BaseHTTPRequestHandler):
             "dataType": data_type,
             field: value,
         }
-        if data_type.startswith("daily-"):
-            point["date"] = "2026-01-02"
-        else:
-            point["sampleTime"] = {"physicalTime": "2026-01-02T12:00:00Z", "civilTime": "2026-01-02"}
-            point["interval"] = {
-                "startTime": "2026-01-02T12:00:00Z",
-                "endTime": "2026-01-02T12:30:00Z",
-                "startUtcOffset": "0s",
-                "endUtcOffset": "0s",
-                "civilStartTime": "2026-01-02",
-                "civilEndTime": "2026-01-02",
-            }
+        point["sampleTime"] = {"physicalTime": "2026-01-02T12:00:00Z", "civilTime": "2026-01-02"}
+        point["interval"] = {
+            "startTime": "2026-01-02T12:00:00Z",
+            "endTime": "2026-01-02T12:30:00Z",
+            "startUtcOffset": "0s",
+            "endUtcOffset": "0s",
+            "civilStartTime": "2026-01-02",
+            "civilEndTime": "2026-01-02",
+        }
         return [point]
 
     def list_points(self, data_type: str, query):
         points = self.type_points(data_type)
+        if data_type.startswith("daily-"):
+            points = [point for point in points if in_requested_dates(point.get("date"), query)]
+        elif data_type in {"sleep", "exercise"}:
+            key = "sleep" if data_type == "sleep" else "exercise"
+            date_key = "civilEndTime" if data_type == "sleep" else "civilStartTime"
+            points = [
+                point for point in points
+                if in_requested_dates((point.get(key, {}).get("interval") or {}).get(date_key), query)
+            ]
         try:
             page_size = int((query.get("pageSize") or ["1440"])[0])
         except ValueError:
@@ -212,16 +403,28 @@ class Handler(BaseHTTPRequestHandler):
             body["nextPageToken"] = str(next_offset)
         self.send_json(body)
 
-    def rollup(self, data_type: str):
+    def rollup(self, data_type: str, body=None):
         field = kebab_to_camel(data_type)
-        value = FIXTURES["rollupValues"].get(field, {"synthetic": True})
-        point = {
-            "dataType": data_type,
-            field: value,
-            "startTime": "2026-01-02T00:00:00Z",
-            "endTime": "2026-01-03T00:00:00Z",
-        }
-        self.send_json({"rollupDataPoints": [point]})
+        body = body or {}
+        range_body = body.get("range") or {}
+        start = parse_civil((range_body.get("start") or {}).get("date"))
+        end = parse_civil((range_body.get("end") or {}).get("date"))
+        if not start or not end or end <= start:
+            start = BASE_DATE
+            end = BASE_DATE + timedelta(days=1)
+        points = []
+        day = start
+        while day < end:
+            value = scaled_fixture_value(field, day)
+            if value is not None:
+                points.append({
+                    "dataType": data_type,
+                    field: value,
+                    "startTime": f"{day.isoformat()}T00:00:00Z",
+                    "endTime": f"{(day + timedelta(days=1)).isoformat()}T00:00:00Z",
+                })
+            day += timedelta(days=1)
+        self.send_json({"rollupDataPoints": points})
 
     def handle_api(self, method: str):
         parsed = urlparse(self.path)
@@ -245,7 +448,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.list_points(data_type, query)
                 return
             if method == "POST" and action in {"dailyRollUp", "rollUp"}:
-                self.rollup(data_type)
+                self.rollup(data_type, request_body)
                 return
             if method == "POST" and action == "reconcile":
                 self.list_points(data_type, query)

@@ -1,0 +1,92 @@
+---
+/**
+ * Google Health Dashboard — single page, date-driven.
+ * Read/write dashboard for all Google Health API metrics.
+ */
+import '@fontsource-variable/doto/full.css';
+import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource/ibm-plex-mono/500.css';
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/ibm-plex-sans/500.css';
+import '@fontsource/ibm-plex-mono/600.css';
+import '../styles/global.css';
+
+import TopBar from '../components/TopBar.astro';
+import VitalsStrip from '../components/VitalsStrip.astro';
+import DayTimeline from '../components/DayTimeline.astro';
+import ActivityCard from '../components/ActivityCard.astro';
+import HeartCard from '../components/HeartCard.astro';
+import SleepCard from '../components/SleepCard.astro';
+import BodyCard from '../components/BodyCard.astro';
+import ExerciseCard from '../components/ExerciseCard.astro';
+import MiscCard from '../components/MiscCard.astro';
+import DevicesFooter from '../components/DevicesFooter.astro';
+---
+
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="description" content="Local Google Health dashboard with daily activity, heart, sleep, body metrics, exercises, and manual entries." />
+    <title>Google Health — Dashboard</title>
+    <meta name="theme-color" content="#000000" />
+    <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <div class="health-shell">
+    <TopBar page="day" />
+    <main class="wrap" id="main-content">
+      <VitalsStrip />
+      <DayTimeline />
+      <div class="bento">
+        <ActivityCard />
+        <HeartCard />
+        <SleepCard />
+        <BodyCard />
+        <ExerciseCard />
+        <MiscCard />
+      </div>
+      <DevicesFooter />
+    </main>
+    </div>
+    <script>
+      import { initReveal } from '@lib/ui';
+      import { CARD_IDS, readSettings } from '@lib/settings';
+      initReveal();
+
+      // Apply saved dashboard settings: hide/show cards and compact mode.
+      const applySettings = (): void => {
+        const s = readSettings(window.localStorage);
+        document.body.classList.toggle('compact', s.compact);
+        for (const id of CARD_IDS) {
+          const el = document.getElementById(id === 'vitals' ? 'vitals' : `${id}-card`);
+          if (el) el.hidden = !s.visible[id];
+        }
+      };
+      applySettings();
+      // Re-apply when settings change (e.g. from a settings panel elsewhere).
+      window.addEventListener('gh:settings', applySettings);
+
+      // Privacy mode: blur sensitive values when the window loses focus or when
+      // the user toggles the "hide" control (set via body.privacy on the page).
+      window.addEventListener('blur', () => document.body.classList.add('privacy'));
+      window.addEventListener('focus', () => {
+        // Honoring a manual toggle: if body has data-privacy=1 the user chose to
+        // keep it hidden even when focused; otherwise clear the blur state.
+        if (document.body.dataset.privacy !== '1') document.body.classList.remove('privacy');
+      });
+      // Keyboard: toggle privacy with "p".
+      window.addEventListener('keydown', (e) => {
+        if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key.toLowerCase() === 'p') {
+          document.body.classList.toggle('privacy');
+          document.body.dataset.privacy = document.body.classList.contains('privacy') ? '1' : '0';
+        }
+      });
+    </script>
+  </body>
+</html>

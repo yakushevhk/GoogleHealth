@@ -1,0 +1,11 @@
+---
+/** Lightweight loading placeholder for cards and page sections. */
+interface Props {
+  lines?: number;
+}
+const { lines = 3 } = Astro.props;
+---
+
+<div class="skeleton-block" role="status" aria-label="Loading">
+  {Array.from({ length: lines }).map((_, index) => <span class:list={['skeleton-line', { short: index === lines - 1 }]}></span>)}
+</div>

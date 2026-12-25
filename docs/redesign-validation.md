@@ -1,0 +1,101 @@
+# Health Canvas redesign validation
+
+Date: 2026-12-24. Scope: Astro dashboard presentation, dashboard-local rendering correctness, and deterministic synthetic demo evidence only. MCP tools, OAuth architecture, SDK implementations, transports, backend APIs, and public release packaging were not rewritten.
+
+All screenshots and the walkthrough use fictional data from `demo/synthetic-fixtures.json` and `scripts/mock-google-health.py`. They are not patient data and are not evidence that live Google Health upstream behavior was verified.
+
+## References used as design inspiration
+
+- Google Health app announcement: Today/Fitness/Sleep/Health organization, quick metrics, connected-source and privacy framing — <https://blog.google/products-and-platforms/products/google-health/google-health-app/>
+- Fitbit redesign announcement: simpler consumer navigation, customizable stats, consistent charts and Material visual language — <https://blog.google/products-and-platforms/devices/fitbit/introducing-the-all-new-fitbit-app/>
+- Material 3 color roles: paired container/on-container and surface roles — <https://m3.material.io/styles/color/the-color-system/>
+
+These sources informed information architecture and accessible color-role use. No proprietary logo, illustration, photograph, copy text, or brand asset was copied. The project remains an independent open-source dashboard.
+
+## Implemented interface
+
+| Area | Result |
+|---|---|
+| Navigation | Desktop left rail and mobile bottom navigation: Today, Fitness, Sleep, Health; Settings/privacy remains reachable |
+| Today | Asymmetric bento: activity hero with actual steps, distance, and sourced seven-day sparkline beside a sleep-duration glance; compact secondary activity/heart/distance/workout tiles; no duplicated steps hero/observer |
+| Fitness | Recorded workouts, duration-first hierarchy, source-reported distance/calorie estimates when present, steps trend, day/week/month range, collapsible recap |
+| Sleep | Prominent duration, bedtime/wake/awake/nights facts, full-width deep/light/REM/awake hypnogram, secondary nightly duration chart, exact keyboard/hover values, table fallback; no score or medical judgment |
+| Health | Compact resting HR/HRV/SpO₂/weight cards only when returned; wrapping metric selector, drill-in chart, missing/partial-day reporting, source/completeness panel, collapsible recap |
+| Settings | Connection facts, read-only/write-gate privacy notes, links to legacy overview, Trends, Zones and RAW Inspector |
+| Existing views | `/legacy`, `/trends`, `/zones`, `/inspector` remain reachable inside the new shell; write modal and existing mutation confirmations remain intact |
+| State handling | Loading skeletons, explicit empty/no-data state, numeric zero distinct from missing, setup state, failed/disconnected API state with retry, partial metric failure flags |
+| Accessibility | Skip links, semantic heading order, radio keyboard arrows, focus-visible controls, 44px mobile targets, chart data tables, non-color stage labels, exact SVG point/segment focus values, reduced-motion handling, safe-area padding |
+| Date behavior | Selected date persists in the URL and across consumer navigation; browser-local rendering is differentiated from source UTC offsets; stale asynchronous responses are sequence-guarded so an older date cannot overwrite a newer selection |
+| Localization | Consumer page headings, primary labels, range tabs, chart instructions, sleep stages, facts, and main data labels honor the English/Russian dashboard locale; advanced legacy/diagnostic surfaces remain existing English/legacy chrome |
+
+## Design critique iterations
+
+| Iteration | Concrete findings | Fixes validated in browser |
+|---|---|---|
+| 1 | Initial pass still had admin-like black/brutalist controls, duplicated `+` in quick-add, imprecise chart ticks, truncated source freshness, and only a duration-composition fallback for sleep | Token-driven buttons/modal/popover, single SVG plus, exact nice-axis ticks, wrapped source freshness, deterministic timed synthetic hypnogram |
+| 2 | Blank legacy/advanced routes in the new grid shell, guaranteed `activity-level` rollUp HTTP 400, hidden elements visible because class display rules overrode `hidden`, small-text contrast failure, skeletons persisted after API failure, mobile Settings unreachable, zero confused with missing | Shell wrappers restored, list-only activity aggregation fixed, `[hidden]` protected, contrast corrected, error states resolve skeletons, mobile Settings route restored, numeric zero and missing values separated |
+| 3 | Owner review found duplicated hero steps plus MutationObserver, four identical oversized cards, three-row mobile topbar, cloned sleep tiles, clipped horizontal Health tabs, nested detail cards, unscoped global CSS, source misattribution risk, truthy `minutesAsleep` zero bug, and hard-coded consumer English | Asymmetric activity/sleep bento, adaptive compact metric cards, two-row mobile topbar with overflow controls, duration-first Sleep/Fitness/Health hierarchy, wrapping metric tabs, flattened detail layout, scoped `health-canvas.css`, neutral connection-source wording, null-safe numeric presence checks, expanded RU/EN consumer localization |
+| 4 | Follow-up visual pass found desktop secondary cards wrapping 2×2, Health active chip overlap, dark capture harness not actually forcing dark, programmatic SVG focus not reflecting real keyboard behavior, and a possible stale-response race when changing dates quickly | Adaptive four-across desktop metrics, corrected tab centering/active state, fixed forced-dark capture invocation, verified real keyboard focus exact values, added per-page stale async sequence guards, fixed final whitespace/CI lint issue |
+
+## Exact validation results
+
+| Check | Result |
+|---|---|
+| `npm run check` | PASS — 0 errors, 0 warnings, 0 hints across 107 files |
+| Dashboard unit tests | PASS — 20 test files passed, 1 skipped; **371 tests passed, 10 skipped** |
+| Production build | PASS — Astro server build completed |
+| Mock golden conformance | PASS — 7 implementations, 15 cases, 0 failures |
+| Static cross-language parity | PASS — Rust/Go/TypeScript/Python full implementations conformant; C/Zig/PHP conformant partial implementations |
+| Documentation consistency checker | PASS — required files, links/assets/env/golden validation |
+| Final visual capture matrix | PASS — Today/Fitness/Sleep/Health/metric detail at 1440/768/430/390/320 in light plus forced dark captures: no console errors, no unexpected HTTP ≥400, no horizontal overflow |
+| State capture matrix | PASS — setup, zero, empty desktop/mobile captures without horizontal overflow; disconnected/API-error captures showed the expected 502 fixture responses and rendered retry/setup guidance rather than a blank page |
+| Advanced browser matrix | PASS — final Legacy/Trends/Zones/Inspector desktop+mobile matrix: no console errors, no HTTP ≥400, no horizontal overflow |
+| axe-core WCAG 2A/2AA | PASS — zero violations across 9 combinations: consumer routes desktop/mobile, light/dark, Settings mobile |
+| Interaction audit | PASS — date prev/next and ArrowRight update URL/data; range click/keyboard update `aria-checked`; metric drill-in changes chart/unit; exact sparkline and hypnogram values appear on real keyboard focus; data tables open; quick modal opens/closes; no exceptions or console errors |
+| Date filtering | PASS — Jan 2 steps `10,000`; Jan 1 steps `11,200`; repeated rapid date changes retained the newer Jan 1 value after stale-response guards |
+| Refresh propagation | PASS — manual refresh produced 3 additional local dashboard API requests and no console exceptions |
+| Mobile chrome measurements | PASS — 390px topbar 99px excluding safe area; bottom-nav tap targets 56px high (above 44px minimum); hidden desktop controls are `display:none`; overflow settings panel opens within viewport and exposes Settings/Language/Refresh/Auto controls at 44px height |
+| Bottom navigation clearance | PASS — consumer pages have 86px main bottom padding versus a measured 71px bottom-nav height at 390px, so scrolled content is not permanently obscured |
+| Russian localization spot check | PASS — 390px Russian Today rendered localized heading, date, hero distance, sleep explanation and navigation without horizontal overflow |
+| Time-zone behavior | PASS — Sydney rendering `9:45 AM`/`5:45 PM` differed from Los Angeles `2:45 PM`/`10:45 PM`; source UTC offsets remained visible |
+| Compression/security headers | PASS — production server sends gzip for compressible responses, CSP and `no-store`; no CSP console violation after removing bootstrap inline scripts |
+
+## Lighthouse
+
+Final valid runs used explicit matching emulation flags: mobile routes used `--form-factor=mobile --screenEmulation.mobile`; desktop used `--form-factor=desktop --screenEmulation.mobile=false`, fixing the earlier CLI emulation mismatch rather than hiding it.
+
+| Route/form factor | Performance | Accessibility | Best practices | SEO | LCP | CLS |
+|---|---:|---:|---:|---:|---:|---:|
+| Today mobile | 99 | 100 | 100 | 100 | 1.6 s | 0.041 |
+| Fitness mobile | 99 | 100 | 100 | 100 | 1.6 s | 0.06 |
+| Sleep mobile | 100 | 100 | 100 | 100 | 1.6 s | 0.005 |
+| Health mobile | 100 | 100 | 100 | 100 | 1.5 s | 0.04 |
+| Today desktop | 92 | 100 | 100 | 100 | 1.5 s | 0.042 |
+
+The deliberate `Cache-Control: no-store` policy limits back/forward-cache eligibility because dashboard responses may contain health measurements. This is a privacy/security choice, not an oversight.
+
+## Evidence assets
+
+| Evidence | File |
+|---|---|
+| Before/after contact sheet | `docs/assets/dashboard-before-after-contact-sheet.png` |
+| Silent walkthrough (27.0 s, 245 KiB) | `docs/assets/health-canvas-walkthrough.mp4` |
+| Today desktop/mobile | `docs/assets/dashboard-today-desktop.png`, `docs/assets/dashboard-today-mobile.png`, `docs/assets/dashboard-today-320.png` |
+| Fitness desktop/mobile/320px | `docs/assets/dashboard-fitness-desktop.png`, `docs/assets/dashboard-fitness-mobile.png`, `docs/assets/dashboard-fitness-320.png` |
+| Sleep desktop/mobile/768px/dark | `docs/assets/dashboard-sleep-desktop.png`, `docs/assets/dashboard-sleep-mobile.png`, `docs/assets/dashboard-sleep-320.png`, `docs/assets/dashboard-sleep-768.png`, `docs/assets/dashboard-sleep-dark.png` |
+| Health desktop/mobile/430px/dark | `docs/assets/dashboard-health-desktop.png`, `docs/assets/dashboard-health-mobile.png`, `docs/assets/dashboard-health-320.png`, `docs/assets/dashboard-health-430.png`, `docs/assets/dashboard-health-dark.png` |
+| Metric detail drill-in | `docs/assets/dashboard-health-metric-detail-desktop.png`, `docs/assets/dashboard-health-metric-detail-mobile.png` |
+| Empty state | `docs/assets/dashboard-empty-state.png`, `docs/assets/dashboard-empty-mobile.png` |
+| Zero-vs-missing evidence | `docs/assets/dashboard-zero-state.png`, `docs/assets/dashboard-zero-mobile.png` |
+| Setup state | `docs/assets/dashboard-setup-state.png`, `docs/assets/dashboard-setup-mobile.png` |
+| Loading state | `docs/assets/dashboard-loading-state.png` |
+| Disconnected/API-error state | `docs/assets/dashboard-error-state.png`, `docs/assets/dashboard-error-mobile.png` |
+| Dark theme | `docs/assets/dashboard-today-dark.png`, `docs/assets/dashboard-today-mobile-dark.png` |
+
+## Remaining limitations
+
+- Live Google Health upstream remains unverified because no real OAuth credentials or personal health data were used.
+- The synthetic mock is deterministic and increasingly realistic, but it is not a complete Google API simulator.
+- Major consumer-facing strings are localized, but some low-level API/error details and advanced legacy/diagnostic views remain English-first legacy surfaces.
+- C/Zig/PHP remain intentional 15-tool partial implementations; this redesign did not change that support matrix.
+- The Lighthouse desktop performance score (92) is good but lower than mobile scores because Lighthouse applies different desktop throttling/scoring; no accessibility, best-practice, SEO, console, overflow, or CSP regression remains.

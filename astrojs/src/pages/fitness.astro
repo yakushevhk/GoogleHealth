@@ -1,0 +1,93 @@
+---
+/** Fitness — recorded workouts, durations, distance, estimated energy and step trend. */
+export const prerender = false;
+import '../styles/global.css';
+import '../styles/health-canvas.css';
+import TopBar from '@components/TopBar.astro';
+import TrendChart from '@components/canvas/TrendChart.astro';
+import DateRange from '@components/canvas/DateRange.astro';
+import SummaryList from '@components/canvas/SummaryList.astro';
+import ApiError from '@components/canvas/ApiError.astro';
+import ConnectionState from '@components/canvas/ConnectionState.astro';
+---
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Recorded fitness sessions in the independent open-source Google Health dashboard">
+  <title>Fitness — Health Canvas</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="health-shell">
+    <TopBar page="fitness" />
+    <main class="health-main" id="main-content">
+      <div id="setup-warning" class="setup-warning" hidden role="alert">
+        <strong>Setup required:</strong> Google OAuth credentials are missing. <a href="/settings">Open settings</a> or see START.md.
+      </div>
+      <ConnectionState id="fitness-connection" title="Connect Google Health" message="The dashboard is running, but Google Health is not connected or authorization expired. Restore the read-only connection to load this page." />
+      <ApiError id="fitness-api-error" />
+
+      <header class="page-heading consumer-heading">
+        <div>
+          <h1 data-i18n="nav.fitness">Fitness</h1>
+          <p data-i18n="page.fitness.subtitle">Workouts, duration, distance and source-reported calorie estimates.</p>
+        </div>
+        <DateRange id="fitness-range" label="Fitness date range" value={7} />
+      </header>
+
+      <section class="fitness-overview" aria-label="Recorded activity summary">
+        <article class="health-card fitness-primary-card domain-fitness">
+          <div class="glance-heading">
+            <div>
+              <h2 data-i18n="metric.duration">Duration</h2>
+              <p class="card-source" data-fitness-source>Google Health API</p>
+            </div>
+            <span class="unit-chip" data-fitness-count>—</span>
+          </div>
+          <div class="glance-value-row"><span class="glance-value" data-fitness-duration>—</span></div>
+          <p class="glance-meta">Recorded workout time in the selected range.</p>
+        </article>
+        <div class="fitness-fact-grid">
+          <article class="health-card fitness-fact-card">
+            <span data-i18n="metric.distance">Distance</span>
+            <span class="fact-value"><strong data-fitness-distance>—</strong><small>km</small></span>
+          </article>
+          <article class="health-card fitness-fact-card">
+            <span data-i18n="metric.energy">Energy</span>
+            <span class="fact-value"><strong data-fitness-energy>—</strong><small>kcal est.</small></span>
+          </article>
+        </div>
+      </section>
+
+      <div class="fitness-content-layout">
+        <section class="health-card workout-list-card" aria-labelledby="workout-list-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="workout-list-title" data-i18n="metric.workouts">Workouts</h2>
+              <p>Only sessions returned by connected sources are listed.</p>
+            </div>
+          </div>
+          <div class="workout-list" id="workout-list">
+            <div class="skeleton-line"></div>
+            <div class="skeleton-line short"></div>
+          </div>
+        </section>
+        <TrendChart id="fitness-steps" title="Steps" titleKey="chart.steps_trend" unit="steps" domain="fitness" note="Daily totals for the selected range" />
+      </div>
+
+      <details class="secondary-details">
+        <summary data-i18n="details.range">Range details</summary>
+        <SummaryList id="fitness-recap" title="Range recap" note="Missing measurements remain empty rather than becoming zero" />
+      </details>
+    </main>
+  </div>
+
+  <script>
+    import { initFitnessPage } from '@lib/canvas/fitness';
+    initFitnessPage();
+  </script>
+</body>
+</html>

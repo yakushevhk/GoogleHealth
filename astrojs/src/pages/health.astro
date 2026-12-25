@@ -1,0 +1,79 @@
+---
+/** Health — vital measurement drill-in with missing/partial range flags. */
+export const prerender = false;
+import '../styles/global.css';
+import '../styles/health-canvas.css';
+import TopBar from '@components/TopBar.astro';
+import MetricCard from '@components/canvas/MetricCard.astro';
+import TrendChart from '@components/canvas/TrendChart.astro';
+import DateRange from '@components/canvas/DateRange.astro';
+import SummaryList from '@components/canvas/SummaryList.astro';
+import ApiError from '@components/canvas/ApiError.astro';
+import ConnectionState from '@components/canvas/ConnectionState.astro';
+---
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Recorded vital measurements in the independent open-source Google Health dashboard">
+  <title>Health — Health Canvas</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="health-shell">
+    <TopBar page="health" />
+    <main class="health-main" id="main-content">
+      <div id="setup-warning" class="setup-warning" hidden role="alert">
+        <strong>Setup required:</strong> Google OAuth credentials are missing. <a href="/settings">Open settings</a> or see START.md.
+      </div>
+      <ConnectionState id="health-connection" title="Connect Google Health" message="The dashboard is running, but Google Health is not connected or authorization expired. Restore the read-only connection to load this page." />
+      <ApiError id="health-api-error" />
+
+      <header class="page-heading">
+        <div>
+          <h1 data-i18n="nav.health">Health</h1>
+          <p data-i18n="page.health.subtitle">Vitals and body measurements returned by connected sources; no diagnosis or health scoring.</p>
+        </div>
+        <DateRange id="health-range" label="Health date range" value={7} />
+      </header>
+
+      <section class="health-grid" aria-label="Vital metrics">
+        <MetricCard id="resting-hr" label="Resting HR" labelKey="metric.resting_hr" unit="bpm" domain="vitals" icon="heart" compact />
+        <MetricCard id="hrv" label="HRV" labelKey="metric.hrv" unit="ms" domain="vitals" icon="activity" compact />
+        <MetricCard id="spo2" label="SpO₂" labelKey="metric.spo2" unit="%" domain="vitals" icon="oxygen" compact />
+        <MetricCard id="weight" label="Weight" labelKey="metric.weight" unit="kg" domain="vitals" icon="weight" compact />
+      </section>
+
+      <section class="health-card metric-detail-card" aria-labelledby="health-detail-title">
+        <div class="section-heading detail-heading">
+          <div>
+            <h2 id="health-detail-title" data-i18n="chart.vitals_detail">Metric detail</h2>
+          </div>
+          <div class="date-range metric-tabs" id="health-metric-tabs" role="radiogroup" aria-label="Choose vital metric">
+            <button class="chip" type="button" role="radio" aria-checked="true" data-metric="resting-hr"><span data-i18n="metric.resting_hr">Resting HR</span></button>
+            <button class="chip" type="button" role="radio" aria-checked="false" data-metric="hrv"><span data-i18n="metric.hrv">HRV</span></button>
+            <button class="chip" type="button" role="radio" aria-checked="false" data-metric="spo2"><span data-i18n="metric.spo2">SpO₂</span></button>
+            <button class="chip" type="button" role="radio" aria-checked="false" data-metric="weight"><span data-i18n="metric.weight">Weight</span></button>
+          </div>
+        </div>
+        <div class="detail-grid">
+          <TrendChart id="health-detail-chart" title="Selected metric" unit="value" domain="vitals" note="Values are shown exactly in the units returned by the source" />
+          <SummaryList id="health-detail-list" title="Source and completeness" />
+        </div>
+      </section>
+
+      <details class="secondary-details">
+        <summary data-i18n="details.vitals">Vitals recap</summary>
+        <SummaryList id="health-recap" title="Vitals recap" note="Missing data is explicit and partial ranges are flagged" />
+      </details>
+    </main>
+  </div>
+
+  <script>
+    import { initHealthPage } from '@lib/canvas/health';
+    initHealthPage();
+  </script>
+</body>
+</html>

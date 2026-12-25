@@ -221,6 +221,7 @@ export interface PairedDevice {
   // fallback fields for other devices/API versions
   deviceId?: string;
   deviceDisplayName?: string;
+  displayName?: string;
   manufacturer?: string;
   model?: string;
   lastSyncTime?: string;

@@ -1,0 +1,33 @@
+---
+/** Sleep stage/hypnogram container with non-color text labels. */
+interface Props {
+  id?: string;
+  title?: string;
+  titleKey?: string;
+}
+const { id = 'sleep-stages', title = 'Sleep stages', titleKey = '' } = Astro.props;
+---
+
+<section class="health-card sleep-stages-card domain-sleep" id={`${id}-card`}>
+  <div class="section-heading">
+    <div>
+      <h2 data-i18n={titleKey || undefined}>{title}</h2>
+      <p data-i18n="chart.sleep_note">Deep, light, REM and awake are labeled in the chart legend.</p>
+    </div>
+  </div>
+  <div class="sleep-stage-summary" id={`${id}-summary`} aria-live="polite"></div>
+  <div class="sleep-hypnogram" id={id} role="group" aria-label="Sleep stages through the night">
+    <div class="skeleton-chart" aria-hidden="true"></div>
+  </div>
+  <output class="chart-exact-value" aria-live="polite" data-i18n="chart.hover_stage">Hover or focus a stage for its exact time and duration.</output>
+  <details class="chart-data" id={`${id}-data`} hidden>
+    <summary data-i18n="chart.data_table">Data table</summary>
+    <div class="table-wrap"></div>
+  </details>
+  <div class="sleep-legend" aria-hidden="false">
+    <span><i class="stage-swatch stage-deep"></i><span data-i18n="stage.deep">Deep</span></span>
+    <span><i class="stage-swatch stage-light"></i><span data-i18n="stage.light">Light</span></span>
+    <span><i class="stage-swatch stage-rem"></i><span data-i18n="stage.rem">REM</span></span>
+    <span><i class="stage-swatch stage-awake"></i><span data-i18n="stage.awake">Awake</span></span>
+  </div>
+</section>

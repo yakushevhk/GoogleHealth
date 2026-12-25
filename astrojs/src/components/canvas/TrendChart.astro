@@ -1,0 +1,30 @@
+---
+/** Concise accessible chart container. Page islands render SVG plus a real table alternative. */
+interface Props {
+  id: string;
+  title: string;
+  titleKey?: string;
+  unit: string;
+  domain?: 'activity' | 'sleep' | 'vitals' | 'fitness' | 'neutral';
+  note?: string;
+}
+const { id, title, titleKey = '', unit, domain = 'neutral', note = '' } = Astro.props;
+---
+
+<section class:list={['health-card', 'trend-card', `domain-${domain}`]} id={`chart-card-${id}`}>
+  <div class="section-heading">
+    <div>
+      <h2 data-i18n={titleKey || undefined}>{title}</h2>
+      {note && <p>{note}</p>}
+    </div>
+    <span class="unit-chip">{unit}</span>
+  </div>
+  <div class="trend-chart" id={`chart-${id}`} data-chart={id} role="group" aria-label={`${title} chart`}>
+    <div class="skeleton-chart" aria-hidden="true"></div>
+  </div>
+  <output class="chart-exact-value" aria-live="polite" data-i18n="chart.hover_point">Hover or focus a point for the exact value.</output>
+  <details class="chart-data" id={`chart-data-${id}`} hidden>
+    <summary data-i18n="chart.data_table">Data table</summary>
+    <div class="table-wrap"></div>
+  </details>
+</section>
