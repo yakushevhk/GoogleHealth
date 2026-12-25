@@ -8,15 +8,23 @@
       "width": 320,
       "theme": "light",
       "uxAudit": {
-        "chartAria": "No chart data, unit bpm",
+        "chartAria": "0 measurements, 7 missing, unit bpm",
         "emptyText": "No data\nNo measurements in this range",
         "pointCount": 0,
         "pointLabels": [],
         "pointCx": [],
         "pathSegments": 0,
         "xLabels": [],
-        "detailsHidden": true,
-        "tableRows": [],
+        "detailsHidden": false,
+        "tableRows": [
+          "Dec 19\tNo data",
+          "Dec 20\tNo data",
+          "Dec 21\tNo data",
+          "Dec 22\tNo data",
+          "Dec 23\tNo data",
+          "Dec 24\tNo data",
+          "Dec 25\tNo data"
+        ],
         "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 7 missing\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
@@ -35,6 +43,7 @@
         "focusAria": "",
         "hoverExactOutput": ""
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -43,15 +52,23 @@
       "width": 320,
       "theme": "dark",
       "uxAudit": {
-        "chartAria": "No chart data, unit bpm",
+        "chartAria": "0 measurements, 7 missing, unit bpm",
         "emptyText": "No data\nNo measurements in this range",
         "pointCount": 0,
         "pointLabels": [],
         "pointCx": [],
         "pathSegments": 0,
         "xLabels": [],
-        "detailsHidden": true,
-        "tableRows": [],
+        "detailsHidden": false,
+        "tableRows": [
+          "Dec 19\tNo data",
+          "Dec 20\tNo data",
+          "Dec 21\tNo data",
+          "Dec 22\tNo data",
+          "Dec 23\tNo data",
+          "Dec 24\tNo data",
+          "Dec 25\tNo data"
+        ],
         "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 7 missing\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
@@ -70,6 +87,7 @@
         "focusAria": "",
         "hoverExactOutput": ""
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -78,15 +96,23 @@
       "width": 360,
       "theme": "light",
       "uxAudit": {
-        "chartAria": "No chart data, unit bpm",
+        "chartAria": "0 measurements, 7 missing, unit bpm",
         "emptyText": "No data\nNo measurements in this range",
         "pointCount": 0,
         "pointLabels": [],
         "pointCx": [],
         "pathSegments": 0,
         "xLabels": [],
-        "detailsHidden": true,
-        "tableRows": [],
+        "detailsHidden": false,
+        "tableRows": [
+          "Dec 19\tNo data",
+          "Dec 20\tNo data",
+          "Dec 21\tNo data",
+          "Dec 22\tNo data",
+          "Dec 23\tNo data",
+          "Dec 24\tNo data",
+          "Dec 25\tNo data"
+        ],
         "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 7 missing\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
@@ -105,6 +131,7 @@
         "focusAria": "",
         "hoverExactOutput": ""
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -113,15 +140,23 @@
       "width": 360,
       "theme": "dark",
       "uxAudit": {
-        "chartAria": "No chart data, unit bpm",
+        "chartAria": "0 measurements, 7 missing, unit bpm",
         "emptyText": "No data\nNo measurements in this range",
         "pointCount": 0,
         "pointLabels": [],
         "pointCx": [],
         "pathSegments": 0,
         "xLabels": [],
-        "detailsHidden": true,
-        "tableRows": [],
+        "detailsHidden": false,
+        "tableRows": [
+          "Dec 19\tNo data",
+          "Dec 20\tNo data",
+          "Dec 21\tNo data",
+          "Dec 22\tNo data",
+          "Dec 23\tNo data",
+          "Dec 24\tNo data",
+          "Dec 25\tNo data"
+        ],
         "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 7 missing\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
@@ -140,6 +175,7 @@
         "focusAria": "",
         "hoverExactOutput": ""
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -148,15 +184,23 @@
       "width": 390,
       "theme": "light",
       "uxAudit": {
-        "chartAria": "No chart data, unit bpm",
+        "chartAria": "0 measurements, 7 missing, unit bpm",
         "emptyText": "No data\nNo measurements in this range",
         "pointCount": 0,
         "pointLabels": [],
         "pointCx": [],
         "pathSegments": 0,
         "xLabels": [],
-        "detailsHidden": true,
-        "tableRows": [],
+        "detailsHidden": false,
+        "tableRows": [
+          "Dec 19\tNo data",
+          "Dec 20\tNo data",
+          "Dec 21\tNo data",
+          "Dec 22\tNo data",
+          "Dec 23\tNo data",
+          "Dec 24\tNo data",
+          "Dec 25\tNo data"
+        ],
         "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 7 missing\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
@@ -175,6 +219,7 @@
         "focusAria": "",
         "hoverExactOutput": ""
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -183,15 +228,23 @@
       "width": 390,
       "theme": "dark",
       "uxAudit": {
-        "chartAria": "No chart data, unit bpm",
+        "chartAria": "0 measurements, 7 missing, unit bpm",
         "emptyText": "No data\nNo measurements in this range",
         "pointCount": 0,
         "pointLabels": [],
         "pointCx": [],
         "pathSegments": 0,
         "xLabels": [],
-        "detailsHidden": true,
-        "tableRows": [],
+        "detailsHidden": false,
+        "tableRows": [
+          "Dec 19\tNo data",
+          "Dec 20\tNo data",
+          "Dec 21\tNo data",
+          "Dec 22\tNo data",
+          "Dec 23\tNo data",
+          "Dec 24\tNo data",
+          "Dec 25\tNo data"
+        ],
         "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 7 missing\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
@@ -210,6 +263,7 @@
         "focusAria": "",
         "hoverExactOutput": ""
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -218,15 +272,23 @@
       "width": 1440,
       "theme": "light",
       "uxAudit": {
-        "chartAria": "No chart data, unit bpm",
+        "chartAria": "0 measurements, 7 missing, unit bpm",
         "emptyText": "No data\nNo measurements in this range",
         "pointCount": 0,
         "pointLabels": [],
         "pointCx": [],
         "pathSegments": 0,
         "xLabels": [],
-        "detailsHidden": true,
-        "tableRows": [],
+        "detailsHidden": false,
+        "tableRows": [
+          "Dec 19\tNo data",
+          "Dec 20\tNo data",
+          "Dec 21\tNo data",
+          "Dec 22\tNo data",
+          "Dec 23\tNo data",
+          "Dec 24\tNo data",
+          "Dec 25\tNo data"
+        ],
         "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 7 missing\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
@@ -245,6 +307,7 @@
         "focusAria": "",
         "hoverExactOutput": ""
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -253,15 +316,23 @@
       "width": 1440,
       "theme": "dark",
       "uxAudit": {
-        "chartAria": "No chart data, unit bpm",
+        "chartAria": "0 measurements, 7 missing, unit bpm",
         "emptyText": "No data\nNo measurements in this range",
         "pointCount": 0,
         "pointLabels": [],
         "pointCx": [],
         "pathSegments": 0,
         "xLabels": [],
-        "detailsHidden": true,
-        "tableRows": [],
+        "detailsHidden": false,
+        "tableRows": [
+          "Dec 19\tNo data",
+          "Dec 20\tNo data",
+          "Dec 21\tNo data",
+          "Dec 22\tNo data",
+          "Dec 23\tNo data",
+          "Dec 24\tNo data",
+          "Dec 25\tNo data"
+        ],
         "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 7 missing\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
@@ -280,6 +351,7 @@
         "focusAria": "",
         "hoverExactOutput": ""
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -288,15 +360,23 @@
       "width": 320,
       "theme": "light",
       "uxAudit": {
-        "chartAria": "No chart data, unit bpm",
+        "chartAria": "0 measurements, 6 missing, 1 unavailable, unit bpm",
         "emptyText": "No data\nNo displayable measurements because source rows conflict in this range",
         "pointCount": 0,
         "pointLabels": [],
         "pointCx": [],
         "pathSegments": 0,
         "xLabels": [],
-        "detailsHidden": true,
-        "tableRows": [],
+        "detailsHidden": false,
+        "tableRows": [
+          "Dec 19\tNo data",
+          "Dec 20\tNo data",
+          "Dec 21\tNo data",
+          "Dec 22\tNo data",
+          "Dec 23\tNo data",
+          "Dec 24\tNo data",
+          "Dec 25\tConflicting source rows"
+        ],
         "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 1 duplicate rows · 2 conflicting rows\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
@@ -315,6 +395,7 @@
         "focusAria": "",
         "hoverExactOutput": ""
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -323,15 +404,23 @@
       "width": 320,
       "theme": "dark",
       "uxAudit": {
-        "chartAria": "No chart data, unit bpm",
+        "chartAria": "0 measurements, 6 missing, 1 unavailable, unit bpm",
         "emptyText": "No data\nNo displayable measurements because source rows conflict in this range",
         "pointCount": 0,
         "pointLabels": [],
         "pointCx": [],
         "pathSegments": 0,
         "xLabels": [],
-        "detailsHidden": true,
-        "tableRows": [],
+        "detailsHidden": false,
+        "tableRows": [
+          "Dec 19\tNo data",
+          "Dec 20\tNo data",
+          "Dec 21\tNo data",
+          "Dec 22\tNo data",
+          "Dec 23\tNo data",
+          "Dec 24\tNo data",
+          "Dec 25\tConflicting source rows"
+        ],
         "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 1 duplicate rows · 2 conflicting rows\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
@@ -350,6 +439,7 @@
         "focusAria": "",
         "hoverExactOutput": ""
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -358,15 +448,23 @@
       "width": 360,
       "theme": "light",
       "uxAudit": {
-        "chartAria": "No chart data, unit bpm",
+        "chartAria": "0 measurements, 6 missing, 1 unavailable, unit bpm",
         "emptyText": "No data\nNo displayable measurements because source rows conflict in this range",
         "pointCount": 0,
         "pointLabels": [],
         "pointCx": [],
         "pathSegments": 0,
         "xLabels": [],
-        "detailsHidden": true,
-        "tableRows": [],
+        "detailsHidden": false,
+        "tableRows": [
+          "Dec 19\tNo data",
+          "Dec 20\tNo data",
+          "Dec 21\tNo data",
+          "Dec 22\tNo data",
+          "Dec 23\tNo data",
+          "Dec 24\tNo data",
+          "Dec 25\tConflicting source rows"
+        ],
         "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 1 duplicate rows · 2 conflicting rows\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
@@ -385,6 +483,7 @@
         "focusAria": "",
         "hoverExactOutput": ""
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -393,15 +492,23 @@
       "width": 360,
       "theme": "dark",
       "uxAudit": {
-        "chartAria": "No chart data, unit bpm",
+        "chartAria": "0 measurements, 6 missing, 1 unavailable, unit bpm",
         "emptyText": "No data\nNo displayable measurements because source rows conflict in this range",
         "pointCount": 0,
         "pointLabels": [],
         "pointCx": [],
         "pathSegments": 0,
         "xLabels": [],
-        "detailsHidden": true,
-        "tableRows": [],
+        "detailsHidden": false,
+        "tableRows": [
+          "Dec 19\tNo data",
+          "Dec 20\tNo data",
+          "Dec 21\tNo data",
+          "Dec 22\tNo data",
+          "Dec 23\tNo data",
+          "Dec 24\tNo data",
+          "Dec 25\tConflicting source rows"
+        ],
         "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 1 duplicate rows · 2 conflicting rows\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
@@ -420,6 +527,7 @@
         "focusAria": "",
         "hoverExactOutput": ""
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -428,15 +536,23 @@
       "width": 390,
       "theme": "light",
       "uxAudit": {
-        "chartAria": "No chart data, unit bpm",
+        "chartAria": "0 measurements, 6 missing, 1 unavailable, unit bpm",
         "emptyText": "No data\nNo displayable measurements because source rows conflict in this range",
         "pointCount": 0,
         "pointLabels": [],
         "pointCx": [],
         "pathSegments": 0,
         "xLabels": [],
-        "detailsHidden": true,
-        "tableRows": [],
+        "detailsHidden": false,
+        "tableRows": [
+          "Dec 19\tNo data",
+          "Dec 20\tNo data",
+          "Dec 21\tNo data",
+          "Dec 22\tNo data",
+          "Dec 23\tNo data",
+          "Dec 24\tNo data",
+          "Dec 25\tConflicting source rows"
+        ],
         "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 1 duplicate rows · 2 conflicting rows\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
@@ -455,6 +571,7 @@
         "focusAria": "",
         "hoverExactOutput": ""
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -463,15 +580,23 @@
       "width": 390,
       "theme": "dark",
       "uxAudit": {
-        "chartAria": "No chart data, unit bpm",
+        "chartAria": "0 measurements, 6 missing, 1 unavailable, unit bpm",
         "emptyText": "No data\nNo displayable measurements because source rows conflict in this range",
         "pointCount": 0,
         "pointLabels": [],
         "pointCx": [],
         "pathSegments": 0,
         "xLabels": [],
-        "detailsHidden": true,
-        "tableRows": [],
+        "detailsHidden": false,
+        "tableRows": [
+          "Dec 19\tNo data",
+          "Dec 20\tNo data",
+          "Dec 21\tNo data",
+          "Dec 22\tNo data",
+          "Dec 23\tNo data",
+          "Dec 24\tNo data",
+          "Dec 25\tConflicting source rows"
+        ],
         "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 1 duplicate rows · 2 conflicting rows\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
@@ -490,6 +615,7 @@
         "focusAria": "",
         "hoverExactOutput": ""
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -498,15 +624,23 @@
       "width": 1440,
       "theme": "light",
       "uxAudit": {
-        "chartAria": "No chart data, unit bpm",
+        "chartAria": "0 measurements, 6 missing, 1 unavailable, unit bpm",
         "emptyText": "No data\nNo displayable measurements because source rows conflict in this range",
         "pointCount": 0,
         "pointLabels": [],
         "pointCx": [],
         "pathSegments": 0,
         "xLabels": [],
-        "detailsHidden": true,
-        "tableRows": [],
+        "detailsHidden": false,
+        "tableRows": [
+          "Dec 19\tNo data",
+          "Dec 20\tNo data",
+          "Dec 21\tNo data",
+          "Dec 22\tNo data",
+          "Dec 23\tNo data",
+          "Dec 24\tNo data",
+          "Dec 25\tConflicting source rows"
+        ],
         "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 1 duplicate rows · 2 conflicting rows\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
@@ -525,6 +659,7 @@
         "focusAria": "",
         "hoverExactOutput": ""
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -533,15 +668,23 @@
       "width": 1440,
       "theme": "dark",
       "uxAudit": {
-        "chartAria": "No chart data, unit bpm",
+        "chartAria": "0 measurements, 6 missing, 1 unavailable, unit bpm",
         "emptyText": "No data\nNo displayable measurements because source rows conflict in this range",
         "pointCount": 0,
         "pointLabels": [],
         "pointCx": [],
         "pathSegments": 0,
         "xLabels": [],
-        "detailsHidden": true,
-        "tableRows": [],
+        "detailsHidden": false,
+        "tableRows": [
+          "Dec 19\tNo data",
+          "Dec 20\tNo data",
+          "Dec 21\tNo data",
+          "Dec 22\tNo data",
+          "Dec 23\tNo data",
+          "Dec 24\tNo data",
+          "Dec 25\tConflicting source rows"
+        ],
         "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 1 duplicate rows · 2 conflicting rows\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
@@ -560,6 +703,7 @@
         "focusAria": "",
         "hoverExactOutput": ""
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -614,6 +758,7 @@
         "focusAria": "Dec 19: 0 bpm",
         "hoverExactOutput": "Dec 19: 0 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -668,6 +813,7 @@
         "focusAria": "Dec 19: 0 bpm",
         "hoverExactOutput": "Dec 19: 0 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -722,6 +868,7 @@
         "focusAria": "Dec 19: 0 bpm",
         "hoverExactOutput": "Dec 19: 0 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -776,6 +923,7 @@
         "focusAria": "Dec 19: 0 bpm",
         "hoverExactOutput": "Dec 19: 0 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -830,6 +978,7 @@
         "focusAria": "Dec 19: 0 bpm",
         "hoverExactOutput": "Dec 19: 0 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -884,6 +1033,7 @@
         "focusAria": "Dec 19: 0 bpm",
         "hoverExactOutput": "Dec 19: 0 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -938,6 +1088,7 @@
         "focusAria": "Dec 19: 0 bpm",
         "hoverExactOutput": "Dec 19: 0 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -992,6 +1143,7 @@
         "focusAria": "Dec 19: 0 bpm",
         "hoverExactOutput": "Dec 19: 0 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -1040,6 +1192,7 @@
         "focusAria": "Dec 25: 58 bpm",
         "hoverExactOutput": "Dec 25: 58 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -1088,6 +1241,7 @@
         "focusAria": "Dec 25: 58 bpm",
         "hoverExactOutput": "Dec 25: 58 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -1136,6 +1290,7 @@
         "focusAria": "Dec 25: 58 bpm",
         "hoverExactOutput": "Dec 25: 58 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -1184,6 +1339,7 @@
         "focusAria": "Dec 25: 58 bpm",
         "hoverExactOutput": "Dec 25: 58 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -1232,6 +1388,7 @@
         "focusAria": "Dec 25: 58 bpm",
         "hoverExactOutput": "Dec 25: 58 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -1280,6 +1437,7 @@
         "focusAria": "Dec 25: 58 bpm",
         "hoverExactOutput": "Dec 25: 58 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -1328,6 +1486,7 @@
         "focusAria": "Dec 25: 58 bpm",
         "hoverExactOutput": "Dec 25: 58 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -1376,6 +1535,7 @@
         "focusAria": "Dec 25: 58 bpm",
         "hoverExactOutput": "Dec 25: 58 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -1473,6 +1633,7 @@
         "focusAria": "Nov 26: 55 bpm",
         "hoverExactOutput": "Nov 26: 55 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -1570,6 +1731,7 @@
         "focusAria": "Nov 26: 55 bpm",
         "hoverExactOutput": "Nov 26: 55 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -1667,6 +1829,7 @@
         "focusAria": "Nov 26: 55 bpm",
         "hoverExactOutput": "Nov 26: 55 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -1764,6 +1927,7 @@
         "focusAria": "Nov 26: 55 bpm",
         "hoverExactOutput": "Nov 26: 55 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -1861,6 +2025,7 @@
         "focusAria": "Nov 26: 55 bpm",
         "hoverExactOutput": "Nov 26: 55 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -1958,6 +2123,7 @@
         "focusAria": "Nov 26: 55 bpm",
         "hoverExactOutput": "Nov 26: 55 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -2055,6 +2221,7 @@
         "focusAria": "Nov 26: 55 bpm",
         "hoverExactOutput": "Nov 26: 55 bpm"
       },
+      "normAudit": null,
       "failures": []
     },
     {
@@ -2152,6 +2319,7 @@
         "focusAria": "Nov 26: 55 bpm",
         "hoverExactOutput": "Nov 26: 55 bpm"
       },
+      "normAudit": null,
       "failures": []
     }
   ]

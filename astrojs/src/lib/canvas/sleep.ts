@@ -9,10 +9,10 @@ import {
   initDateRange,
   isConnectionError,
   minutesText,
-  numberText,
   onPageDateChange,
   onPageRefresh,
   parseNumber,
+  parseQualifiedInstant,
   renderSleepStages,
   renderSummaryList,
   renderTrendChart,
@@ -24,7 +24,7 @@ import {
   updateSyncStatus,
   type SleepHistorySession,
 } from './core';
-import { awakeMinutesCoverage, type AwakeCoverage } from './measurement-correctness';
+import { awakeMinutesCoverage, normalizeSleepDurationSeries, type AwakeCoverage } from './measurement-correctness';
 
 function awakeCoverageText(coverage: AwakeCoverage): string {
   if (coverage.invalidCount > 0 && coverage.presentCount === 0) {
@@ -59,9 +59,13 @@ export function initSleepPage(): void {
         devices().catch(() => []),
       ]);
       if (seq !== loadSeq) return;
-      const sessions = ((sleepHistory.sessions ?? []) as SleepHistorySession[])
+      const rawSessions = Array.isArray(sleepHistory.sessions) ? sleepHistory.sessions as SleepHistorySession[] : [];
+      const sessionTime = (session: SleepHistorySession): number => parseQualifiedInstant(session.end) ?? parseQualifiedInstant(session.start) ?? 0;
+      const sessions = rawSessions
+        .filter((session) => typeof session === 'object' && session !== null)
         .slice()
-        .sort((a, b) => (a.start ?? a.date).localeCompare(b.start ?? b.date));
+        .sort((a, b) => sessionTime(a) - sessionTime(b));
+      const durationCoverage = normalizeSleepDurationSeries(sleepHistory.sessions, days, endDate);
       const latest = sessions[sessions.length - 1] ?? null;
       const source = connectionSource(deviceList[0]);
       const latestAsleep = latest ? (latest.asleepMinutes ?? parseNumber(latest.summary?.minutesAsleep)) : null;
@@ -78,11 +82,19 @@ export function initSleepPage(): void {
       setFact('[data-sleep-bedtime]', latest?.start ? timeText(latest.start) : uiText('No data', 'Нет данных'));
       setFact('[data-sleep-wake]', latest?.end ? timeText(latest.end) : uiText('No data', 'Нет данных'));
       setFact('[data-sleep-awake]', latestAwake === null ? uiText('No data', 'Нет данных') : minutesText(latestAwake));
-      setFact('[data-sleep-nights]', numberText(sessions.length));
+      setFact('[data-sleep-nights]', `${durationCoverage.measuredDays}/${durationCoverage.totalDays}`);
 
-      renderTrendChart('sleep-duration-chart', sessions.map((session) => ({
-        label: dateText(session.date),
-        value: session.asleepMinutes ?? parseNumber(session.summary?.minutesAsleep),
+      renderTrendChart('sleep-duration-chart', durationCoverage.rows.map((point) => ({
+        label: dateText(point.date),
+        value: point.value,
+        partial: point.partial,
+        status: point.partial
+          ? uiText('partial session duration coverage', 'частичное покрытие длительности')
+          : point.unavailableReason === 'invalid'
+            ? uiText('Invalid sleep duration rows', 'Ошибочные строки длительности сна')
+            : point.unavailableReason === 'missing-duration'
+              ? uiText('Sleep duration unavailable', 'Длительность сна недоступна')
+              : undefined,
       })), { unit: 'min', color: 'var(--sleep-ink)' });
       renderSleepStages('sleep-stage-detail', latest);
 
@@ -91,9 +103,9 @@ export function initSleepPage(): void {
         [uiText('Latest bedtime', 'Последний отбой'), latest?.start ? timeText(latest.start) : uiText('No data', 'Нет данных')],
         [uiText('Latest wake time', 'Последний подъём'), latest?.end ? timeText(latest.end) : uiText('No data', 'Нет данных')],
         [uiText('Source UTC offsets', 'UTC-смещения источника'), latest ? `${latest.startUtcOffset ?? '—'} / ${latest.endUtcOffset ?? '—'}` : uiText('No data', 'Нет данных')],
-        [uiText('Nights with data', 'Ночи с данными'), numberText(sessions.length)],
+        [uiText('Nights with data', 'Ночи с данными'), `${durationCoverage.measuredDays}/${durationCoverage.totalDays}${durationCoverage.multiSessionDays ? ` · ${durationCoverage.multiSessionDays} ${uiText('multi-session days aggregated', 'дней с несколькими сессиями агрегировано')}` : ''}${durationCoverage.partialDays ? ` · ${durationCoverage.partialDays} ${uiText('partial', 'частично')}` : ''}${durationCoverage.invalidSessions ? ` · ${durationCoverage.invalidSessions} ${uiText('invalid', 'ошибочно')}` : ''}`],
         [uiText('Awake duration coverage', 'Покрытие длительности бодрствования'), awakeCoverageText(awakeCoverage)],
-        [uiText('Comparison note', 'Примечание к сравнению'), uiText('Bars compare only recorded nights in the selected range; no target or health judgment is applied.', 'Сравниваются только записанные ночи в выбранном диапазоне; цели и оценки здоровья не применяются.')],
+        [uiText('Comparison note', 'Примечание к сравнению'), uiText('Bars compare recorded civil-date totals in the selected range; multiple sessions on one date are aggregated from valid durations only, missing or invalid portions are not zero, and no target or health judgment is applied.', 'Сравниваются записанные итоги по календарным датам в выбранном диапазоне; несколько сессий в одну дату агрегируются только из корректных длительностей, отсутствующие или ошибочные части не становятся нулём, цели и оценки здоровья не применяются.')],
         [uiText('Source', 'Источник'), source],
       ]);
     } catch (error) {

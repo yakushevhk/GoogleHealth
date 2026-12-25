@@ -2,7 +2,7 @@
  * They preserve absent, invalid, duplicate and true-zero measurements instead
  * of collapsing them into plausible zeroes. No clinical interpretation lives here.
  */
-import { parseNumber } from './core';
+import { parseNumber, parseQualifiedInstant } from './core';
 
 export interface AwakeCoverage {
   minutes: number | null;
@@ -18,7 +18,7 @@ export interface AwakeCoverage {
 type SleepLike = {
   awakeMinutes?: unknown;
   summary?: { minutesAwake?: unknown } | null;
-  stages?: unknown[] | null;
+  stages?: unknown;
 };
 
 function validNonNegative(value: unknown): number | null {
@@ -44,7 +44,10 @@ export function awakeMinutesCoverage(session: SleepLike | null | undefined): Awa
     return { minutes: null, presentCount: 0, missingCount: 0, invalidCount: 1, stageCount: 1, source: 'explicit', measuredZero: false, partial: false };
   }
 
-  const awakeStages = (session.stages ?? []).filter((stage) => {
+  if (session.stages !== null && session.stages !== undefined && !Array.isArray(session.stages)) {
+    return { minutes: null, presentCount: 0, missingCount: 0, invalidCount: 1, stageCount: 0, source: 'stages', measuredZero: false, partial: false };
+  }
+  const awakeStages = (Array.isArray(session.stages) ? session.stages : []).filter((stage) => {
     const record = asRecord(stage);
     if (!record) return false;
     const type = String(record.stage ?? record.type ?? '').toUpperCase();
@@ -94,6 +97,8 @@ export interface CivilSeriesRow {
   date: string;
   value: number | null;
   conflict?: boolean;
+  unavailableReason?: 'invalid' | 'missing-duration';
+  partial?: boolean;
 }
 
 export interface CivilSeriesCoverage {
@@ -138,21 +143,23 @@ function hasAnyValueField(point: { avg?: unknown; sum?: unknown; max?: unknown; 
 }
 
 export function normalizeCivilSeries(
-  points: unknown[],
+  points: unknown,
   days: number,
   endDate: string,
 ): CivilSeriesCoverage {
   const endEpoch = civilEpoch(endDate);
   const totalDays = Number.isInteger(days) && days > 0 && endEpoch !== null ? days : 0;
+  const malformedContainer = !Array.isArray(points);
+  const pointList = Array.isArray(points) ? points : [];
   if (!totalDays || endEpoch === null) {
-    return { rows: [], measuredDays: 0, missingDays: 0, invalidRows: points.length, duplicateRows: 0, conflictRows: 0, conflictDays: 0, outsideRows: 0, totalDays: 0 };
+    return { rows: [], measuredDays: 0, missingDays: 0, invalidRows: malformedContainer ? 1 : pointList.length, duplicateRows: 0, conflictRows: 0, conflictDays: 0, outsideRows: 0, totalDays: 0 };
   }
 
   const startEpoch = endEpoch - (totalDays - 1) * 86_400_000;
   const grouped = new Map<string, CivilSeriesPoint[]>();
-  let invalidRows = 0;
+  let invalidRows = malformedContainer ? 1 : 0;
   let outsideRows = 0;
-  for (const point of points) {
+  for (const point of pointList) {
     const record = asRecord(point) as CivilSeriesPoint | null;
     if (!record) {
       invalidRows += 1;
@@ -184,11 +191,14 @@ export function normalizeCivilSeries(
     const group = grouped.get(date) ?? [];
     duplicateRows += Math.max(0, group.length - 1);
     const validValues: number[] = [];
+    let invalidValuesForDay = 0;
     for (const point of group) {
       if (!hasAnyValueField(point)) continue;
       const candidate = strictPointValue(point);
-      if (candidate === null) invalidRows += 1;
-      else validValues.push(candidate);
+      if (candidate === null) {
+        invalidRows += 1;
+        invalidValuesForDay += 1;
+      } else validValues.push(candidate);
     }
     const distinctValues = new Set(validValues);
     let value: number | null = null;
@@ -199,9 +209,15 @@ export function normalizeCivilSeries(
       conflictRows += validValues.length;
       conflictDays += 1;
     }
-    if (value === null && !conflict) missingDays += 1;
+    const invalidOnly = value === null && !conflict && invalidValuesForDay > 0;
+    if (value === null && !conflict && !invalidOnly) missingDays += 1;
     else if (value !== null) measuredDays += 1;
-    rows.push(conflict ? { date, value, conflict: true } : { date, value });
+    rows.push({
+      date,
+      value,
+      ...(conflict ? { conflict: true } : {}),
+      ...(invalidOnly ? { unavailableReason: 'invalid' as const } : {}),
+    });
   }
 
   return { rows, measuredDays, missingDays, invalidRows, duplicateRows, conflictRows, conflictDays, outsideRows, totalDays };
@@ -219,6 +235,7 @@ type ExerciseLike = {
   start?: unknown;
   end?: unknown;
   duration?: unknown;
+  activeDuration?: unknown;
 };
 
 export function parseExerciseDurationSeconds(value: unknown): number | null {
@@ -239,12 +256,13 @@ export function parseExerciseDurationSeconds(value: unknown): number | null {
   return Number.isFinite(total) && total >= 0 ? total : null;
 }
 
-export function exerciseDurationAggregate(entries: Array<ExerciseLike | null | undefined> | null | undefined): DurationAggregate {
-  const list = entries ?? [];
+export function exerciseDurationAggregate(entries: unknown): DurationAggregate {
+  const malformedContainer = !Array.isArray(entries);
+  const list = Array.isArray(entries) ? entries : [];
   let secondsTotal = 0;
   let measuredCount = 0;
   let missingCount = 0;
-  let invalidCount = 0;
+  let invalidCount = malformedContainer ? 1 : 0;
   for (const entry of list) {
     const record = asRecord(entry) as ExerciseLike | null;
     if (!record) {
@@ -252,16 +270,17 @@ export function exerciseDurationAggregate(entries: Array<ExerciseLike | null | u
       continue;
     }
     let seconds: number | null = null;
-    if (record.duration !== null && record.duration !== undefined) {
-      seconds = parseExerciseDurationSeconds(record.duration);
+    const rawDuration = record.duration ?? record.activeDuration;
+    if (rawDuration !== null && rawDuration !== undefined) {
+      seconds = parseExerciseDurationSeconds(rawDuration);
       if (seconds === null) invalidCount += 1;
     } else if (record.start === null || record.start === undefined || record.end === null || record.end === undefined) {
       missingCount += 1;
       continue;
     } else {
-      const start = typeof record.start === 'string' ? Date.parse(record.start) : Number.NaN;
-      const end = typeof record.end === 'string' ? Date.parse(record.end) : Number.NaN;
-      if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) invalidCount += 1;
+      const start = parseQualifiedInstant(record.start);
+      const end = parseQualifiedInstant(record.end);
+      if (start === null || end === null || end < start) invalidCount += 1;
       else seconds = (end - start) / 1000;
     }
     if (seconds !== null) {
@@ -279,6 +298,124 @@ export function exerciseDurationAggregate(entries: Array<ExerciseLike | null | u
     measuredCount,
     missingCount,
     invalidCount,
-    totalCount: list.length,
+    totalCount: malformedContainer ? 1 : list.length,
+  };
+}
+
+export interface SleepDurationSeriesCoverage {
+  rows: CivilSeriesRow[];
+  measuredDays: number;
+  missingDays: number;
+  invalidSessions: number;
+  missingDurationSessions: number;
+  outsideSessions: number;
+  multiSessionDays: number;
+  partialDays: number;
+  totalSessions: number;
+  totalDays: number;
+}
+
+type SleepDurationLike = {
+  date?: unknown;
+  asleepMinutes?: unknown;
+  summary?: { minutesAsleep?: unknown } | null;
+};
+
+function sleepDurationMinutes(record: SleepDurationLike): { state: 'valid' | 'missing' | 'invalid'; value: number | null } {
+  const explicitPresent = record.asleepMinutes !== null && record.asleepMinutes !== undefined;
+  const summaryPresent = record.summary?.minutesAsleep !== null && record.summary?.minutesAsleep !== undefined;
+  if (!explicitPresent && !summaryPresent) return { state: 'missing', value: null };
+  const raw = explicitPresent ? record.asleepMinutes : record.summary?.minutesAsleep;
+  const minutes = validNonNegative(raw);
+  return minutes === null ? { state: 'invalid', value: null } : { state: 'valid', value: minutes };
+}
+
+/** Inclusive civil-date nightly sleep series. Multiple sessions on the same
+ * civil date are a documented aggregate of valid recorded asleep minutes;
+ * missing or malformed portions are counted instead of being treated as zero. */
+export function normalizeSleepDurationSeries(
+  sessions: unknown,
+  days: number,
+  endDate: string,
+): SleepDurationSeriesCoverage {
+  const endEpoch = civilEpoch(endDate);
+  const totalDays = Number.isInteger(days) && days > 0 && endEpoch !== null ? days : 0;
+  const malformedContainer = !Array.isArray(sessions);
+  const sessionList = Array.isArray(sessions) ? sessions : [];
+  if (!totalDays || endEpoch === null) {
+    return { rows: [], measuredDays: 0, missingDays: 0, invalidSessions: malformedContainer ? 1 : sessionList.length, missingDurationSessions: 0, outsideSessions: 0, multiSessionDays: 0, partialDays: 0, totalSessions: malformedContainer ? 1 : sessionList.length, totalDays: 0 };
+  }
+
+  const startEpoch = endEpoch - (totalDays - 1) * 86_400_000;
+  const grouped = new Map<string, { valid: number[]; missing: number; invalid: number; count: number }>();
+  let invalidSessions = malformedContainer ? 1 : 0;
+  let missingDurationSessions = 0;
+  let outsideSessions = 0;
+  for (const session of sessionList) {
+    const record = asRecord(session) as SleepDurationLike | null;
+    const date = typeof record?.date === 'string' ? record.date : '';
+    const epoch = civilEpoch(date);
+    if (!record || epoch === null) {
+      invalidSessions += 1;
+      continue;
+    }
+    if (epoch < startEpoch || epoch > endEpoch) {
+      outsideSessions += 1;
+      continue;
+    }
+    const group = grouped.get(date) ?? { valid: [], missing: 0, invalid: 0, count: 0 };
+    group.count += 1;
+    const duration = sleepDurationMinutes(record);
+    if (duration.state === 'valid' && duration.value !== null) group.valid.push(duration.value);
+    else if (duration.state === 'invalid') group.invalid += 1;
+    else group.missing += 1;
+    grouped.set(date, group);
+  }
+
+  const rows: CivilSeriesRow[] = [];
+  let measuredDays = 0;
+  let missingDays = 0;
+  let multiSessionDays = 0;
+  let partialDays = 0;
+  for (let index = 0; index < totalDays; index += 1) {
+    const date = civilFromEpoch(startEpoch + index * 86_400_000);
+    const group = grouped.get(date);
+    if (!group) {
+      missingDays += 1;
+      rows.push({ date, value: null });
+      continue;
+    }
+    if (group.count > 1) multiSessionDays += 1;
+    missingDurationSessions += group.missing;
+    invalidSessions += group.invalid;
+    const total = group.valid.reduce((sum, minutes) => sum + minutes, 0);
+    if (group.valid.length > 0 && !Number.isFinite(total)) {
+      invalidSessions += group.valid.length;
+      group.invalid += group.valid.length;
+      group.valid = [];
+    }
+    const hasValid = group.valid.length > 0;
+    const partial = hasValid && (group.missing > 0 || group.invalid > 0);
+    if (partial) partialDays += 1;
+    if (hasValid) {
+      measuredDays += 1;
+      rows.push({ date, value: total, ...(partial ? { partial: true } : {}) });
+    } else {
+      if (group.invalid === 0) missingDays += 1;
+      rows.push({ date, value: null, unavailableReason: group.invalid > 0 ? 'invalid' : 'missing-duration' });
+    }
+  }
+
+  return {
+    rows,
+    measuredDays,
+    missingDays,
+    invalidSessions,
+    missingDurationSessions,
+    outsideSessions,
+    multiSessionDays,
+    partialDays,
+    totalSessions: malformedContainer ? 1 : sessionList.length,
+    totalDays,
   };
 }

@@ -12,7 +12,7 @@ const { id = 'sleep-stages', title = 'Sleep stages', titleKey = '' } = Astro.pro
   <div class="section-heading">
     <div>
       <h2 data-i18n={titleKey || undefined}>{title}</h2>
-      <p data-i18n="chart.sleep_note">Deep, light, REM and awake are labeled in the chart legend.</p>
+      <p data-i18n="chart.sleep_note">Deep, light, REM, awake, out-of-bed and unknown stages are labeled in the chart legend.</p>
     </div>
   </div>
   <div class="sleep-stage-summary" id={`${id}-summary`} aria-live="polite"></div>
@@ -29,5 +29,7 @@ const { id = 'sleep-stages', title = 'Sleep stages', titleKey = '' } = Astro.pro
     <span><i class="stage-swatch stage-light"></i><span data-i18n="stage.light">Light</span></span>
     <span><i class="stage-swatch stage-rem"></i><span data-i18n="stage.rem">REM</span></span>
     <span><i class="stage-swatch stage-awake"></i><span data-i18n="stage.awake">Awake</span></span>
+    <span><i class="stage-swatch stage-out-of-bed"></i><span data-i18n="stage.out_of_bed">Out of bed</span></span>
+    <span><i class="stage-swatch stage-unknown"></i><span data-i18n="stage.unknown">Unknown</span></span>
   </div>
 </section>

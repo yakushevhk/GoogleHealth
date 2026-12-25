@@ -176,7 +176,11 @@ export function initHealthPage(): void {
           const rows = coverage.rows.map((point) => ({
             label: dateText(point.date),
             value: point.value === null ? null : (config.transform ? config.transform(point.value) : point.value),
-            status: point.conflict ? uiText('Conflicting source rows', 'Конфликтующие строки источника') : undefined,
+            status: point.conflict
+              ? uiText('Conflicting source rows', 'Конфликтующие строки источника')
+              : point.unavailableReason === 'invalid'
+                ? uiText('Invalid source rows', 'Ошибочные строки источника')
+                : undefined,
           }));
           return {
             config,

@@ -25,7 +25,7 @@ import {
   uiText,
   updateSyncStatus,
 } from './core';
-import { exerciseDurationAggregate } from './measurement-correctness';
+import { exerciseDurationAggregate, normalizeCivilSeries } from './measurement-correctness';
 
 function setText(selector: string, value: string): void {
   const el = document.querySelector<HTMLElement>(selector);
@@ -66,7 +66,16 @@ export function initTodayPage(): void {
         : exerciseCount === 0
           ? uiText('Recorded exercise list: zero entries', 'Записанный список тренировок: 0 записей')
           : `${exerciseDurations.measuredCount}/${exerciseDurations.totalCount} ${uiText('durations measured', 'длительностей измерено')}${exerciseDurations.missingCount ? ` · ${exerciseDurations.missingCount} ${uiText('missing', 'отсутствует')}` : ''}${exerciseDurations.invalidCount ? ` · ${exerciseDurations.invalidCount} ${uiText('invalid', 'ошибочно')}` : ''}`;
-      const stepRows = (stepHistory.points ?? []).map((point) => ({ label: dateText(point.date), value: point.sum ?? point.avg ?? null }));
+      const stepCoverage = normalizeCivilSeries(stepHistory.points, 7, date);
+      const stepRows = stepCoverage.rows.map((point) => ({
+        label: dateText(point.date),
+        value: point.value,
+        status: point.conflict
+          ? uiText('Conflicting source rows', 'Конфликтующие строки источника')
+          : point.unavailableReason === 'invalid'
+            ? uiText('Invalid source rows', 'Ошибочные строки источника')
+            : undefined,
+      }));
 
       setText('[data-today-source]', source);
       setText('[data-today-sleep-source]', source);
