@@ -2167,6 +2167,10 @@ button, input, select, textarea { font: inherit; }
 .hypno-rem { background: #7f95c9; fill: #7f95c9; }
 .stage-awake,
 .hypno-awake { background: #c9b78b; fill: #c9b78b; }
+.stage-out-of-bed,
+.hypno-out-of-bed { background: #c9755b; fill: #c9755b; }
+.stage-unknown,
+.hypno-unknown { background: #8b949e; fill: #8b949e; }
 .hypno-segment { stroke: var(--surface); stroke-width: 1; }
 .stage-stack {
   position: relative;

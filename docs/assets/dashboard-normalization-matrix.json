@@ -1,0 +1,562 @@
+{
+  "passed": 12,
+  "total": 12,
+  "results": [
+    {
+      "file": "normalization-today-320-light.png",
+      "scenario": "normalization",
+      "width": 320,
+      "theme": "light",
+      "uxAudit": null,
+      "normAudit": {
+        "today": {
+          "aria": "3 measurements, 3 missing, 1 unavailable, unit steps",
+          "pointCount": 3,
+          "pointCx": [
+            14,
+            151,
+            288
+          ],
+          "pathSegments": 3
+        },
+        "fitness": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0,
+          "viewBoxWidth": 0,
+          "tableRows": []
+        },
+        "sleep": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0,
+          "viewBoxWidth": 0,
+          "tableRows": []
+        },
+        "fitnessRecap": "",
+        "sleepRecap": "",
+        "sleepNights": "",
+        "hypnogramSegmentCount": 4,
+        "hypnogramText": "Awake REM Light Deep 10:04 PM 1:41 AM 5:19 AM"
+      },
+      "failures": []
+    },
+    {
+      "file": "normalization-today-320-dark.png",
+      "scenario": "normalization",
+      "width": 320,
+      "theme": "dark",
+      "uxAudit": null,
+      "normAudit": {
+        "today": {
+          "aria": "3 measurements, 3 missing, 1 unavailable, unit steps",
+          "pointCount": 3,
+          "pointCx": [
+            14,
+            151,
+            288
+          ],
+          "pathSegments": 3
+        },
+        "fitness": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0,
+          "viewBoxWidth": 0,
+          "tableRows": []
+        },
+        "sleep": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0,
+          "viewBoxWidth": 0,
+          "tableRows": []
+        },
+        "fitnessRecap": "",
+        "sleepRecap": "",
+        "sleepNights": "",
+        "hypnogramSegmentCount": 4,
+        "hypnogramText": "Awake REM Light Deep 10:04 PM 1:41 AM 5:19 AM"
+      },
+      "failures": []
+    },
+    {
+      "file": "normalization-today-1440-light.png",
+      "scenario": "normalization",
+      "width": 1440,
+      "theme": "light",
+      "uxAudit": null,
+      "normAudit": {
+        "today": {
+          "aria": "3 measurements, 3 missing, 1 unavailable, unit steps",
+          "pointCount": 3,
+          "pointCx": [
+            14,
+            151,
+            288
+          ],
+          "pathSegments": 3
+        },
+        "fitness": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0,
+          "viewBoxWidth": 0,
+          "tableRows": []
+        },
+        "sleep": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0,
+          "viewBoxWidth": 0,
+          "tableRows": []
+        },
+        "fitnessRecap": "",
+        "sleepRecap": "",
+        "sleepNights": "",
+        "hypnogramSegmentCount": 4,
+        "hypnogramText": "Awake REM Light Deep 10:04 PM 1:41 AM 5:19 AM"
+      },
+      "failures": []
+    },
+    {
+      "file": "normalization-today-1440-dark.png",
+      "scenario": "normalization",
+      "width": 1440,
+      "theme": "dark",
+      "uxAudit": null,
+      "normAudit": {
+        "today": {
+          "aria": "3 measurements, 3 missing, 1 unavailable, unit steps",
+          "pointCount": 3,
+          "pointCx": [
+            14,
+            151,
+            288
+          ],
+          "pathSegments": 3
+        },
+        "fitness": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0,
+          "viewBoxWidth": 0,
+          "tableRows": []
+        },
+        "sleep": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0,
+          "viewBoxWidth": 0,
+          "tableRows": []
+        },
+        "fitnessRecap": "",
+        "sleepRecap": "",
+        "sleepNights": "",
+        "hypnogramSegmentCount": 4,
+        "hypnogramText": "Awake REM Light Deep 10:04 PM 1:41 AM 5:19 AM"
+      },
+      "failures": []
+    },
+    {
+      "file": "normalization-fitness-320-light.png",
+      "scenario": "normalization",
+      "width": 320,
+      "theme": "light",
+      "uxAudit": null,
+      "normAudit": {
+        "today": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0
+        },
+        "fitness": {
+          "aria": "3 measurements, 3 missing, 1 unavailable, unit steps",
+          "pointCount": 3,
+          "pointCx": [
+            48,
+            206,
+            364
+          ],
+          "pathSegments": 3,
+          "viewBoxWidth": 0,
+          "tableRows": [
+            "Dec 191,000",
+            "Dec 20Invalid source rows",
+            "Dec 21No data",
+            "Dec 221,411",
+            "Dec 23No data",
+            "Dec 24No data",
+            "Dec 251,822"
+          ]
+        },
+        "sleep": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0,
+          "viewBoxWidth": 0,
+          "tableRows": []
+        },
+        "fitnessRecap": "Range2026-12-19 – 2026-12-25Workouts4 recordedDuration coverage2/5 measured · 1 missing · 2 invalidSelected-date steps10,579 stepsDistance28.74 kmEnergy1,006 kcal estimatedSourceGoogle Health API · synced 8 min ago",
+        "sleepRecap": "",
+        "sleepNights": "",
+        "hypnogramSegmentCount": 0,
+        "hypnogramText": ""
+      },
+      "failures": []
+    },
+    {
+      "file": "normalization-fitness-320-dark.png",
+      "scenario": "normalization",
+      "width": 320,
+      "theme": "dark",
+      "uxAudit": null,
+      "normAudit": {
+        "today": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0
+        },
+        "fitness": {
+          "aria": "3 measurements, 3 missing, 1 unavailable, unit steps",
+          "pointCount": 3,
+          "pointCx": [
+            48,
+            206,
+            364
+          ],
+          "pathSegments": 3,
+          "viewBoxWidth": 0,
+          "tableRows": [
+            "Dec 191,000",
+            "Dec 20Invalid source rows",
+            "Dec 21No data",
+            "Dec 221,411",
+            "Dec 23No data",
+            "Dec 24No data",
+            "Dec 251,822"
+          ]
+        },
+        "sleep": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0,
+          "viewBoxWidth": 0,
+          "tableRows": []
+        },
+        "fitnessRecap": "Range2026-12-19 – 2026-12-25Workouts4 recordedDuration coverage2/5 measured · 1 missing · 2 invalidSelected-date steps10,579 stepsDistance28.74 kmEnergy1,006 kcal estimatedSourceGoogle Health API · synced 8 min ago",
+        "sleepRecap": "",
+        "sleepNights": "",
+        "hypnogramSegmentCount": 0,
+        "hypnogramText": ""
+      },
+      "failures": []
+    },
+    {
+      "file": "normalization-fitness-1440-light.png",
+      "scenario": "normalization",
+      "width": 1440,
+      "theme": "light",
+      "uxAudit": null,
+      "normAudit": {
+        "today": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0
+        },
+        "fitness": {
+          "aria": "3 measurements, 3 missing, 1 unavailable, unit steps",
+          "pointCount": 3,
+          "pointCx": [
+            48,
+            206,
+            364
+          ],
+          "pathSegments": 3,
+          "viewBoxWidth": 0,
+          "tableRows": [
+            "Dec 191,000",
+            "Dec 20Invalid source rows",
+            "Dec 21No data",
+            "Dec 221,411",
+            "Dec 23No data",
+            "Dec 24No data",
+            "Dec 251,822"
+          ]
+        },
+        "sleep": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0,
+          "viewBoxWidth": 0,
+          "tableRows": []
+        },
+        "fitnessRecap": "Range2026-12-19 – 2026-12-25Workouts4 recordedDuration coverage2/5 measured · 1 missing · 2 invalidSelected-date steps10,579 stepsDistance28.74 kmEnergy1,006 kcal estimatedSourceGoogle Health API · synced 8 min ago",
+        "sleepRecap": "",
+        "sleepNights": "",
+        "hypnogramSegmentCount": 0,
+        "hypnogramText": ""
+      },
+      "failures": []
+    },
+    {
+      "file": "normalization-fitness-1440-dark.png",
+      "scenario": "normalization",
+      "width": 1440,
+      "theme": "dark",
+      "uxAudit": null,
+      "normAudit": {
+        "today": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0
+        },
+        "fitness": {
+          "aria": "3 measurements, 3 missing, 1 unavailable, unit steps",
+          "pointCount": 3,
+          "pointCx": [
+            48,
+            206,
+            364
+          ],
+          "pathSegments": 3,
+          "viewBoxWidth": 0,
+          "tableRows": [
+            "Dec 191,000",
+            "Dec 20Invalid source rows",
+            "Dec 21No data",
+            "Dec 221,411",
+            "Dec 23No data",
+            "Dec 24No data",
+            "Dec 251,822"
+          ]
+        },
+        "sleep": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0,
+          "viewBoxWidth": 0,
+          "tableRows": []
+        },
+        "fitnessRecap": "Range2026-12-19 – 2026-12-25Workouts4 recordedDuration coverage2/5 measured · 1 missing · 2 invalidSelected-date steps10,579 stepsDistance28.74 kmEnergy1,006 kcal estimatedSourceGoogle Health API · synced 8 min ago",
+        "sleepRecap": "",
+        "sleepNights": "",
+        "hypnogramSegmentCount": 0,
+        "hypnogramText": ""
+      },
+      "failures": []
+    },
+    {
+      "file": "normalization-sleep-320-light.png",
+      "scenario": "normalization",
+      "width": 320,
+      "theme": "light",
+      "uxAudit": null,
+      "normAudit": {
+        "today": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0
+        },
+        "fitness": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0,
+          "viewBoxWidth": 0,
+          "tableRows": []
+        },
+        "sleep": {
+          "aria": "3 measurements, 3 missing, 1 unavailable, unit min",
+          "pointCount": 3,
+          "pointCx": [
+            48,
+            206,
+            364
+          ],
+          "pathSegments": 3,
+          "viewBoxWidth": 0,
+          "tableRows": [
+            "Dec 19555 · partial coverage",
+            "Dec 20Invalid sleep duration rows",
+            "Dec 21No data",
+            "Dec 22432",
+            "Dec 23No data",
+            "Dec 24No data",
+            "Dec 25404"
+          ]
+        },
+        "fitnessRecap": "",
+        "sleepRecap": "Range2026-12-19 – 2026-12-25Latest bedtime10:04 PMLatest wake time5:19 AMSource UTC offsetsPT0S / PT0SNights with data3/7 · 1 multi-session days aggregated · 1 partial · 2 invalidAwake duration coverageExplicit recorded durationComparison noteBars compare recorded civil-date totals in the selected range; multiple sessions on one date are aggregated from valid durations only, missing or invalid portions are not zero, and no target or health judgment is applied.SourceGoogle Health API · synced 8 min ago",
+        "sleepNights": "3/7",
+        "hypnogramSegmentCount": 6,
+        "hypnogramText": "Awake Out of bed REM Light Deep Unknown 10:04 PM 1:41 AM 5:19 AM"
+      },
+      "failures": []
+    },
+    {
+      "file": "normalization-sleep-320-dark.png",
+      "scenario": "normalization",
+      "width": 320,
+      "theme": "dark",
+      "uxAudit": null,
+      "normAudit": {
+        "today": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0
+        },
+        "fitness": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0,
+          "viewBoxWidth": 0,
+          "tableRows": []
+        },
+        "sleep": {
+          "aria": "3 measurements, 3 missing, 1 unavailable, unit min",
+          "pointCount": 3,
+          "pointCx": [
+            48,
+            206,
+            364
+          ],
+          "pathSegments": 3,
+          "viewBoxWidth": 0,
+          "tableRows": [
+            "Dec 19555 · partial coverage",
+            "Dec 20Invalid sleep duration rows",
+            "Dec 21No data",
+            "Dec 22432",
+            "Dec 23No data",
+            "Dec 24No data",
+            "Dec 25404"
+          ]
+        },
+        "fitnessRecap": "",
+        "sleepRecap": "Range2026-12-19 – 2026-12-25Latest bedtime10:04 PMLatest wake time5:19 AMSource UTC offsetsPT0S / PT0SNights with data3/7 · 1 multi-session days aggregated · 1 partial · 2 invalidAwake duration coverageExplicit recorded durationComparison noteBars compare recorded civil-date totals in the selected range; multiple sessions on one date are aggregated from valid durations only, missing or invalid portions are not zero, and no target or health judgment is applied.SourceGoogle Health API · synced 8 min ago",
+        "sleepNights": "3/7",
+        "hypnogramSegmentCount": 6,
+        "hypnogramText": "Awake Out of bed REM Light Deep Unknown 10:04 PM 1:41 AM 5:19 AM"
+      },
+      "failures": []
+    },
+    {
+      "file": "normalization-sleep-1440-light.png",
+      "scenario": "normalization",
+      "width": 1440,
+      "theme": "light",
+      "uxAudit": null,
+      "normAudit": {
+        "today": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0
+        },
+        "fitness": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0,
+          "viewBoxWidth": 0,
+          "tableRows": []
+        },
+        "sleep": {
+          "aria": "3 measurements, 3 missing, 1 unavailable, unit min",
+          "pointCount": 3,
+          "pointCx": [
+            48,
+            206,
+            364
+          ],
+          "pathSegments": 3,
+          "viewBoxWidth": 0,
+          "tableRows": [
+            "Dec 19555 · partial coverage",
+            "Dec 20Invalid sleep duration rows",
+            "Dec 21No data",
+            "Dec 22432",
+            "Dec 23No data",
+            "Dec 24No data",
+            "Dec 25404"
+          ]
+        },
+        "fitnessRecap": "",
+        "sleepRecap": "Range2026-12-19 – 2026-12-25Latest bedtime10:04 PMLatest wake time5:19 AMSource UTC offsetsPT0S / PT0SNights with data3/7 · 1 multi-session days aggregated · 1 partial · 2 invalidAwake duration coverageExplicit recorded durationComparison noteBars compare recorded civil-date totals in the selected range; multiple sessions on one date are aggregated from valid durations only, missing or invalid portions are not zero, and no target or health judgment is applied.SourceGoogle Health API · synced 8 min ago",
+        "sleepNights": "3/7",
+        "hypnogramSegmentCount": 6,
+        "hypnogramText": "Awake Out of bed REM Light Deep Unknown 10:04 PM 1:41 AM 5:19 AM"
+      },
+      "failures": []
+    },
+    {
+      "file": "normalization-sleep-1440-dark.png",
+      "scenario": "normalization",
+      "width": 1440,
+      "theme": "dark",
+      "uxAudit": null,
+      "normAudit": {
+        "today": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0
+        },
+        "fitness": {
+          "aria": "",
+          "pointCount": 0,
+          "pointCx": [],
+          "pathSegments": 0,
+          "viewBoxWidth": 0,
+          "tableRows": []
+        },
+        "sleep": {
+          "aria": "3 measurements, 3 missing, 1 unavailable, unit min",
+          "pointCount": 3,
+          "pointCx": [
+            48,
+            206,
+            364
+          ],
+          "pathSegments": 3,
+          "viewBoxWidth": 0,
+          "tableRows": [
+            "Dec 19555 · partial coverage",
+            "Dec 20Invalid sleep duration rows",
+            "Dec 21No data",
+            "Dec 22432",
+            "Dec 23No data",
+            "Dec 24No data",
+            "Dec 25404"
+          ]
+        },
+        "fitnessRecap": "",
+        "sleepRecap": "Range2026-12-19 – 2026-12-25Latest bedtime10:04 PMLatest wake time5:19 AMSource UTC offsetsPT0S / PT0SNights with data3/7 · 1 multi-session days aggregated · 1 partial · 2 invalidAwake duration coverageExplicit recorded durationComparison noteBars compare recorded civil-date totals in the selected range; multiple sessions on one date are aggregated from valid durations only, missing or invalid portions are not zero, and no target or health judgment is applied.SourceGoogle Health API · synced 8 min ago",
+        "sleepNights": "3/7",
+        "hypnogramSegmentCount": 6,
+        "hypnogramText": "Awake Out of bed REM Light Deep Unknown 10:04 PM 1:41 AM 5:19 AM"
+      },
+      "failures": []
+    }
+  ]
+}

@@ -114,6 +114,44 @@ node scripts/capture-dashboard-screenshots.mjs
 
 The machine-readable output is `ux-matrix.json` in the chosen screenshot directory. Final result: **40/40 captures passed**.
 
+## Final measurement-normalization milestone
+
+Date: 2026-12-26. Scope: only the residual defects from the independent review of main `f26603c60063ef2ddd18709dc1bdc1116a744fd7`; no redesign, backend change, live upstream verification, credentials, writes, real health data, medical interpretation, or screen-reader certification claim.
+
+| Residual defect closure | Validated behavior |
+|---|---|
+| Qualified instants | Date-only, timezone-less, impossible-date, impossible-time and malformed-offset timestamps are rejected; explicit UTC/Los Angeles/Berlin DST offsets produce identical results when the runtime timezone is UTC, `America/Los_Angeles`, or `Europe/Berlin` |
+| Malformed containers | Non-array sleep-stage, civil-point, exercise and sleep-session containers fail closed as invalid input rather than becoming zero; malformed `[null, {}]` neighbors do not erase valid measured neighbors or true zeroes |
+| Today/Fitness step series | Raw unsorted/duplicate source rows normalize onto an inclusive civil-date axis; invalid rows are explicitly unavailable; missing days remain gaps; sparkline/trend x positions and segmented paths are calendar-truthful rather than compressed |
+| Exercise duration | `activeDuration`/duration, valid start/end instants, true zero, missing endpoints, malformed duration and negative intervals are counted separately; unknown duration never becomes zero |
+| Sleep duration | Every civil day in the selected range is present; multiple same-date sessions are documented as an aggregate of valid asleep minutes only; partial, missing-duration, invalid, outside and malformed portions remain countable rather than zero |
+| Exact empty/conflict tables | Empty and conflict-only charts keep the exact data table visible with all seven civil days and the reason for absence (`No data` or conflicting source rows) |
+| Sleep-stage shape | Strict stage instants, malformed stage guards, session-bounded axes, visible gaps, clipping-safe edges, explicit out-of-bed/unknown rows, exact stage tables and localized legends preserve valid neighboring stages without imputation |
+
+| Final milestone check | Result |
+|---|---|
+| `npm run check` | PASS — 0 errors, 0 warnings, 0 hints across 109 files |
+| `npm test` | PASS — 21 files passed, 1 skipped; **393 tests passed, 10 pre-existing skipped**; no new skips |
+| `npm run build` | PASS — production server build completed |
+| `python3 scripts/check-docs.py` | PASS — required files, links/assets/env/golden validation |
+| Normalization matrix | PASS — **12/12** captures: Today/Fitness/Sleep × 320/1440 × light/dark, deterministic malformed/sparse/multi-session fixtures, mobile 20px root-font simulation |
+| UX matrix | PASS — **40/40** captures: 5 empty/conflict/zero/one-point/sparse states × 320/360/390/1440 × light/dark |
+| Correctness capture matrix | PASS — **36/36** captures: Today/Sleep/Health × 320/390/1440 × light/dark × English/Russian, exit code 0 with no browser smoke failures |
+| Live network/upstream/credentials | Not used |
+
+The normalization harness is reproducible against a production build with:
+
+```bash
+CANVAS_NORMALIZATION=1 \
+DASHBOARD_URL=http://127.0.0.1:4333 \
+CHROME_CDP=http://127.0.0.1:29229 \
+SCREENSHOT_DIR=/tmp/googlehealth-normalization \
+CAPTURE_CONCURRENCY=4 \
+node scripts/capture-dashboard-screenshots.mjs
+```
+
+Machine-readable normalization assertions are in `docs/assets/dashboard-normalization-matrix.json`; machine-readable UX assertions remain in `docs/assets/dashboard-ux-matrix.json`.
+
 ## Lighthouse
 
 Final valid runs used explicit matching emulation flags: mobile routes used `--form-factor=mobile --screenEmulation.mobile`; desktop used `--form-factor=desktop --screenEmulation.mobile=false`, fixing the earlier CLI emulation mismatch rather than hiding it.
@@ -137,6 +175,8 @@ The deliberate `Cache-Control: no-store` policy limits back/forward-cache eligib
 | UX matrix machine-readable evidence | `docs/assets/dashboard-ux-matrix.json` |
 | UX empty/conflict/zero states | `docs/assets/dashboard-ux-empty-320-light.png`, `docs/assets/dashboard-ux-conflict-390-light.png`, `docs/assets/dashboard-ux-zero-missing-390-light.png` |
 | UX one-point/sparse calendar states | `docs/assets/dashboard-ux-one-point-320-dark.png`, `docs/assets/dashboard-ux-sparse-multi-390-dark.png`, `docs/assets/dashboard-ux-sparse-multi-1440-light.png` |
+| Normalization matrix machine-readable evidence | `docs/assets/dashboard-normalization-matrix.json` |
+| Normalization Today/Fitness/Sleep states | `docs/assets/dashboard-normalization-today-320-light.png`, `docs/assets/dashboard-normalization-fitness-320-light.png`, `docs/assets/dashboard-normalization-sleep-1440-light.png`, `docs/assets/dashboard-normalization-sleep-320-dark.png` |
 | Silent walkthrough (27.0 s, 245 KiB) | `docs/assets/health-canvas-walkthrough.mp4` |
 | Today desktop/mobile | `docs/assets/dashboard-today-desktop.png`, `docs/assets/dashboard-today-mobile.png`, `docs/assets/dashboard-today-320.png` |
 | Fitness desktop/mobile/320px | `docs/assets/dashboard-fitness-desktop.png`, `docs/assets/dashboard-fitness-mobile.png`, `docs/assets/dashboard-fitness-320.png` |

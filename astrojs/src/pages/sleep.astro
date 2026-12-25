@@ -73,7 +73,7 @@ import ConnectionState from '@components/canvas/ConnectionState.astro';
 
       <div class="sleep-visual-layout">
         <SleepStages id="sleep-stage-detail" title="Latest sleep stages" titleKey="chart.sleep_stages" />
-        <TrendChart id="sleep-duration-chart" title="Duration by night" titleKey="chart.sleep_duration" unit="minutes" domain="sleep" note="Minutes asleep for recorded nights only" />
+        <TrendChart id="sleep-duration-chart" title="Duration by night" titleKey="chart.sleep_duration" unit="minutes" domain="sleep" note="Minutes asleep by civil date; missing days stay empty" />
       </div>
 
       <details class="secondary-details">

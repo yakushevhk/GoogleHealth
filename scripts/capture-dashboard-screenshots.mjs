@@ -274,10 +274,54 @@ function historyResponse(url, scenario = 'normal') {
   const days = dateRange(endDay, count);
   const startDay = explicitStart ?? rangeStart(endDay, count);
   if (type === 'sleep') {
-    return { type, days: days.length, startDate: startDay, endDate: endDay, sessions: sleepSessions(endDay, count) };
+    let sessions = sleepSessions(endDay, count);
+    if (scenario === 'normalization') {
+      sessions = sessions.filter((_, index) => index % 3 === 0);
+      const latest = sessions[sessions.length - 1];
+      if (latest?.stages?.[0]?.startTime && latest.stages[0].endTime) {
+        const firstStart = Date.parse(latest.stages[0].startTime);
+        const isoAfter = (minutes) => new Date(firstStart + minutes * 60000).toISOString();
+        latest.stages = [
+          { ...latest.stages[0], endTime: isoAfter(15) },
+          { startTime: isoAfter(15), endTime: isoAfter(25), type: 'OUT_OF_BED' },
+          { startTime: isoAfter(25), endTime: isoAfter(40), type: 'UNKNOWN' },
+          ...latest.stages.slice(1),
+        ];
+      }
+      if (sessions[0]) {
+        sessions.push({
+          ...sessions[0],
+          asleepMinutes: 90,
+          summary: { ...sessions[0].summary, minutesAsleep: '90' },
+        });
+        sessions.push({ ...sessions[0], asleepMinutes: null, summary: null });
+      }
+      const invalidDay = days.find((day) => !sessions.some((session) => session.date === day));
+      if (invalidDay) sessions.push({ date: invalidDay, start: null, end: null, seconds: null, asleepMinutes: -1, summary: null, stages: null });
+      sessions.push(null);
+    }
+    return { type, days: days.length, startDate: startDay, endDate: endDay, sessions };
   }
   if (type === 'exercise') {
-    return { type, days: days.length, startDate: startDay, endDate: endDay, sessions: exerciseSessions(endDay, count) };
+    let sessions = exerciseSessions(endDay, count);
+    if (scenario === 'normalization') {
+      sessions = sessions.filter((_, index) => index % 2 === 0);
+      if (sessions[0]) sessions[0] = { ...sessions[0], activeDuration: 'PT20M' };
+      if (sessions[1]) sessions[1] = { ...sessions[1], activeDuration: 'bad-duration' };
+      const missingDay = days.find((day) => !sessions.some((session) => session.date === day));
+      if (missingDay) sessions.push({ date: missingDay, start: null, end: null, seconds: null, activeDuration: null, type: 'WALKING', name: 'Unknown duration walk', metrics: null });
+      sessions.push(null);
+    }
+    return { type, days: days.length, startDate: startDay, endDate: endDay, sessions };
+  }
+  if (scenario === 'normalization' && type === 'steps') {
+    const points = days
+      .map((day, index) => ({ day, index }))
+      .filter(({ index }) => index % 3 === 0)
+      .map(({ day, index }) => ({ date: day, sum: 1000 + index * 137, min: 900 + index * 137, max: 1100 + index * 137 }));
+    if (days[1]) points.push({ date: days[1], sum: 'bad' });
+    if (points[0]) points.push({ ...points[0] });
+    return { type, days: days.length, startDate: startDay, endDate: endDay, points };
   }
   return {
     type,
@@ -740,6 +784,43 @@ async function capture(page, file, viewport, actions = '') {
     }
   }
 
+  let normAudit = null;
+  if (viewport.normAudit) {
+    const auditExpression = `JSON.stringify((() => {
+      const trend = (hostId, detailsId) => {
+        const chart = document.getElementById(hostId);
+        const details = document.getElementById(detailsId);
+        if (details && !details.hidden) details.open = true;
+        return {
+          aria: chart?.getAttribute('aria-label') ?? '',
+          pointCount: chart?.querySelectorAll('.chart-point').length ?? 0,
+          pointCx: [...(chart?.querySelectorAll('.chart-point') ?? [])].map((point) => Number(point.getAttribute('cx'))),
+          pathSegments: (chart?.querySelector('.chart-line')?.getAttribute('d')?.match(/M/g) ?? []).length,
+          viewBoxWidth: Number((chart?.querySelector('svg')?.getAttribute('viewBox') ?? '').split(/\s+/)[2] ?? 0),
+          tableRows: [...(details?.querySelectorAll('tbody tr') ?? [])].map((row) => row.textContent?.trim() ?? ''),
+        };
+      };
+      const todayChart = document.getElementById('today-step-sparkline');
+      return {
+        today: {
+          aria: todayChart?.getAttribute('aria-label') ?? '',
+          pointCount: todayChart?.querySelectorAll('.chart-point').length ?? 0,
+          pointCx: [...(todayChart?.querySelectorAll('.chart-point') ?? [])].map((point) => Number(point.getAttribute('cx'))),
+          pathSegments: (todayChart?.querySelector('.chart-line')?.getAttribute('d')?.match(/M/g) ?? []).length,
+        },
+        fitness: trend('chart-fitness-steps', 'chart-data-fitness-steps'),
+        sleep: trend('chart-sleep-duration-chart', 'chart-data-sleep-duration-chart'),
+        fitnessRecap: document.getElementById('fitness-recap')?.textContent ?? '',
+        sleepRecap: document.getElementById('sleep-recap')?.textContent ?? '',
+        sleepNights: document.querySelector('[data-sleep-nights]')?.textContent ?? '',
+        hypnogramSegmentCount: document.querySelectorAll('.hypno-segment').length,
+        hypnogramText: [...document.querySelectorAll('.hypnogram-svg text')].map((node) => node.textContent ?? '').join(' '),
+      };
+    })())`;
+    const audit = await cdp.send('Runtime.evaluate', { expression: auditExpression, returnByValue: true });
+    normAudit = JSON.parse(audit.result?.value ?? '{}');
+  }
+
   const shot = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
   writeFileSync(path.join(outDir, file), Buffer.from(shot.data, 'base64'));
   cdp.close();
@@ -748,7 +829,7 @@ async function capture(page, file, viewport, actions = '') {
     throw new Error(`${file}: browser smoke failed\n${browserIssues.join('\n')}`);
   }
   console.log(`captured ${file}`);
-  return { file, scenario: viewport.scenario ?? 'normal', width: viewport.width, theme: viewport.theme ?? 'light', uxAudit };
+  return { file, scenario: viewport.scenario ?? 'normal', width: viewport.width, theme: viewport.theme ?? 'light', uxAudit, normAudit };
 }
 
 mkdirSync(outDir, { recursive: true });
@@ -802,6 +883,31 @@ if (process.env.CANVAS_CORRECTNESS) {
   }
 }
 
+if (process.env.CANVAS_NORMALIZATION) {
+  captures = [];
+  const pages = [
+    ['/', 'today'],
+    ['/fitness', 'fitness'],
+    ['/sleep', 'sleep'],
+  ];
+  const widths = [
+    ['320', { width: 320, height: 900, mobile: true }],
+    ['1440', { width: 1440, height: 1100, mobile: false }],
+  ];
+  for (const [page, pageName] of pages) {
+    for (const [widthName, viewport] of widths) {
+      for (const theme of ['light', 'dark']) {
+        captures.push([
+          page,
+          `normalization-${pageName}-${widthName}-${theme}.png`,
+          { ...viewport, theme, scenario: 'normalization', normAudit: true, lang: 'en' },
+          viewport.mobile ? "document.documentElement.style.fontSize='20px'" : '',
+        ]);
+      }
+    }
+  }
+}
+
 if (process.env.CANVAS_UX_MATRIX) {
   captures = [];
   const scenarios = ['empty', 'conflict', 'zero-missing', 'one-point', 'sparse-multi'];
@@ -829,6 +935,58 @@ if (process.env.CANVAS_UX_MATRIX) {
   }
 }
 
+function evaluateNormalizationResult(result) {
+  const audit = result.normAudit ?? {};
+  const failures = [];
+  const closeEnough = (actual, expected) => Math.abs((actual ?? 0) - expected) <= 2;
+  const checkSparseTrend = (name, trend) => {
+    if ((trend?.pointCount ?? 0) !== 3) failures.push(`${name} sparse fixture did not render exactly three measured days`);
+    if ((trend?.pathSegments ?? 0) !== 3) failures.push(`${name} sparse fixture does not break the line at missing gaps`);
+    const viewBoxWidth = trend?.viewBoxWidth || 380;
+    const trendXs = [48, 48 + (viewBoxWidth - 64) / 2, viewBoxWidth - 16];
+    const xs = trend?.pointCx ?? [];
+    for (let index = 0; index < trendXs.length; index += 1) {
+      if (!closeEnough(xs[index], trendXs[index])) failures.push(`${name} point ${index + 1} is compressed away from its civil-date position`);
+    }
+  };
+  if (result.file.includes('normalization-today')) {
+    const today = audit.today ?? {};
+    if ((today.pointCount ?? 0) !== 3) failures.push('today sparse steps did not render exactly three measured days');
+    if ((today.pathSegments ?? 0) !== 3) failures.push('today sparkline does not break at missing gaps');
+    for (const [index, expected] of [[0, 14], [1, 152], [2, 288]]) {
+      if (!closeEnough((today.pointCx ?? [])[index], expected)) failures.push(`today point ${index + 1} is compressed away from its civil-date position`);
+    }
+    if (!String(today.aria ?? '').includes('3 measurements')) failures.push('today sparkline aria omits measured-day count');
+    if (!String(today.aria ?? '').includes('3 missing') || !String(today.aria ?? '').includes('1 unavailable')) failures.push('today sparkline aria omits missing or invalid-day counts');
+  }
+  if (result.file.includes('normalization-fitness')) {
+    checkSparseTrend('fitness steps', audit.fitness);
+    const rows = audit.fitness?.tableRows ?? [];
+    const text = rows.join('\n').toLowerCase();
+    if (rows.length !== 7) failures.push('fitness exact table does not cover the full week');
+    if (!text.includes('invalid source rows')) failures.push('fitness exact table omits invalid-day reason');
+    if (!text.includes('no data')) failures.push('fitness exact table omits missing days');
+    const recap = String(audit.fitnessRecap ?? '').toLowerCase();
+    if (!recap.includes('measured') || !recap.includes('missing') || !recap.includes('invalid')) failures.push('fitness duration coverage omits measured/missing/invalid counts');
+  }
+  if (result.file.includes('normalization-sleep')) {
+    checkSparseTrend('sleep duration', audit.sleep);
+    const rows = audit.sleep?.tableRows ?? [];
+    const text = rows.join('\n').toLowerCase();
+    if (rows.length !== 7) failures.push('sleep exact table does not cover the full week');
+    if (!text.includes('partial coverage')) failures.push('sleep exact table omits partial multi-session coverage');
+    if (!text.includes('invalid sleep duration rows')) failures.push('sleep exact table omits invalid-day reason');
+    if (!text.includes('no data')) failures.push('sleep exact table omits missing days');
+    const recap = String(audit.sleepRecap ?? '').toLowerCase();
+    if ((audit.sleepNights ?? '') !== '3/7') failures.push('sleep hero night count does not reflect measured civil-day coverage');
+    if (!recap.includes('multi-session days aggregated')) failures.push('sleep recap omits documented multi-session aggregation');
+    if (!recap.includes('partial') || !recap.includes('invalid')) failures.push('sleep recap omits partial/invalid coverage');
+    if ((audit.hypnogramSegmentCount ?? 0) < 6) failures.push('sleep hypnogram did not render valid neighboring and unknown/out-of-bed stages');
+    if (!String(audit.hypnogramText ?? '').toLowerCase().includes('out of bed') || !String(audit.hypnogramText ?? '').toLowerCase().includes('unknown')) failures.push('sleep hypnogram omits explicit out-of-bed or unknown rows');
+  }
+  return failures;
+}
+
 function evaluateUxResult(result) {
   const audit = result.uxAudit ?? {};
   const failures = [];
@@ -849,12 +1007,19 @@ function evaluateUxResult(result) {
   if (result.scenario === 'empty') {
     if (audit.pointCount !== 0) failures.push('empty scenario rendered points');
     if (!emptyText.includes('no measurements')) failures.push('empty scenario lacks explicit empty copy');
+    if ((audit.tableRows ?? []).length !== 7) failures.push('empty exact table does not cover the full week');
+    if (!tableText.includes('no data')) failures.push('empty exact table omits missing-day reasons');
+    if (String(audit.chartAria ?? '').includes('0 measurements') === false) failures.push('empty chart aria omits zero measurement count');
     if (Math.max(...(audit.missingValueFontSizes ?? [0])) > 21) failures.push('empty metric value typography is oversized');
   }
   if (result.scenario === 'conflict') {
     if (audit.pointCount !== 0) failures.push('conflict-only scenario rendered points');
     if (!coverage.includes('conflicting rows')) failures.push('conflict coverage missing');
     if (!emptyText.includes('conflict')) failures.push('conflict empty state is indistinguishable from missing');
+    if ((audit.tableRows ?? []).length !== 7) failures.push('conflict exact table does not cover the full week');
+    if (!tableText.includes('conflicting source rows')) failures.push('conflict exact table omits conflict reason');
+    if (!tableText.includes('no data')) failures.push('conflict exact table omits missing-day reasons');
+    if (!String(audit.chartAria ?? '').includes('1 unavailable')) failures.push('conflict chart aria omits unavailable-day count');
     if (Math.max(...(audit.missingValueFontSizes ?? [0])) > 21) failures.push('conflict metric value typography is oversized');
   }
   if (result.scenario === 'zero-missing') {
@@ -883,6 +1048,19 @@ const concurrency = Math.max(1, Number(process.env.CAPTURE_CONCURRENCY ?? 1) || 
 const results = [];
 for (let index = 0; index < captures.length; index += concurrency) {
   results.push(...await Promise.all(captures.slice(index, index + concurrency).map(([page, file, viewport, actions]) => capture(page, file, viewport, actions))));
+}
+
+if (process.env.CANVAS_NORMALIZATION) {
+  const matrix = results.map((result) => ({ ...result, failures: evaluateNormalizationResult(result) }));
+  const passed = matrix.filter((result) => result.failures.length === 0).length;
+  writeFileSync(path.join(outDir, 'normalization-matrix.json'), `${JSON.stringify({ passed, total: matrix.length, results: matrix }, null, 2)}\n`);
+  console.log(`Normalization matrix ${passed}/${matrix.length} passed`);
+  if (passed !== matrix.length) {
+    for (const result of matrix.filter((entry) => entry.failures.length > 0).slice(0, 12)) {
+      console.log(`${result.file}: ${result.failures.join('; ')}`);
+    }
+    process.exitCode = 1;
+  }
 }
 
 if (process.env.CANVAS_UX_MATRIX) {
