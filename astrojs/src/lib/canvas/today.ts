@@ -66,7 +66,7 @@ export function initTodayPage(): void {
         : exerciseCount === 0
           ? uiText('Recorded exercise list: zero entries', 'Записанный список тренировок: 0 записей')
           : `${exerciseDurations.measuredCount}/${exerciseDurations.totalCount} ${uiText('durations measured', 'длительностей измерено')}${exerciseDurations.missingCount ? ` · ${exerciseDurations.missingCount} ${uiText('missing', 'отсутствует')}` : ''}${exerciseDurations.invalidCount ? ` · ${exerciseDurations.invalidCount} ${uiText('invalid', 'ошибочно')}` : ''}`;
-      const stepCoverage = normalizeCivilSeries(stepHistory.points, 7, date);
+      const stepCoverage = normalizeCivilSeries(stepHistory.points, 7, date, 'total');
       const stepRows = stepCoverage.rows.map((point) => ({
         label: dateText(point.date),
         value: point.value,
