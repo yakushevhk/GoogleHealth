@@ -152,6 +152,19 @@ node scripts/capture-dashboard-screenshots.mjs
 
 Machine-readable normalization assertions are in `docs/assets/dashboard-normalization-matrix.json`; machine-readable UX assertions remain in `docs/assets/dashboard-ux-matrix.json`.
 
+## Aggregate-selection checkpoint
+
+The post-final review found one narrow aggregate-selection regression in mixed `{avg,sum}` history rows. The normalizer is now explicitly metric-aware: Today/Fitness step series request total aggregation and prefer `sum` over `avg`; Health vital series request average aggregation and prefer `avg`; `min`/`max` remain bounds and are never treated as a total. Duplicate agreement, conflicting totals, sparse rows, true zero, missing rows and malformed rows retain the same civil-date coverage semantics.
+
+| Checkpoint validation | Result |
+|---|---|
+| Focused measurement regression file | PASS — 24/24 tests, including mixed `{avg:100,sum:700}` total/vital selection, min/max-only total rejection, true zero, sparse rows, duplicate agreement and order-independent conflicting sums |
+| `npm run check` | PASS — 0 errors, 0 warnings, 0 hints across 109 files |
+| `npm test` | PASS — 21 files passed, 1 skipped; **395 tests passed, 10 pre-existing skipped**; no new skips |
+| `npm run build` | PASS — production server build completed |
+| `python3 scripts/check-docs.py` | PASS — required files, links/assets/env/golden validation |
+| Normalization matrix | PASS — **12/12** captures; the steps fixture intentionally contains both `avg` and `sum`, and exact-table assertions require the summed totals `1,000`, `1,411`, and `1,822` rather than the averages |
+
 ## Lighthouse
 
 Final valid runs used explicit matching emulation flags: mobile routes used `--form-factor=mobile --screenEmulation.mobile`; desktop used `--form-factor=desktop --screenEmulation.mobile=false`, fixing the earlier CLI emulation mismatch rather than hiding it.

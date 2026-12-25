@@ -5,6 +5,7 @@ import {
   normalizeCivilSeries,
   normalizeSleepDurationSeries,
   parseExerciseDurationSeconds,
+  strictPointValue,
 } from '../src/lib/canvas/measurement-correctness';
 import { parseQualifiedInstant } from '../src/lib/canvas/core';
 
@@ -120,6 +121,57 @@ describe('inclusive civil series normalization', () => {
       expect(coverage.conflictDays).toBe(1);
     }
     expect(forward.rows).toEqual(reversed.rows);
+  });
+
+  it('selects metric-aware aggregates for totals and vitals without treating min/max as a total', () => {
+    const point = { date: '2026-01-02', avg: 100, sum: 700, min: 10, max: 900 };
+    expect(strictPointValue(point, 'total')).toBe(700);
+    expect(strictPointValue(point, 'average')).toBe(100);
+
+    const totalCoverage = normalizeCivilSeries([point], 2, '2026-01-02', 'total');
+    expect(totalCoverage.rows).toEqual([
+      { date: '2026-01-01', value: null },
+      { date: '2026-01-02', value: 700 },
+    ]);
+    expect(totalCoverage.measuredDays).toBe(1);
+
+    const averageCoverage = normalizeCivilSeries([point], 2, '2026-01-02', 'average');
+    expect(averageCoverage.rows[1]).toEqual({ date: '2026-01-02', value: 100 });
+
+    const boundsOnly = normalizeCivilSeries([
+      { date: '2026-01-02', min: 10, max: 900 },
+    ], 1, '2026-01-02', 'total');
+    expect(boundsOnly.rows).toEqual([{ date: '2026-01-02', value: null, unavailableReason: 'invalid' }]);
+    expect(boundsOnly.measuredDays).toBe(0);
+    expect(boundsOnly.invalidRows).toBe(1);
+  });
+
+  it('preserves total zero, sparse rows, duplicate agreement and conflicting sums deterministically', () => {
+    const sparse = normalizeCivilSeries([
+      { date: '2026-01-03', avg: 50, sum: 0 },
+      { date: '2026-01-01', avg: 100, sum: 700 },
+      { date: '2026-01-01', avg: 100, sum: 700 },
+    ], 3, '2026-01-03', 'total');
+    expect(sparse.rows).toEqual([
+      { date: '2026-01-01', value: 700 },
+      { date: '2026-01-02', value: null },
+      { date: '2026-01-03', value: 0 },
+    ]);
+    expect(sparse.measuredDays).toBe(2);
+    expect(sparse.missingDays).toBe(1);
+    expect(sparse.duplicateRows).toBe(1);
+
+    const forward = normalizeCivilSeries([
+      { date: '2026-01-01', avg: 100, sum: 700 },
+      { date: '2026-01-01', avg: 100, sum: 900 },
+    ], 1, '2026-01-01', 'total');
+    const reversed = normalizeCivilSeries([
+      { date: '2026-01-01', avg: 100, sum: 900 },
+      { date: '2026-01-01', avg: 100, sum: 700 },
+    ], 1, '2026-01-01', 'total');
+    expect(forward.rows).toEqual([{ date: '2026-01-01', value: null, conflict: true }]);
+    expect(reversed.rows).toEqual(forward.rows);
+    expect(forward.conflictRows).toBe(2);
   });
 
   it('guards malformed row shapes while preserving valid measured zero neighbors', () => {

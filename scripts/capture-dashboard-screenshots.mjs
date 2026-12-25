@@ -318,7 +318,10 @@ function historyResponse(url, scenario = 'normal') {
     const points = days
       .map((day, index) => ({ day, index }))
       .filter(({ index }) => index % 3 === 0)
-      .map(({ day, index }) => ({ date: day, sum: 1000 + index * 137, min: 900 + index * 137, max: 1100 + index * 137 }));
+      .map(({ day, index }) => {
+        const sum = 1000 + index * 137;
+        return { date: day, sum, avg: Math.round(sum / 10), min: sum - 100, max: sum + 100 };
+      });
     if (days[1]) points.push({ date: days[1], sum: 'bad' });
     if (points[0]) points.push({ ...points[0] });
     return { type, days: days.length, startDate: startDay, endDate: endDay, points };
@@ -966,6 +969,12 @@ function evaluateNormalizationResult(result) {
     if (rows.length !== 7) failures.push('fitness exact table does not cover the full week');
     if (!text.includes('invalid source rows')) failures.push('fitness exact table omits invalid-day reason');
     if (!text.includes('no data')) failures.push('fitness exact table omits missing days');
+    for (const expected of ['1,000', '1,411', '1,822']) {
+      if (!text.includes(expected)) failures.push(`fitness exact table does not prefer total step sum ${expected}`);
+    }
+    for (const wrongAverage of ['100', '141', '182']) {
+      if (text.includes(` ${wrongAverage}`)) failures.push(`fitness exact table uses step average ${wrongAverage} instead of total sum`);
+    }
     const recap = String(audit.fitnessRecap ?? '').toLowerCase();
     if (!recap.includes('measured') || !recap.includes('missing') || !recap.includes('invalid')) failures.push('fitness duration coverage omits measured/missing/invalid counts');
   }

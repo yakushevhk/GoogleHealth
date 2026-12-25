@@ -94,7 +94,7 @@ export function initFitnessPage(): void {
       setText('[data-fitness-distance]', hasDistance ? numberText(distanceKm, 2) : uiText('No data', 'Нет данных'));
       setText('[data-fitness-energy]', hasCalories ? numberText(calories) : uiText('No data', 'Нет данных'));
 
-      const stepCoverage = normalizeCivilSeries(stepHistory.points, days, endDate);
+      const stepCoverage = normalizeCivilSeries(stepHistory.points, days, endDate, 'total');
       renderTrendChart('fitness-steps', stepCoverage.rows.map((point) => ({
         label: dateText(point.date),
         value: point.value,

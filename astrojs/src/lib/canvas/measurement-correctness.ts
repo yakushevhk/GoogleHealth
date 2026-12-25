@@ -128,9 +128,15 @@ function civilFromEpoch(epoch: number): string {
   return new Date(epoch).toISOString().slice(0, 10);
 }
 
-export function strictPointValue(point: { avg?: unknown; sum?: unknown; max?: unknown; min?: unknown } | null | undefined): number | null {
+export type CivilSeriesAggregation = 'total' | 'average';
+
+export function strictPointValue(
+  point: { avg?: unknown; sum?: unknown; max?: unknown; min?: unknown } | null | undefined,
+  aggregation: CivilSeriesAggregation = 'average',
+): number | null {
   if (!point) return null;
-  for (const value of [point.avg, point.sum, point.max, point.min]) {
+  const values = aggregation === 'total' ? [point.sum, point.avg] : [point.avg, point.sum];
+  for (const value of values) {
     if (value === null || value === undefined) continue;
     return validNonNegative(value);
   }
@@ -146,6 +152,7 @@ export function normalizeCivilSeries(
   points: unknown,
   days: number,
   endDate: string,
+  aggregation: CivilSeriesAggregation = 'average',
 ): CivilSeriesCoverage {
   const endEpoch = civilEpoch(endDate);
   const totalDays = Number.isInteger(days) && days > 0 && endEpoch !== null ? days : 0;
@@ -194,7 +201,7 @@ export function normalizeCivilSeries(
     let invalidValuesForDay = 0;
     for (const point of group) {
       if (!hasAnyValueField(point)) continue;
-      const candidate = strictPointValue(point);
+      const candidate = strictPointValue(point, aggregation);
       if (candidate === null) {
         invalidRows += 1;
         invalidValuesForDay += 1;
