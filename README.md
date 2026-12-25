@@ -21,6 +21,7 @@ Full access to the **Google Health API v4/v4beta** via MCP. **35 tools**, 4 reso
 - [Quick Start](#quick-start)
 - [Environment Variables](#environment-variables)
 - [Web Dashboard](#web-dashboard)
+- [Android preview](android/README.md)
 - [MCP Client Configuration](#mcp-client-configuration)
 - [Tools (35)](#tools-35)
 - [Data Types (50)](#data-types-50)
@@ -98,6 +99,8 @@ C, Zig, and PHP are useful maintained subsets, but they expose only the document
 ## Web Dashboard
 
 Astro 7 dashboard in [`astrojs/`](astrojs/) with a consumer-oriented **Health Canvas** interface: Today, Fitness, Sleep, Health, settings/privacy, source freshness, timed sleep stages, exact-value accessible charts, metric drill-in, flexible day/week/month ranges, explicit empty/error/setup/loading states, light/dark system theme, keyboard-accessible controls, chart data-table alternatives, manual write entry, English/Russian consumer chrome and primary data labels, privacy mode, and responsive 320–1440px layouts. Existing advanced routes remain available for trends, heart-rate zones, RAW API inspection and the legacy dense overview.
+
+An optional offline native Android preview lives in [`android/`](android/README.md). It is a Kotlin/Jetpack Compose synthetic demo for lifecycle, navigation, accessibility, and privacy-boundary validation; it has no `INTERNET` permission and is not a production or live-health-data client.
 
 <p align="center">
   <img src="docs/assets/dashboard-today-desktop.png" alt="Health Canvas Today dashboard with synthetic data" width="88%" />

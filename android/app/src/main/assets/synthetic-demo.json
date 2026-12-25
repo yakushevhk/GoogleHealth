@@ -1,0 +1,950 @@
+{
+  "schemaVersion": 1,
+  "synthetic": true,
+  "generatedFrom": "demo/synthetic-fixtures.json via scripts/mock-google-health.py deterministic series",
+  "baseDate": "2026-01-02",
+  "source": {
+    "label": "Google Health API · synthetic fixture",
+    "pairedDevice": "Synthetic Watch",
+    "lastSyncTime": "2026-01-02T06:45:00Z",
+    "attributionNotice": "Paired-device sync metadata does not prove the source of an individual measurement."
+  },
+  "days": [
+    {
+      "date": "2025-12-04",
+      "steps": 11000,
+      "distanceMillimeters": 9317000,
+      "activeCaloriesKcal": 707,
+      "totalCaloriesKcal": 2622,
+      "heartRateAverageBpm": 68,
+      "heartRateMinBpm": 49,
+      "heartRateMaxBpm": 134,
+      "restingHeartRateBpm": 55,
+      "hrvRmssdMs": 59,
+      "oxygenSaturationPercent": 98,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 73.49,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-05",
+      "steps": 9300,
+      "distanceMillimeters": 7877100,
+      "activeCaloriesKcal": 598,
+      "totalCaloriesKcal": 2217,
+      "heartRateAverageBpm": 66,
+      "heartRateMinBpm": 47,
+      "heartRateMaxBpm": 131,
+      "restingHeartRateBpm": 53,
+      "hrvRmssdMs": 57,
+      "oxygenSaturationPercent": 96,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 71.64,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-06",
+      "steps": 10700,
+      "distanceMillimeters": 9062900,
+      "activeCaloriesKcal": 688,
+      "totalCaloriesKcal": 2551,
+      "heartRateAverageBpm": 68,
+      "heartRateMinBpm": 49,
+      "heartRateMaxBpm": 133,
+      "restingHeartRateBpm": 55,
+      "hrvRmssdMs": 59,
+      "oxygenSaturationPercent": 98,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 73.16,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-07",
+      "steps": 9000,
+      "distanceMillimeters": 7623000,
+      "activeCaloriesKcal": 579,
+      "totalCaloriesKcal": 2146,
+      "heartRateAverageBpm": 66,
+      "heartRateMinBpm": 47,
+      "heartRateMaxBpm": 130,
+      "restingHeartRateBpm": 53,
+      "hrvRmssdMs": 57,
+      "oxygenSaturationPercent": 96,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 71.31,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-08",
+      "steps": 10400,
+      "distanceMillimeters": 8808800,
+      "activeCaloriesKcal": 669,
+      "totalCaloriesKcal": 2479,
+      "heartRateAverageBpm": 67,
+      "heartRateMinBpm": 48,
+      "heartRateMaxBpm": 133,
+      "restingHeartRateBpm": 54,
+      "hrvRmssdMs": 58,
+      "oxygenSaturationPercent": 98,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 72.83,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-09",
+      "steps": 8700,
+      "distanceMillimeters": 7368900,
+      "activeCaloriesKcal": 559,
+      "totalCaloriesKcal": 2074,
+      "heartRateAverageBpm": 66,
+      "heartRateMinBpm": 47,
+      "heartRateMaxBpm": 129,
+      "restingHeartRateBpm": 53,
+      "hrvRmssdMs": 57,
+      "oxygenSaturationPercent": 95,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 70.99,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-10",
+      "steps": 10100,
+      "distanceMillimeters": 8554700,
+      "activeCaloriesKcal": 649,
+      "totalCaloriesKcal": 2408,
+      "heartRateAverageBpm": 67,
+      "heartRateMinBpm": 48,
+      "heartRateMaxBpm": 132,
+      "restingHeartRateBpm": 54,
+      "hrvRmssdMs": 58,
+      "oxygenSaturationPercent": 97,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 72.51,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-11",
+      "steps": 8400,
+      "distanceMillimeters": 7114800,
+      "activeCaloriesKcal": 540,
+      "totalCaloriesKcal": 2003,
+      "heartRateAverageBpm": 65,
+      "heartRateMinBpm": 47,
+      "heartRateMaxBpm": 129,
+      "restingHeartRateBpm": 53,
+      "hrvRmssdMs": 57,
+      "oxygenSaturationPercent": 95,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 70.66,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-12",
+      "steps": 9800,
+      "distanceMillimeters": 8300600,
+      "activeCaloriesKcal": 630,
+      "totalCaloriesKcal": 2336,
+      "heartRateAverageBpm": 67,
+      "heartRateMinBpm": 48,
+      "heartRateMaxBpm": 132,
+      "restingHeartRateBpm": 54,
+      "hrvRmssdMs": 58,
+      "oxygenSaturationPercent": 97,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 72.18,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-13",
+      "steps": 11200,
+      "distanceMillimeters": 9486400,
+      "activeCaloriesKcal": 720,
+      "totalCaloriesKcal": 2670,
+      "heartRateAverageBpm": 68,
+      "heartRateMinBpm": 49,
+      "heartRateMaxBpm": 134,
+      "restingHeartRateBpm": 55,
+      "hrvRmssdMs": 59,
+      "oxygenSaturationPercent": 99,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 73.7,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-14",
+      "steps": 9500,
+      "distanceMillimeters": 8046500,
+      "activeCaloriesKcal": 611,
+      "totalCaloriesKcal": 2265,
+      "heartRateAverageBpm": 66,
+      "heartRateMinBpm": 48,
+      "heartRateMaxBpm": 131,
+      "restingHeartRateBpm": 54,
+      "hrvRmssdMs": 58,
+      "oxygenSaturationPercent": 96,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 71.86,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-15",
+      "steps": 10900,
+      "distanceMillimeters": 9232300,
+      "activeCaloriesKcal": 701,
+      "totalCaloriesKcal": 2599,
+      "heartRateAverageBpm": 68,
+      "heartRateMinBpm": 49,
+      "heartRateMaxBpm": 134,
+      "restingHeartRateBpm": 55,
+      "hrvRmssdMs": 59,
+      "oxygenSaturationPercent": 98,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 73.38,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-16",
+      "steps": 9200,
+      "distanceMillimeters": 7792400,
+      "activeCaloriesKcal": 592,
+      "totalCaloriesKcal": 2193,
+      "heartRateAverageBpm": 66,
+      "heartRateMinBpm": 47,
+      "heartRateMaxBpm": 130,
+      "restingHeartRateBpm": 53,
+      "hrvRmssdMs": 57,
+      "oxygenSaturationPercent": 96,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 71.53,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-17",
+      "steps": 10600,
+      "distanceMillimeters": 8978200,
+      "activeCaloriesKcal": 682,
+      "totalCaloriesKcal": 2527,
+      "heartRateAverageBpm": 68,
+      "heartRateMinBpm": 48,
+      "heartRateMaxBpm": 133,
+      "restingHeartRateBpm": 54,
+      "hrvRmssdMs": 59,
+      "oxygenSaturationPercent": 98,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 73.05,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-18",
+      "steps": 8900,
+      "distanceMillimeters": 7538300,
+      "activeCaloriesKcal": 572,
+      "totalCaloriesKcal": 2122,
+      "heartRateAverageBpm": 66,
+      "heartRateMinBpm": 47,
+      "heartRateMaxBpm": 130,
+      "restingHeartRateBpm": 53,
+      "hrvRmssdMs": 57,
+      "oxygenSaturationPercent": 95,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 71.2,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-19",
+      "steps": 10300,
+      "distanceMillimeters": 8724100,
+      "activeCaloriesKcal": 662,
+      "totalCaloriesKcal": 2456,
+      "heartRateAverageBpm": 67,
+      "heartRateMinBpm": 48,
+      "heartRateMaxBpm": 133,
+      "restingHeartRateBpm": 54,
+      "hrvRmssdMs": 58,
+      "oxygenSaturationPercent": 97,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 72.73,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-20",
+      "steps": 8600,
+      "distanceMillimeters": 7284200,
+      "activeCaloriesKcal": 553,
+      "totalCaloriesKcal": 2050,
+      "heartRateAverageBpm": 66,
+      "heartRateMinBpm": 47,
+      "heartRateMaxBpm": 129,
+      "restingHeartRateBpm": 53,
+      "hrvRmssdMs": 57,
+      "oxygenSaturationPercent": 95,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 70.88,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-21",
+      "steps": 10000,
+      "distanceMillimeters": 8470000,
+      "activeCaloriesKcal": 643,
+      "totalCaloriesKcal": 2384,
+      "heartRateAverageBpm": 67,
+      "heartRateMinBpm": 48,
+      "heartRateMaxBpm": 132,
+      "restingHeartRateBpm": 54,
+      "hrvRmssdMs": 58,
+      "oxygenSaturationPercent": 97,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 72.4,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-22",
+      "steps": 8300,
+      "distanceMillimeters": 7030100,
+      "activeCaloriesKcal": 534,
+      "totalCaloriesKcal": 1979,
+      "heartRateAverageBpm": 65,
+      "heartRateMinBpm": 47,
+      "heartRateMaxBpm": 129,
+      "restingHeartRateBpm": 53,
+      "hrvRmssdMs": 57,
+      "oxygenSaturationPercent": 95,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 70.55,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-23",
+      "steps": 9700,
+      "distanceMillimeters": 8215900,
+      "activeCaloriesKcal": 624,
+      "totalCaloriesKcal": 2312,
+      "heartRateAverageBpm": 67,
+      "heartRateMinBpm": 48,
+      "heartRateMaxBpm": 131,
+      "restingHeartRateBpm": 54,
+      "hrvRmssdMs": 58,
+      "oxygenSaturationPercent": 97,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 72.07,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-24",
+      "steps": 11100,
+      "distanceMillimeters": 9401700,
+      "activeCaloriesKcal": 714,
+      "totalCaloriesKcal": 2646,
+      "heartRateAverageBpm": 68,
+      "heartRateMinBpm": 49,
+      "heartRateMaxBpm": 134,
+      "restingHeartRateBpm": 55,
+      "hrvRmssdMs": 59,
+      "oxygenSaturationPercent": 99,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 73.59,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-25",
+      "steps": 9400,
+      "distanceMillimeters": 7961800,
+      "activeCaloriesKcal": 604,
+      "totalCaloriesKcal": 2241,
+      "heartRateAverageBpm": 66,
+      "heartRateMinBpm": 48,
+      "heartRateMaxBpm": 131,
+      "restingHeartRateBpm": 54,
+      "hrvRmssdMs": 57,
+      "oxygenSaturationPercent": 96,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 71.75,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-26",
+      "steps": 10800,
+      "distanceMillimeters": 9147600,
+      "activeCaloriesKcal": 694,
+      "totalCaloriesKcal": 2575,
+      "heartRateAverageBpm": 68,
+      "heartRateMinBpm": 49,
+      "heartRateMaxBpm": 134,
+      "restingHeartRateBpm": 55,
+      "hrvRmssdMs": 59,
+      "oxygenSaturationPercent": 98,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 73.27,
+      "sleep": null,
+      "exercise": []
+    },
+    {
+      "date": "2025-12-27",
+      "steps": 7200,
+      "distanceMillimeters": 6098400,
+      "activeCaloriesKcal": 463,
+      "totalCaloriesKcal": 1716,
+      "heartRateAverageBpm": 64,
+      "heartRateMinBpm": 46,
+      "heartRateMaxBpm": 126,
+      "restingHeartRateBpm": 52,
+      "hrvRmssdMs": 56,
+      "oxygenSaturationPercent": 93,
+      "respiratoryRateBreathsPerMinute": 14,
+      "weightKilograms": 69.36,
+      "sleep": {
+        "startTime": "2025-12-26T23:52:00Z",
+        "endTime": "2025-12-27T06:45:00Z",
+        "startUtcOffset": "0s",
+        "endUtcOffset": "0s",
+        "minutesAsleep": 382,
+        "minutesAwake": 31,
+        "minutesInSleepPeriod": 413,
+        "stages": [
+          {
+            "type": "LIGHT",
+            "startTime": "2025-12-26T23:52:00Z",
+            "endTime": "2025-12-27T00:44:00Z",
+            "minutes": 52
+          },
+          {
+            "type": "DEEP",
+            "startTime": "2025-12-27T00:44:00Z",
+            "endTime": "2025-12-27T02:03:00Z",
+            "minutes": 79
+          },
+          {
+            "type": "LIGHT",
+            "startTime": "2025-12-27T02:03:00Z",
+            "endTime": "2025-12-27T02:41:00Z",
+            "minutes": 38
+          },
+          {
+            "type": "AWAKE",
+            "startTime": "2025-12-27T02:41:00Z",
+            "endTime": "2025-12-27T03:12:00Z",
+            "minutes": 31
+          },
+          {
+            "type": "LIGHT",
+            "startTime": "2025-12-27T03:12:00Z",
+            "endTime": "2025-12-27T04:55:00Z",
+            "minutes": 103
+          },
+          {
+            "type": "REM",
+            "startTime": "2025-12-27T04:55:00Z",
+            "endTime": "2025-12-27T06:28:00Z",
+            "minutes": 93
+          },
+          {
+            "type": "LIGHT",
+            "startTime": "2025-12-27T06:28:00Z",
+            "endTime": "2025-12-27T06:45:00Z",
+            "minutes": 17
+          }
+        ]
+      },
+      "exercise": []
+    },
+    {
+      "date": "2025-12-28",
+      "steps": 8400,
+      "distanceMillimeters": 7114800,
+      "activeCaloriesKcal": 540,
+      "totalCaloriesKcal": 2003,
+      "heartRateAverageBpm": 65,
+      "heartRateMinBpm": 47,
+      "heartRateMaxBpm": 129,
+      "restingHeartRateBpm": 53,
+      "hrvRmssdMs": 57,
+      "oxygenSaturationPercent": 95,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 70.66,
+      "sleep": {
+        "startTime": "2025-12-27T22:07:00Z",
+        "endTime": "2025-12-28T06:45:00Z",
+        "startUtcOffset": "0s",
+        "endUtcOffset": "0s",
+        "minutesAsleep": 480,
+        "minutesAwake": 39,
+        "minutesInSleepPeriod": 519,
+        "stages": [
+          {
+            "type": "LIGHT",
+            "startTime": "2025-12-27T22:07:00Z",
+            "endTime": "2025-12-27T23:12:00Z",
+            "minutes": 65
+          },
+          {
+            "type": "DEEP",
+            "startTime": "2025-12-27T23:12:00Z",
+            "endTime": "2025-12-28T00:51:00Z",
+            "minutes": 99
+          },
+          {
+            "type": "LIGHT",
+            "startTime": "2025-12-28T00:51:00Z",
+            "endTime": "2025-12-28T01:38:00Z",
+            "minutes": 47
+          },
+          {
+            "type": "AWAKE",
+            "startTime": "2025-12-28T01:38:00Z",
+            "endTime": "2025-12-28T02:17:00Z",
+            "minutes": 39
+          },
+          {
+            "type": "LIGHT",
+            "startTime": "2025-12-28T02:17:00Z",
+            "endTime": "2025-12-28T04:27:00Z",
+            "minutes": 130
+          },
+          {
+            "type": "REM",
+            "startTime": "2025-12-28T04:27:00Z",
+            "endTime": "2025-12-28T06:24:00Z",
+            "minutes": 117
+          },
+          {
+            "type": "LIGHT",
+            "startTime": "2025-12-28T06:24:00Z",
+            "endTime": "2025-12-28T06:45:00Z",
+            "minutes": 22
+          }
+        ]
+      },
+      "exercise": [
+        {
+          "date": "2025-12-28",
+          "type": "STRENGTH_TRAINING",
+          "name": "Strength Training",
+          "startTime": "2025-12-28T18:00:00Z",
+          "endTime": "2025-12-28T18:41:00Z",
+          "startUtcOffset": "0s",
+          "endUtcOffset": "0s",
+          "activeDuration": "PT41M",
+          "metrics": {
+            "caloriesKcal": 213.2
+          }
+        }
+      ]
+    },
+    {
+      "date": "2025-12-29",
+      "steps": 9100,
+      "distanceMillimeters": 7707700,
+      "activeCaloriesKcal": 585,
+      "totalCaloriesKcal": 2169,
+      "heartRateAverageBpm": 66,
+      "heartRateMinBpm": 47,
+      "heartRateMaxBpm": 130,
+      "restingHeartRateBpm": 53,
+      "hrvRmssdMs": 57,
+      "oxygenSaturationPercent": 96,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 71.42,
+      "sleep": {
+        "startTime": "2025-12-28T23:19:00Z",
+        "endTime": "2025-12-29T06:45:00Z",
+        "startUtcOffset": "0s",
+        "endUtcOffset": "0s",
+        "minutesAsleep": 413,
+        "minutesAwake": 33,
+        "minutesInSleepPeriod": 446,
+        "stages": [
+          {
+            "type": "LIGHT",
+            "startTime": "2025-12-28T23:19:00Z",
+            "endTime": "2025-12-29T00:15:00Z",
+            "minutes": 56
+          },
+          {
+            "type": "DEEP",
+            "startTime": "2025-12-29T00:15:00Z",
+            "endTime": "2025-12-29T01:40:00Z",
+            "minutes": 85
+          },
+          {
+            "type": "LIGHT",
+            "startTime": "2025-12-29T01:40:00Z",
+            "endTime": "2025-12-29T02:21:00Z",
+            "minutes": 41
+          },
+          {
+            "type": "AWAKE",
+            "startTime": "2025-12-29T02:21:00Z",
+            "endTime": "2025-12-29T02:54:00Z",
+            "minutes": 33
+          },
+          {
+            "type": "LIGHT",
+            "startTime": "2025-12-29T02:54:00Z",
+            "endTime": "2025-12-29T04:46:00Z",
+            "minutes": 112
+          },
+          {
+            "type": "REM",
+            "startTime": "2025-12-29T04:46:00Z",
+            "endTime": "2025-12-29T06:26:00Z",
+            "minutes": 100
+          },
+          {
+            "type": "LIGHT",
+            "startTime": "2025-12-29T06:26:00Z",
+            "endTime": "2025-12-29T06:45:00Z",
+            "minutes": 19
+          }
+        ]
+      },
+      "exercise": []
+    },
+    {
+      "date": "2025-12-30",
+      "steps": 10600,
+      "distanceMillimeters": 8978200,
+      "activeCaloriesKcal": 682,
+      "totalCaloriesKcal": 2527,
+      "heartRateAverageBpm": 68,
+      "heartRateMinBpm": 48,
+      "heartRateMaxBpm": 133,
+      "restingHeartRateBpm": 54,
+      "hrvRmssdMs": 59,
+      "oxygenSaturationPercent": 98,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 73.05,
+      "sleep": {
+        "startTime": "2025-12-29T22:26:00Z",
+        "endTime": "2025-12-30T06:45:00Z",
+        "startUtcOffset": "0s",
+        "endUtcOffset": "0s",
+        "minutesAsleep": 462,
+        "minutesAwake": 37,
+        "minutesInSleepPeriod": 499,
+        "stages": [
+          {
+            "type": "LIGHT",
+            "startTime": "2025-12-29T22:26:00Z",
+            "endTime": "2025-12-29T23:28:00Z",
+            "minutes": 62
+          },
+          {
+            "type": "DEEP",
+            "startTime": "2025-12-29T23:28:00Z",
+            "endTime": "2025-12-30T01:04:00Z",
+            "minutes": 96
+          },
+          {
+            "type": "LIGHT",
+            "startTime": "2025-12-30T01:04:00Z",
+            "endTime": "2025-12-30T01:50:00Z",
+            "minutes": 46
+          },
+          {
+            "type": "AWAKE",
+            "startTime": "2025-12-30T01:50:00Z",
+            "endTime": "2025-12-30T02:27:00Z",
+            "minutes": 37
+          },
+          {
+            "type": "LIGHT",
+            "startTime": "2025-12-30T02:27:00Z",
+            "endTime": "2025-12-30T04:32:00Z",
+            "minutes": 125
+          },
+          {
+            "type": "REM",
+            "startTime": "2025-12-30T04:32:00Z",
+            "endTime": "2025-12-30T06:24:00Z",
+            "minutes": 112
+          },
+          {
+            "type": "LIGHT",
+            "startTime": "2025-12-30T06:24:00Z",
+            "endTime": "2025-12-30T06:45:00Z",
+            "minutes": 21
+          }
+        ]
+      },
+      "exercise": [
+        {
+          "date": "2025-12-30",
+          "type": "RUNNING",
+          "name": "Tempo Run",
+          "startTime": "2025-12-30T18:00:00Z",
+          "endTime": "2025-12-30T18:28:00Z",
+          "startUtcOffset": "0s",
+          "endUtcOffset": "0s",
+          "activeDuration": "PT28M",
+          "metrics": {
+            "caloriesKcal": 238.0,
+            "distanceMillimeters": 4340000
+          }
+        }
+      ]
+    },
+    {
+      "date": "2025-12-31",
+      "steps": 7800,
+      "distanceMillimeters": 6606600,
+      "activeCaloriesKcal": 502,
+      "totalCaloriesKcal": 1860,
+      "heartRateAverageBpm": 65,
+      "heartRateMinBpm": 46,
+      "heartRateMaxBpm": 128,
+      "restingHeartRateBpm": 52,
+      "hrvRmssdMs": 56,
+      "oxygenSaturationPercent": 94,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 70.01,
+      "sleep": {
+        "startTime": "2025-12-30T23:33:00Z",
+        "endTime": "2025-12-31T06:45:00Z",
+        "startUtcOffset": "0s",
+        "endUtcOffset": "0s",
+        "minutesAsleep": 400,
+        "minutesAwake": 32,
+        "minutesInSleepPeriod": 432,
+        "stages": [
+          {
+            "type": "LIGHT",
+            "startTime": "2025-12-30T23:33:00Z",
+            "endTime": "2025-12-31T00:27:00Z",
+            "minutes": 54
+          },
+          {
+            "type": "DEEP",
+            "startTime": "2025-12-31T00:27:00Z",
+            "endTime": "2025-12-31T01:50:00Z",
+            "minutes": 83
+          },
+          {
+            "type": "LIGHT",
+            "startTime": "2025-12-31T01:50:00Z",
+            "endTime": "2025-12-31T02:30:00Z",
+            "minutes": 40
+          },
+          {
+            "type": "AWAKE",
+            "startTime": "2025-12-31T02:30:00Z",
+            "endTime": "2025-12-31T03:02:00Z",
+            "minutes": 32
+          },
+          {
+            "type": "LIGHT",
+            "startTime": "2025-12-31T03:02:00Z",
+            "endTime": "2025-12-31T04:50:00Z",
+            "minutes": 108
+          },
+          {
+            "type": "REM",
+            "startTime": "2025-12-31T04:50:00Z",
+            "endTime": "2025-12-31T06:27:00Z",
+            "minutes": 97
+          },
+          {
+            "type": "LIGHT",
+            "startTime": "2025-12-31T06:27:00Z",
+            "endTime": "2025-12-31T06:45:00Z",
+            "minutes": 18
+          }
+        ]
+      },
+      "exercise": []
+    },
+    {
+      "date": "2026-01-01",
+      "steps": 11200,
+      "distanceMillimeters": 9486400,
+      "activeCaloriesKcal": 720,
+      "totalCaloriesKcal": 2670,
+      "heartRateAverageBpm": 68,
+      "heartRateMinBpm": 49,
+      "heartRateMaxBpm": 134,
+      "restingHeartRateBpm": 55,
+      "hrvRmssdMs": 59,
+      "oxygenSaturationPercent": 99,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 73.7,
+      "sleep": {
+        "startTime": "2025-12-31T21:47:00Z",
+        "endTime": "2026-01-01T06:45:00Z",
+        "startUtcOffset": "0s",
+        "endUtcOffset": "0s",
+        "minutesAsleep": 496,
+        "minutesAwake": 40,
+        "minutesInSleepPeriod": 536,
+        "stages": [
+          {
+            "type": "LIGHT",
+            "startTime": "2025-12-31T21:47:00Z",
+            "endTime": "2025-12-31T22:54:00Z",
+            "minutes": 67
+          },
+          {
+            "type": "DEEP",
+            "startTime": "2025-12-31T22:54:00Z",
+            "endTime": "2026-01-01T00:37:00Z",
+            "minutes": 103
+          },
+          {
+            "type": "LIGHT",
+            "startTime": "2026-01-01T00:37:00Z",
+            "endTime": "2026-01-01T01:26:00Z",
+            "minutes": 49
+          },
+          {
+            "type": "AWAKE",
+            "startTime": "2026-01-01T01:26:00Z",
+            "endTime": "2026-01-01T02:06:00Z",
+            "minutes": 40
+          },
+          {
+            "type": "LIGHT",
+            "startTime": "2026-01-01T02:06:00Z",
+            "endTime": "2026-01-01T04:20:00Z",
+            "minutes": 134
+          },
+          {
+            "type": "REM",
+            "startTime": "2026-01-01T04:20:00Z",
+            "endTime": "2026-01-01T06:21:00Z",
+            "minutes": 121
+          },
+          {
+            "type": "LIGHT",
+            "startTime": "2026-01-01T06:21:00Z",
+            "endTime": "2026-01-01T06:45:00Z",
+            "minutes": 22
+          }
+        ]
+      },
+      "exercise": [
+        {
+          "date": "2026-01-01",
+          "type": "WALKING",
+          "name": "Evening Walk",
+          "startTime": "2026-01-01T18:00:00Z",
+          "endTime": "2026-01-01T18:32:00Z",
+          "startUtcOffset": "0s",
+          "endUtcOffset": "0s",
+          "activeDuration": "PT32M",
+          "metrics": {
+            "caloriesKcal": 153.6,
+            "distanceMillimeters": 2624000
+          }
+        }
+      ]
+    },
+    {
+      "date": "2026-01-02",
+      "steps": 10000,
+      "distanceMillimeters": 8470000,
+      "activeCaloriesKcal": 643,
+      "totalCaloriesKcal": 2384,
+      "heartRateAverageBpm": 67,
+      "heartRateMinBpm": 48,
+      "heartRateMaxBpm": 132,
+      "restingHeartRateBpm": 54,
+      "hrvRmssdMs": 58,
+      "oxygenSaturationPercent": 97,
+      "respiratoryRateBreathsPerMinute": 15,
+      "weightKilograms": 72.4,
+      "sleep": {
+        "startTime": "2026-01-01T22:45:00Z",
+        "endTime": "2026-01-02T06:45:00Z",
+        "startUtcOffset": "0s",
+        "endUtcOffset": "0s",
+        "minutesAsleep": 444,
+        "minutesAwake": null,
+        "minutesInSleepPeriod": 480,
+        "stages": [
+          {
+            "type": "LIGHT",
+            "startTime": "2026-01-01T22:45:00Z",
+            "endTime": "2026-01-01T23:45:00Z",
+            "minutes": 60
+          },
+          {
+            "type": "DEEP",
+            "startTime": "2026-01-01T23:45:00Z",
+            "endTime": "2026-01-02T01:17:00Z",
+            "minutes": 92
+          },
+          {
+            "type": "LIGHT",
+            "startTime": "2026-01-02T01:17:00Z",
+            "endTime": "2026-01-02T02:01:00Z",
+            "minutes": 44
+          },
+          {
+            "type": "AWAKE",
+            "startTime": "2026-01-02T02:01:00Z",
+            "endTime": "2026-01-02T02:37:00Z",
+            "minutes": 36
+          },
+          {
+            "type": "LIGHT",
+            "startTime": "2026-01-02T02:37:00Z",
+            "endTime": "2026-01-02T04:37:00Z",
+            "minutes": 120
+          },
+          {
+            "type": "REM",
+            "startTime": "2026-01-02T04:37:00Z",
+            "endTime": "2026-01-02T06:25:00Z",
+            "minutes": 108
+          },
+          {
+            "type": "LIGHT",
+            "startTime": "2026-01-02T06:25:00Z",
+            "endTime": "2026-01-02T06:45:00Z",
+            "minutes": 20
+          }
+        ]
+      },
+      "exercise": [
+        {
+          "date": "2026-01-02",
+          "type": "STRENGTH_TRAINING",
+          "name": "Strength Training",
+          "startTime": "2026-01-02T18:00:00Z",
+          "endTime": "2026-01-02T18:45:00Z",
+          "startUtcOffset": "0s",
+          "endUtcOffset": "0s",
+          "activeDuration": "2700s",
+          "metrics": {
+            "heartRate": {
+              "average": 132,
+              "max": 148
+            },
+            "caloriesKcal": 214.5
+          }
+        }
+      ]
+    }
+  ]
+}
