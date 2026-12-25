@@ -15,7 +15,7 @@ Minimum refresh set:
 - 320px responsive captures
 - forced dark-theme captures
 - setup, loading, empty, zero-vs-missing, and disconnected/error states
-- before/after contact sheet and silent walkthrough
+- before/after contact sheets (visual redesign and measurement correctness) and silent walkthrough
 
 Keep images reasonably compressed; these files are loaded by GitHub README viewers. Exact validation results and limitations are documented in [`../redesign-validation.md`](../redesign-validation.md).
 

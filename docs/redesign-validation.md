@@ -41,8 +41,8 @@ These sources informed information architecture and accessible color-role use. N
 
 | Check | Result |
 |---|---|
-| `npm run check` | PASS — 0 errors, 0 warnings, 0 hints across 107 files |
-| Dashboard unit tests | PASS — 20 test files passed, 1 skipped; **371 tests passed, 10 skipped** |
+| `npm run check` | PASS — 0 errors, 0 warnings, 0 hints across 109 files |
+| Dashboard unit tests | PASS — 21 test files passed, 1 skipped; **378 tests passed, 10 skipped** |
 | Production build | PASS — Astro server build completed |
 | Mock golden conformance | PASS — 7 implementations, 15 cases, 0 failures |
 | Static cross-language parity | PASS — Rust/Go/TypeScript/Python full implementations conformant; C/Zig/PHP conformant partial implementations |
@@ -59,6 +59,29 @@ These sources informed information architecture and accessible color-role use. N
 | Russian localization spot check | PASS — 390px Russian Today rendered localized heading, date, hero distance, sleep explanation and navigation without horizontal overflow |
 | Time-zone behavior | PASS — Sydney rendering `9:45 AM`/`5:45 PM` differed from Los Angeles `2:45 PM`/`10:45 PM`; source UTC offsets remained visible |
 | Compression/security headers | PASS — production server sends gzip for compressible responses, CSP and `no-store`; no CSP console violation after removing bootstrap inline scripts |
+
+
+## Measurement-correctness follow-up validation
+
+Date: 2026-12-26. Scope: narrow correctness hardening of the existing Health Canvas; no redesign, backend change, live upstream verification, credentials, writes, or real health data.
+
+| Correctness fix | Validated behavior |
+|---|---|
+| Sleep awake fallback | Explicit valid zero remains zero; missing AWAKE/out-of-bed stage minutes are counted as missing rather than summed as zero; partial coverage is shown separately; malformed explicit durations are invalid rather than repaired |
+| Health civil series | Vitals render an inclusive bounded civil-date axis; source rows are sorted, duplicate rows are deduplicated for display without being counted as measured days, impossible/invalid rows and outside-range rows are counted separately, and missing days remain null gaps |
+| Today exercise list | An absent exercise list is distinct from a measured empty list; valid zero-duration entries remain zero; missing endpoints, malformed timestamps, negative intervals and malformed supplied durations are counted rather than clamped into fake zero totals |
+| Health detail localization | Selected metric titles and exact-unit notes follow English/Russian locale instead of remaining hardcoded English in Russian captures |
+| Russian hypnogram label gutter | SVG stage-label width is measured, so localized labels are not clipped at 320/390px |
+
+The pure TypeScript regression suite covers those edge cases directly. Browser evidence used the same deterministic same-origin mock interception harness, never Google credentials or live upstream. The final production-build capture matrix covered Today/Sleep/Health at 320/390/1440 CSS pixels in light/dark and English/Russian (36 captures) with no browser exceptions, no console errors, no unexpected HTTP ≥400, no horizontal overflow, no empty render, no excessive layout shift, no unlabeled visible controls, and no positive tabindex. Because desktop Chrome has no user-font-scale equivalent to Android font scale 2.0 and the web design intentionally uses pixel-based type, font-scale validation remains Android-native evidence; browser validation covers responsive widths, locale and forced dark color scheme rather than fake textual scaling.
+
+| Follow-up check | Result |
+|---|---|
+| `npm run check` | PASS — 0 errors/warnings/hints across 109 files |
+| `npm test` | PASS — 21 files passed, 1 skipped; 378 tests passed, 10 skipped |
+| `npm run build` | PASS — production server build completed |
+| Correctness capture matrix | PASS — 36/36 captures across 3 pages × 3 widths × 2 themes × 2 locales |
+| Live network/upstream/credentials | Not used |
 
 ## Lighthouse
 
@@ -79,6 +102,7 @@ The deliberate `Cache-Control: no-store` policy limits back/forward-cache eligib
 | Evidence | File |
 |---|---|
 | Before/after contact sheet | `docs/assets/dashboard-before-after-contact-sheet.png` |
+| Measurement-correctness before/after contact sheet | `docs/assets/canvas-correctness-before-after.png` |
 | Silent walkthrough (27.0 s, 245 KiB) | `docs/assets/health-canvas-walkthrough.mp4` |
 | Today desktop/mobile | `docs/assets/dashboard-today-desktop.png`, `docs/assets/dashboard-today-mobile.png`, `docs/assets/dashboard-today-320.png` |
 | Fitness desktop/mobile/320px | `docs/assets/dashboard-fitness-desktop.png`, `docs/assets/dashboard-fitness-mobile.png`, `docs/assets/dashboard-fitness-320.png` |

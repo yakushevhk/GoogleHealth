@@ -24,18 +24,20 @@ import {
   updateSyncStatus,
   type SleepHistorySession,
 } from './core';
+import { awakeMinutesCoverage, type AwakeCoverage } from './measurement-correctness';
 
-function compactStageMinutes(session: SleepHistorySession | null, stageType: string): number | null {
-  if (!session) return null;
-  let sawStage = false;
-  const total = (session.stages ?? []).reduce((sum, stage) => {
-    const record = stage as unknown as Record<string, unknown>;
-    const type = String(record.stage ?? record.type ?? '');
-    if (type !== stageType) return sum;
-    sawStage = true;
-    return sum + (parseNumber(record.minutes) ?? 0);
-  }, 0);
-  return sawStage ? total : null;
+function awakeCoverageText(coverage: AwakeCoverage): string {
+  if (coverage.invalidCount > 0 && coverage.presentCount === 0) {
+    return uiText('Invalid duration; not shown as zero', 'Ошибочная длительность; не показана как ноль');
+  }
+  if (coverage.stageCount === 0) return uiText('Absent', 'Отсутствует');
+  if (coverage.partial) {
+    return `${coverage.presentCount}/${coverage.stageCount} ${uiText('measured', 'измерено')} · ${coverage.missingCount} ${uiText('missing', 'отсутствует')}${coverage.invalidCount ? ` · ${coverage.invalidCount} ${uiText('invalid', 'ошибочно')}` : ''}`;
+  }
+  if (coverage.measuredZero) return uiText('Measured true zero', 'Измеренный ноль');
+  return coverage.source === 'explicit'
+    ? uiText('Explicit recorded duration', 'Явно записанная длительность')
+    : `${coverage.presentCount}/${coverage.stageCount} ${uiText('stages measured', 'этапов измерено')}`;
 }
 
 function setFact(selector: string, value: string): void {
@@ -64,7 +66,8 @@ export function initSleepPage(): void {
       const source = connectionSource(deviceList[0]);
       const latestAsleep = latest ? (latest.asleepMinutes ?? parseNumber(latest.summary?.minutesAsleep)) : null;
       const latestPeriod = latest ? (latest.minutesInSleepPeriod ?? parseNumber(latest.summary?.minutesInSleepPeriod) ?? (typeof latest.seconds === 'number' ? latest.seconds / 60 : null)) : null;
-      const latestAwake = latest ? (latest.awakeMinutes ?? parseNumber(latest.summary?.minutesAwake) ?? compactStageMinutes(latest, 'AWAKE')) : null;
+      const awakeCoverage = awakeMinutesCoverage(latest);
+      const latestAwake = awakeCoverage.minutes;
 
       setFact('[data-sleep-source]', source);
       setFact('[data-sleep-date]', latest?.date ? dateText(latest.date) : uiText('latest night', 'последняя ночь'));
@@ -89,6 +92,7 @@ export function initSleepPage(): void {
         [uiText('Latest wake time', 'Последний подъём'), latest?.end ? timeText(latest.end) : uiText('No data', 'Нет данных')],
         [uiText('Source UTC offsets', 'UTC-смещения источника'), latest ? `${latest.startUtcOffset ?? '—'} / ${latest.endUtcOffset ?? '—'}` : uiText('No data', 'Нет данных')],
         [uiText('Nights with data', 'Ночи с данными'), numberText(sessions.length)],
+        [uiText('Awake duration coverage', 'Покрытие длительности бодрствования'), awakeCoverageText(awakeCoverage)],
         [uiText('Comparison note', 'Примечание к сравнению'), uiText('Bars compare only recorded nights in the selected range; no target or health judgment is applied.', 'Сравниваются только записанные ночи в выбранном диапазоне; цели и оценки здоровья не применяются.')],
         [uiText('Source', 'Источник'), source],
       ]);

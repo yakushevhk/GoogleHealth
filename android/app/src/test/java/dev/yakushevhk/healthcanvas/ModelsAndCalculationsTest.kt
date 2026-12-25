@@ -32,6 +32,9 @@ import dev.yakushevhk.healthcanvas.ui.UNKNOWN_SLEEP_STAGE_TYPE
 import dev.yakushevhk.healthcanvas.ui.canonicalSleepStageType
 import dev.yakushevhk.healthcanvas.ui.hypnogramTimeline
 import dev.yakushevhk.healthcanvas.ui.stableWorkoutKeys
+import dev.yakushevhk.healthcanvas.ui.civilDateWithinBounds
+import dev.yakushevhk.healthcanvas.ui.datePickerCivilEndMillis
+import dev.yakushevhk.healthcanvas.ui.datePickerCivilStartMillis
 import dev.yakushevhk.healthcanvas.ui.timeText
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -40,11 +43,35 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Locale
 import java.util.TimeZone
 
 class ModelsAndCalculationsTest {
     private fun fixture() = FixtureCodec.parse(File("src/main/assets/synthetic-demo.json").readText())
+
+    @Test
+    fun datePickerBoundsUseDeviceCivilTimezonesAndDst() {
+        val tokyo = ZoneId.of("Asia/Tokyo")
+        val date = LocalDate.of(2026, 1, 2)
+        assertEquals(Instant.parse("2026-01-01T15:00:00Z").toEpochMilli(), datePickerCivilStartMillis(date, tokyo))
+        assertEquals(Instant.parse("2026-01-02T14:59:59.999Z").toEpochMilli(), datePickerCivilEndMillis(date, tokyo))
+
+        val phoenix = ZoneId.of("America/Phoenix")
+        assertEquals(Instant.parse("2026-01-02T07:00:00Z").toEpochMilli(), datePickerCivilStartMillis(date, phoenix))
+        assertEquals(Instant.parse("2026-01-03T06:59:59.999Z").toEpochMilli(), datePickerCivilEndMillis(date, phoenix))
+
+        val losAngeles = ZoneId.of("America/Los_Angeles")
+        val dstStartDate = LocalDate.of(2026, 3, 8)
+        assertEquals(Instant.parse("2026-03-08T08:00:00Z").toEpochMilli(), datePickerCivilStartMillis(dstStartDate, losAngeles))
+        assertEquals(Instant.parse("2026-03-09T06:59:59.999Z").toEpochMilli(), datePickerCivilEndMillis(dstStartDate, losAngeles))
+
+        assertTrue(civilDateWithinBounds(date, date, date))
+        assertFalse(civilDateWithinBounds(date.minusDays(1), date, date))
+        assertFalse(civilDateWithinBounds(date.plusDays(1), date, date))
+    }
 
     @Test
     fun fixtureContractIsDeterministicAndSynthetic() {
@@ -337,7 +364,6 @@ class ModelsAndCalculationsTest {
         assertFalse(error?.message.orEmpty().contains("xxxx"))
     }
 
-
     @Test
     fun exerciseAndSleepOrderingUsesParsedInstantsAcrossOffsets() {
         val latestAcrossMidnight = ExerciseSession(
@@ -445,7 +471,6 @@ class ModelsAndCalculationsTest {
         assertEquals(0.5f / 8f, partiallyOutside.widthFraction, 0.001f)
     }
 
-
     @Test
     fun denseWorkoutKeysAreUniqueAndContentStable() {
         val epoch = java.time.Instant.parse("2026-01-02T00:00:00Z")
@@ -476,7 +501,6 @@ class ModelsAndCalculationsTest {
         val sameTimeDifferentDuration = duplicate.copy(activeDuration = "600s")
         assertEquals(2, stableWorkoutKeys(listOf(duplicate, sameTimeDifferentDuration)).toSet().size)
     }
-
 
     @Test
     fun hypnogramGeometryHandlesFortyEightEntriesWithoutFillingMissingOrZero() {
@@ -517,7 +541,6 @@ class ModelsAndCalculationsTest {
         assertTrue(timeline.segments.none { it.widthFraction <= 0f })
         assertEquals(9, timeline.unknownTypeCount)
     }
-
 
     @Test
     fun deterministicFixtureModesCoverPartialSparseOffsetEdgeAndOverlapSemantics() {

@@ -22,10 +22,10 @@ import {
   updateSyncStatus,
   type ChartRow,
 } from './core';
+import { normalizeCivilSeries } from './measurement-correctness';
 
 interface VitalConfig {
   key: string;
-  label: string;
   type: string;
   unit: string;
   digits: number;
@@ -38,7 +38,6 @@ interface VitalConfig {
 const VITALS: VitalConfig[] = [
   {
     key: 'resting-hr',
-    label: 'Resting heart rate',
     type: 'daily-resting-heart-rate',
     unit: 'bpm',
     digits: 0,
@@ -48,7 +47,6 @@ const VITALS: VitalConfig[] = [
   },
   {
     key: 'hrv',
-    label: 'Heart rate variability',
     type: 'daily-heart-rate-variability',
     unit: 'ms',
     digits: 0,
@@ -58,7 +56,6 @@ const VITALS: VitalConfig[] = [
   },
   {
     key: 'spo2',
-    label: 'Oxygen saturation',
     type: 'daily-oxygen-saturation',
     unit: '%',
     digits: 1,
@@ -68,7 +65,6 @@ const VITALS: VitalConfig[] = [
   },
   {
     key: 'weight',
-    label: 'Weight',
     type: 'weight',
     unit: 'kg',
     digits: 1,
@@ -82,13 +78,34 @@ const VITALS: VitalConfig[] = [
 interface VitalResult {
   config: VitalConfig;
   rows: ChartRow[];
+  measuredDays: number;
   missingDays: number;
+  invalidRows: number;
+  duplicateRows: number;
+  outsideRows: number;
   totalDays: number;
   error?: string;
 }
 
-function pointValue(point: { avg?: number; sum?: number; max?: number; min?: number }): number | null {
-  return point.avg ?? point.sum ?? point.max ?? point.min ?? null;
+function vitalLabel(key: string): string {
+  switch (key) {
+    case 'resting-hr': return uiText('Resting heart rate', 'Пульс покоя');
+    case 'hrv': return uiText('Heart rate variability', 'Вариабельность пульса');
+    case 'spo2': return uiText('Oxygen saturation', 'Насыщение кислородом');
+    case 'weight': return uiText('Weight', 'Вес');
+    default: return key;
+  }
+}
+
+function coverageText(result: VitalResult): string {
+  const parts = [
+    `${result.measuredDays}/${result.totalDays} ${uiText('measured', 'измерено')}`,
+    `${result.missingDays} ${uiText('missing', 'отсутствует')}`,
+  ];
+  if (result.invalidRows) parts.push(`${result.invalidRows} ${uiText('invalid rows', 'ошибочных строк')}`);
+  if (result.duplicateRows) parts.push(`${result.duplicateRows} ${uiText('duplicate rows', 'повторных строк')}`);
+  if (result.outsideRows) parts.push(`${result.outsideRows} ${uiText('outside range', 'вне диапазона')}`);
+  return parts.join(' · ');
 }
 
 export function initHealthPage(): void {
@@ -99,7 +116,8 @@ export function initHealthPage(): void {
     const result = results.get(activeKey);
     if (!result) return;
     const title = document.getElementById('health-detail-title');
-    if (title) title.textContent = result.config.label;
+    const label = vitalLabel(result.config.key);
+    if (title) title.textContent = label;
     const chartCard = document.getElementById(`chart-card-${result.config.chartId}`);
     const chartTitle = chartCard?.querySelector('h2');
     if (chartTitle) chartTitle.textContent = uiText('Trend', 'Тренд');
@@ -112,10 +130,10 @@ export function initHealthPage(): void {
     });
     const latest = [...result.rows].reverse().find((row) => row.value !== null && row.value !== undefined);
     renderSummaryList('health-detail-list', [
-      [uiText('Metric', 'Показатель'), result.config.label],
+      [uiText('Metric', 'Показатель'), label],
       [uiText('Latest value', 'Последнее значение'), latest?.value === null || latest?.value === undefined ? uiText('No data', 'Нет данных') : `${numberText(latest.value, result.config.digits)} ${result.config.unit}`],
       [uiText('Latest date', 'Последняя дата'), latest?.label ?? uiText('No data', 'Нет данных')],
-      [uiText('Missing/partial days', 'Пропущенные/частичные дни'), result.missingDays ? `${result.missingDays} ${uiText('of', 'из')} ${result.totalDays} ${uiText('days missing', 'дней отсутствует')}` : uiText('No missing days in returned series', 'Нет пропущенных дней в полученной серии')],
+      [uiText('Coverage', 'Покрытие'), coverageText(result)],
       [uiText('Interpretation', 'Интерпретация'), uiText('Measurement series only; the dashboard does not score or diagnose health.', 'Только серия измерений; дашборд не оценивает и не диагностирует здоровье.')],
     ]);
     document.querySelectorAll<HTMLButtonElement>('#health-metric-tabs button').forEach((button) => {
@@ -138,24 +156,30 @@ export function initHealthPage(): void {
       const fetched = await Promise.all(VITALS.map(async (config): Promise<VitalResult> => {
         try {
           const body = await history(config.type, days, endDate);
-          const rows = (body.points ?? []).map((point) => {
-            const raw = pointValue(point);
-            return {
-              label: dateText(point.date),
-              value: raw === null ? null : (config.transform ? config.transform(raw) : raw),
-            };
-          });
+          const coverage = normalizeCivilSeries(body.points ?? [], days, endDate);
+          const rows = coverage.rows.map((point) => ({
+            label: dateText(point.date),
+            value: point.value === null ? null : (config.transform ? config.transform(point.value) : point.value),
+          }));
           return {
             config,
             rows,
-            missingDays: Math.max(0, days - rows.length),
-            totalDays: days,
+            measuredDays: coverage.measuredDays,
+            missingDays: coverage.missingDays,
+            invalidRows: coverage.invalidRows,
+            duplicateRows: coverage.duplicateRows,
+            outsideRows: coverage.outsideRows,
+            totalDays: coverage.totalDays,
           };
         } catch (error) {
           return {
             config,
             rows: [],
+            measuredDays: 0,
             missingDays: days,
+            invalidRows: 0,
+            duplicateRows: 0,
+            outsideRows: 0,
             totalDays: days,
             error: error instanceof Error ? error.message : String(error),
           };
@@ -174,7 +198,7 @@ export function initHealthPage(): void {
             ? uiText('Metric request failed', 'Запрос показателя не удался')
             : value === null || value === undefined
               ? uiText('No measurement in selected range', 'Нет измерения в выбранном диапазоне')
-              : `${latest?.label ?? ''} · ${result.missingDays ? `${result.missingDays}/${result.totalDays} ${uiText('days missing', 'дней отсутствует')}` : uiText('complete returned series', 'полная полученная серия')}`,
+              : `${latest?.label ?? ''} · ${coverageText(result)}`,
           source,
         );
       }

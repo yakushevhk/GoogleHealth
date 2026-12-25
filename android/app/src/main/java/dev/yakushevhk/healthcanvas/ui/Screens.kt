@@ -1,5 +1,14 @@
 package dev.yakushevhk.healthcanvas.ui
 
+import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -24,19 +34,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -102,7 +112,12 @@ private fun MetricGrid(items: List<@Composable (Modifier) -> Unit>) {
 }
 
 @Composable
-fun TodayScreen(state: HealthCanvasUiState, listState: LazyListState) {
+fun TodayScreen(
+    state: HealthCanvasUiState,
+    listState: LazyListState,
+    comparisonExpansionMask: Int,
+    onComparisonExpansionMaskChange: (Int) -> Unit,
+) {
     val domain = LocalDomainColors.current
     val day = state.selectedDay
     val fixture = state.fixture
@@ -137,7 +152,7 @@ fun TodayScreen(state: HealthCanvasUiState, listState: LazyListState) {
             ))
         }
         item(key = "rangeComparison") {
-            RangeComparisonSection(state)
+            RangeComparisonSection(state, comparisonExpansionMask, onComparisonExpansionMaskChange)
         }
         item(key = "sleepStages") {
             CanvasCard {
@@ -155,7 +170,21 @@ fun TodayScreen(state: HealthCanvasUiState, listState: LazyListState) {
 }
 
 @Composable
-private fun RangeComparisonSection(state: HealthCanvasUiState) {
+private fun rememberReducedMotion(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        val transition = Settings.Global.getFloat(context.contentResolver, Settings.Global.TRANSITION_ANIMATION_SCALE, 1f)
+        val animator = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        transition == 0f || animator == 0f
+    }
+}
+
+@Composable
+private fun RangeComparisonSection(
+    state: HealthCanvasUiState,
+    expansionMask: Int,
+    onExpansionMaskChange: (Int) -> Unit,
+) {
     val fixture = state.fixture ?: return
     val source = fixture.source.label
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -169,6 +198,8 @@ private fun RangeComparisonSection(state: HealthCanvasUiState) {
             metric = ComparisonMetric.STEPS,
             state = state,
             source = source,
+            expansionMask = expansionMask,
+            onExpansionMaskChange = onExpansionMaskChange,
         )
         ComparisonMetricCard(
             tag = "comparisonSLEEP_DURATION",
@@ -176,6 +207,8 @@ private fun RangeComparisonSection(state: HealthCanvasUiState) {
             metric = ComparisonMetric.SLEEP_DURATION,
             state = state,
             source = source,
+            expansionMask = expansionMask,
+            onExpansionMaskChange = onExpansionMaskChange,
         )
         ComparisonMetricCard(
             tag = "comparisonRESTING_HR",
@@ -183,8 +216,20 @@ private fun RangeComparisonSection(state: HealthCanvasUiState) {
             metric = ComparisonMetric.RESTING_HR,
             state = state,
             source = source,
+            expansionMask = expansionMask,
+            onExpansionMaskChange = onExpansionMaskChange,
         )
     }
+}
+
+private fun comparisonExpansionBit(metric: ComparisonMetric, windowDays: Int): Int {
+    val windowIndex = when (windowDays) {
+        2 -> 0
+        7 -> 1
+        30 -> 2
+        else -> 3
+    }
+    return 1 shl (metric.ordinal * 4 + windowIndex)
 }
 
 @Composable
@@ -194,15 +239,29 @@ private fun ComparisonMetricCard(
     metric: ComparisonMetric,
     state: HealthCanvasUiState,
     source: String,
+    expansionMask: Int,
+    onExpansionMaskChange: (Int) -> Unit,
 ) {
     val fixture = state.fixture ?: return
     val comparisons = remember(fixture, state.selectedDate, metric) {
         metricComparisons(fixture, state.selectedDate, metric)
     }
+    val largeText = LocalConfiguration.current.fontScale >= 1.5f
+    val reducedMotion = rememberReducedMotion()
+    val enter = if (reducedMotion) {
+        EnterTransition.None
+    } else {
+        expandVertically(animationSpec = tween(150)) + fadeIn(animationSpec = tween(150))
+    }
+    val exit = if (reducedMotion) {
+        ExitTransition.None
+    } else {
+        shrinkVertically(animationSpec = tween(150)) + fadeOut(animationSpec = tween(150))
+    }
     CanvasCard(Modifier.fillMaxWidth().testTag(tag)) {
         Text(label, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         Text(stringResource(R.string.comparison_source_named, source), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-        comparisons.forEach { comparison ->
+        comparisons.forEachIndexed { index, comparison ->
             val windowLabel = when (comparison.windowDays) {
                 2 -> stringResource(R.string.comparison_two_days)
                 7 -> stringResource(R.string.day_count_week)
@@ -216,7 +275,7 @@ private fun ComparisonMetricCard(
                     ComparisonMetric.RESTING_HR -> "${numberText(average, 0)} ${stringResource(R.string.bpm)}"
                 }
             } ?: stringResource(R.string.comparison_no_measured_value)
-            val coverage = stringResource(
+            val exactCoverage = stringResource(
                 R.string.comparison_coverage_exact,
                 comparison.measuredCount,
                 comparison.totalDayCount,
@@ -225,17 +284,94 @@ private fun ComparisonMetricCard(
                 comparison.outsideCoverageCount,
                 comparison.invalidCount,
             )
-            Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                if (LocalConfiguration.current.fontScale >= 1.5f) {
-                    Text(windowLabel, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(value, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                } else {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(windowLabel, Modifier.weight(0.38f), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(value, Modifier.weight(0.62f), fontWeight = FontWeight.SemiBold, fontSize = 15.sp, textAlign = TextAlign.End)
+            val issues = buildList {
+                if (comparison.missingValueCount > 0) add(stringResource(R.string.comparison_absent_inline, comparison.missingValueCount))
+                if (comparison.missingDayCount > 0) add(stringResource(R.string.comparison_gap_inline, comparison.missingDayCount))
+                if (comparison.outsideCoverageCount > 0) add(stringResource(R.string.comparison_outside_inline, comparison.outsideCoverageCount))
+                if (comparison.invalidCount > 0) add(stringResource(R.string.comparison_invalid_inline, comparison.invalidCount))
+            }
+            key(tag, comparison.windowDays) {
+                val expansionBit = comparisonExpansionBit(metric, comparison.windowDays)
+                val expanded = (expansionMask and expansionBit) != 0
+                if (index > 0) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(top = 9.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                }
+                Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    val badge: @Composable () -> Unit = {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                        ) {
+                            Text(
+                                stringResource(R.string.comparison_recorded_badge, comparison.measuredCount, comparison.totalDayCount),
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
+                    if (largeText) {
+                        Text(windowLabel, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(value, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                        Spacer(Modifier.height(4.dp))
+                        badge()
+                    } else {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(windowLabel, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(value, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            badge()
+                        }
+                    }
+                    if (issues.isNotEmpty()) {
+                        Text(
+                            issues.joinToString(" · "),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                    val detailsAction = stringResource(if (expanded) R.string.hide_exact_values else R.string.show_exact_values)
+                    val detailsState = stringResource(if (expanded) R.string.details_expanded else R.string.details_collapsed)
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("comparisonDetailsToggle${metric.name}${comparison.windowDays}")
+                            .selectable(
+                                selected = expanded,
+                                enabled = true,
+                                role = Role.Button,
+                                onClick = { onExpansionMaskChange(expansionMask xor expansionBit) },
+                            )
+                            .semantics {
+                                contentDescription = "$detailsAction. $exactCoverage"
+                                stateDescription = detailsState
+                            }
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(detailsAction, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    }
+                    AnimatedVisibility(visible = expanded, enter = enter, exit = exit) {
+                        Text(
+                            exactCoverage,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 4.dp)
+                                .testTag("comparisonExact${metric.name}${comparison.windowDays}")
+                                .semantics(mergeDescendants = true) {},
+                        )
                     }
                 }
-                Text(coverage, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
         }
     }
@@ -436,7 +572,9 @@ private fun WorkoutListItem(
 fun SleepScreen(state: HealthCanvasUiState, listState: LazyListState, onRange: (RangeDays) -> Unit) {
     val domain = LocalDomainColors.current
     val sessions = sleepSessionsInRange(state.rangedDays)
-    val latest = sessions.lastOrNull()
+    val daysThroughSelection = state.fixture?.days?.filter { it.date <= state.selectedDate } ?: state.rangedDays
+    val latestEntry = daysThroughSelection.lastOrNull { it.sleep != null }
+    val latest = latestEntry?.sleep
     ScreenLazyColumn(listState, Modifier.testTag("sleepScreen")) {
         item(key = "title") { PageTitle(stringResource(R.string.tab_sleep), stringResource(R.string.sleep_subtitle)) }
         item(key = "range") { RangeSelector(state.range, onRange) }
@@ -447,6 +585,12 @@ fun SleepScreen(state: HealthCanvasUiState, listState: LazyListState, onRange: (
                     Text(if (latest == null) stringResource(R.string.no_data) else minutesText(latest.minutesAsleep), color = domain.onSleep, fontSize = 31.sp, fontWeight = FontWeight.SemiBold)
                     Text("${minutesText(latest?.minutesInSleepPeriod)} ${stringResource(R.string.in_sleep_period)} · ${stringResource(R.string.not_quality_score)}", color = domain.onSleep, fontSize = 12.sp)
                 }
+                val recordedNightNote = when {
+                    latestEntry == null -> stringResource(R.string.selected_day_sleep_missing)
+                    state.selectedDay?.sleep == null -> stringResource(R.string.selected_day_sleep_missing_showing, dateText(latestEntry.date))
+                    else -> stringResource(R.string.recorded_night_label, dateText(latestEntry.date))
+                }
+                Text(recordedNightNote, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                 val awakeAggregate = latest?.awakeMinutesAggregate
                 val awakeStageCount = awakeAggregate?.let { it.presentCount + it.missingCount + it.invalidCount } ?: 0
                 val awakeMeta = when {
@@ -457,7 +601,7 @@ fun SleepScreen(state: HealthCanvasUiState, listState: LazyListState, onRange: (
                 }
                 AdaptiveMetricPair(
                     first = { modifier ->
-                        MetricTile(stringResource(R.string.bedtime), timeText(latest?.startTime, latest?.startUtcOffset), null, stringResource(R.string.latest_date), modifier)
+                        MetricTile(stringResource(R.string.bedtime), timeText(latest?.startTime, latest?.startUtcOffset), null, latestEntry?.date?.let { stringResource(R.string.recorded_night_label, dateText(it)) } ?: stringResource(R.string.no_data), modifier)
                     },
                     second = { modifier ->
                         MetricTile(stringResource(R.string.awake), awakeAggregate?.total?.let(::minutesText) ?: stringResource(R.string.no_data), null, awakeMeta, modifier)
@@ -484,10 +628,15 @@ fun SleepScreen(state: HealthCanvasUiState, listState: LazyListState, onRange: (
 }
 
 @Composable
-fun HealthScreen(state: HealthCanvasUiState, listState: LazyListState, onRange: (RangeDays) -> Unit) {
+fun HealthScreen(
+    state: HealthCanvasUiState,
+    listState: LazyListState,
+    onRange: (RangeDays) -> Unit,
+    selectedMetric: String,
+    onSelectMetric: (String) -> Unit,
+) {
     val domain = LocalDomainColors.current
-    var selectedMetric by rememberSaveable { mutableStateOf(VitalMetric.RESTING_HR.name) }
-    val metric = VitalMetric.valueOf(selectedMetric)
+    val metric = runCatching { VitalMetric.valueOf(selectedMetric) }.getOrDefault(VitalMetric.RESTING_HR)
     val points = vitalSeries(state.rangedDays, metric)
     val latest = points.lastOrNull { it.value != null }
     val unit = when (metric) {
@@ -505,12 +654,12 @@ fun HealthScreen(state: HealthCanvasUiState, listState: LazyListState, onRange: 
         item(key = "range") { RangeSelector(state.range, onRange) }
         item(key = "metrics") {
             MetricGrid(listOf(
-                { m -> VitalCard(m, stringResource(R.string.resting_hr), state.selectedDay?.restingHeartRateBpm?.toDouble(), stringResource(R.string.bpm), VitalMetric.RESTING_HR == metric, digits = 0) { selectedMetric = VitalMetric.RESTING_HR.name } },
-                { m -> VitalCard(m, stringResource(R.string.hrv), state.selectedDay?.hrvRmssdMs?.toDouble(), stringResource(R.string.unit_ms), VitalMetric.HRV == metric, digits = 0) { selectedMetric = VitalMetric.HRV.name } },
-                { m -> VitalCard(m, stringResource(R.string.spo2), state.selectedDay?.oxygenSaturationPercent, "%", VitalMetric.SPO2 == metric, digits = 1) { selectedMetric = VitalMetric.SPO2.name } },
+                { m -> VitalCard(m, "vitalRestingHR", stringResource(R.string.resting_hr), state.selectedDay?.restingHeartRateBpm?.toDouble(), stringResource(R.string.bpm), VitalMetric.RESTING_HR == metric, digits = 0) { onSelectMetric(VitalMetric.RESTING_HR.name) } },
+                { m -> VitalCard(m, "vitalHRV", stringResource(R.string.hrv), state.selectedDay?.hrvRmssdMs?.toDouble(), stringResource(R.string.unit_ms), VitalMetric.HRV == metric, digits = 0) { onSelectMetric(VitalMetric.HRV.name) } },
+                { m -> VitalCard(m, "vitalSpO2", stringResource(R.string.spo2), state.selectedDay?.oxygenSaturationPercent, "%", VitalMetric.SPO2 == metric, digits = 1) { onSelectMetric(VitalMetric.SPO2.name) } },
                 { m ->
                     val weightValue = state.selectedDay?.weightKilograms?.let { if (state.units == UnitSystem.IMPERIAL) it * 2.2046226218 else it }
-                    VitalCard(m, stringResource(R.string.weight), weightValue, weightText(state.selectedDay?.weightKilograms, state.units)?.second, VitalMetric.WEIGHT == metric, digits = 1) { selectedMetric = VitalMetric.WEIGHT.name }
+                    VitalCard(m, "vitalWeight", stringResource(R.string.weight), weightValue, weightText(state.selectedDay?.weightKilograms, state.units)?.second, VitalMetric.WEIGHT == metric, digits = 1) { onSelectMetric(VitalMetric.WEIGHT.name) }
                 },
             ))
         }
@@ -547,12 +696,13 @@ fun HealthScreen(state: HealthCanvasUiState, listState: LazyListState, onRange: 
 }
 
 @Composable
-private fun VitalCard(modifier: Modifier, label: String, value: Double?, unit: String?, selected: Boolean, digits: Int, onClick: () -> Unit) {
-    CanvasCard(modifier = modifier.testTag("vital$label"), containerColor = if (selected) LocalDomainColors.current.vitals else MaterialTheme.colorScheme.surface) {
+private fun VitalCard(modifier: Modifier, tag: String, label: String, value: Double?, unit: String?, selected: Boolean, digits: Int, onClick: () -> Unit) {
+    CanvasCard(modifier = modifier, containerColor = if (selected) LocalDomainColors.current.vitals else MaterialTheme.colorScheme.surface) {
         Box(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
+                .testTag(tag)
                 .selectable(selected = selected, enabled = true, role = Role.Button, onClick = onClick),
         ) {
             Column(Modifier.fillMaxWidth()) {
