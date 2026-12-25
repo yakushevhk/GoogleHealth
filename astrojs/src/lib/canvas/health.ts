@@ -99,6 +99,18 @@ function vitalLabel(key: string): string {
   }
 }
 
+function unavailableText(result: VitalResult): string {
+  if (result.conflictRows) return uiText('Conflicting source rows in selected range', 'Конфликтующие строки источника в выбранном диапазоне');
+  if (result.invalidRows) return uiText('Invalid source rows in selected range', 'Ошибочные строки источника в выбранном диапазоне');
+  return uiText('No measurement in selected range', 'Нет измерения в выбранном диапазоне');
+}
+
+function chartEmptyText(result: VitalResult): string | undefined {
+  if (result.conflictRows) return uiText('No displayable measurements because source rows conflict in this range', 'Нет отображаемых измерений: строки источника конфликтуют в этом диапазоне');
+  if (result.invalidRows) return uiText('No displayable measurements because source rows are invalid in this range', 'Нет отображаемых измерений: строки источника ошибочны в этом диапазоне');
+  return undefined;
+}
+
 function coverageText(result: VitalResult): string {
   const parts = [
     `${result.measuredDays}/${result.totalDays} ${uiText('measured', 'измерено')}`,
@@ -130,6 +142,7 @@ export function initHealthPage(): void {
       unit: result.config.unit,
       color: result.config.color,
       digits: result.config.digits,
+      emptyMessage: chartEmptyText(result),
     });
     const latest = [...result.rows].reverse().find((row) => row.value !== null && row.value !== undefined);
     renderSummaryList('health-detail-list', [
@@ -163,6 +176,7 @@ export function initHealthPage(): void {
           const rows = coverage.rows.map((point) => ({
             label: dateText(point.date),
             value: point.value === null ? null : (config.transform ? config.transform(point.value) : point.value),
+            status: point.conflict ? uiText('Conflicting source rows', 'Конфликтующие строки источника') : undefined,
           }));
           return {
             config,
@@ -204,7 +218,7 @@ export function initHealthPage(): void {
           result.error
             ? uiText('Metric request failed', 'Запрос показателя не удался')
             : value === null || value === undefined
-              ? uiText('No measurement in selected range', 'Нет измерения в выбранном диапазоне')
+              ? unavailableText(result)
               : `${latest?.label ?? ''} · ${coverageText(result)}`,
           source,
         );

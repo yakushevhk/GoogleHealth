@@ -235,7 +235,36 @@ function exerciseSessions(endDay, count) {
     });
 }
 
-function historyResponse(url) {
+const UX_VITAL_TYPES = new Set(['daily-resting-heart-rate', 'daily-heart-rate-variability', 'daily-oxygen-saturation', 'weight']);
+
+function uxScenarioPoints(type, days, scenario) {
+  if (!UX_VITAL_TYPES.has(type)) return null;
+  if (scenario === 'empty') return [];
+  if (scenario === 'conflict') {
+    return days.flatMap((day, index) => index === days.length - 1
+      ? [{ date: day, avg: 70 }, { date: day, avg: 90 }]
+      : [{ date: day, avg: null }]);
+  }
+  if (scenario === 'zero-missing') {
+    return days.map((day, index) => {
+      if (index % 4 === 0) return { date: day, avg: 0 };
+      if (index % 4 === 2) return seriesPoint(type, day, index);
+      return { date: day, avg: null };
+    });
+  }
+  if (scenario === 'one-point') {
+    return days.map((day, index) => index === days.length - 1 ? seriesPoint(type, day, index) : { date: day, avg: null });
+  }
+  if (scenario === 'sparse-multi') {
+    return days.map((day, index) => {
+      if (index % 9 === 0 || index % 9 === 1 || index % 9 === 5 || index % 9 === 6) return seriesPoint(type, day, index);
+      return { date: day, avg: null };
+    });
+  }
+  return null;
+}
+
+function historyResponse(url, scenario = 'normal') {
   const type = url.searchParams.get('type') ?? '';
   const endDay = url.searchParams.get('endDate') ?? url.searchParams.get('date') ?? today();
   const explicitStart = url.searchParams.get('startDate') ?? url.searchParams.get('start');
@@ -255,7 +284,7 @@ function historyResponse(url) {
     days: days.length,
     startDate: startDay,
     endDate: endDay,
-    points: days.map((day, index) => seriesPoint(type, day, index)),
+    points: uxScenarioPoints(type, days, scenario) ?? days.map((day, index) => seriesPoint(type, day, index)),
   };
 }
 
@@ -425,11 +454,11 @@ function readinessResponse() {
   };
 }
 
-function mockApi(rawUrl) {
+function mockApi(rawUrl, scenario = 'normal') {
   const url = new URL(rawUrl);
   const pathName = url.pathname;
   const day = url.searchParams.get('endDate') ?? url.searchParams.get('date') ?? today();
-  if (pathName === '/api/history') return historyResponse(url);
+  if (pathName === '/api/history') return historyResponse(url, scenario);
   if (pathName === '/api/intraday') return intradayResponse(url);
   if (pathName === '/api/samples') {
     const type = url.searchParams.get('type') ?? '';
@@ -521,6 +550,19 @@ async function closeTab(id) {
   await fetch(`${cdpUrl}/json/close/${id}`).catch(() => undefined);
 }
 
+async function pressTab(cdp) {
+  for (const type of ['keyDown', 'keyUp']) {
+    await cdp.send('Input.dispatchKeyEvent', {
+      type,
+      key: 'Tab',
+      code: 'Tab',
+      windowsVirtualKeyCode: 9,
+      nativeVirtualKeyCode: 9,
+    });
+  }
+  await new Promise((resolve) => setTimeout(resolve, 35));
+}
+
 async function capture(page, file, viewport, actions = '') {
   const target = await createTab();
   const cdp = new Cdp(target.webSocketDebuggerUrl);
@@ -545,7 +587,7 @@ async function capture(page, file, viewport, actions = '') {
         await cdp.send('Fetch.continueRequest', { requestId: params.requestId });
         return;
       }
-      const body = mockApi(params.request.url);
+      const body = mockApi(params.request.url, viewport.scenario);
       await cdp.send('Fetch.fulfillRequest', {
         requestId: params.requestId,
         responseCode: 200,
@@ -619,6 +661,85 @@ async function capture(page, file, viewport, actions = '') {
   if ((accessibilityState.unlabeled ?? []).length > 0) browserIssues.push(`unlabeled controls: ${accessibilityState.unlabeled.join(', ')}`);
   if ((accessibilityState.badTabIndex ?? 0) > 0) browserIssues.push(`positive tabindex count: ${accessibilityState.badTabIndex}`);
 
+  let uxAudit = null;
+  if (viewport.uxAudit) {
+    const auditExpression = `JSON.stringify((() => {
+      const chart = document.getElementById('chart-health-detail-chart');
+      const details = document.getElementById('chart-data-health-detail-chart');
+      if (details && !details.hidden) details.open = true;
+      const points = [...(chart?.querySelectorAll('.chart-point') ?? [])];
+      const path = chart?.querySelector('.chart-line');
+      const tableRows = [...(details?.querySelectorAll('tbody tr') ?? [])].map((row) => row.innerText);
+      return {
+        chartAria: chart?.getAttribute('aria-label') ?? '',
+        emptyText: chart?.querySelector('.chart-empty')?.innerText ?? '',
+        pointCount: points.length,
+        pointLabels: points.map((point) => point.getAttribute('aria-label') ?? ''),
+        pointCx: points.map((point) => Number(point.getAttribute('cx'))),
+        pathSegments: (path?.getAttribute('d')?.match(/M/g) ?? []).length,
+        xLabels: [...(chart?.querySelectorAll('.chart-axis-label') ?? [])].map((label) => label.textContent ?? ''),
+        detailsHidden: details?.hidden ?? true,
+        tableRows,
+        coverageText: document.getElementById('health-detail-list')?.innerText ?? '',
+        exactOutput: document.querySelector('.chart-exact-value')?.textContent ?? '',
+        unitChip: document.querySelector('#chart-card-health-detail-chart .unit-chip')?.textContent?.trim() ?? '',
+        firstPointTitle: chart?.querySelector('.chart-point title')?.textContent?.trim() ?? '',
+        missingValueFontSizes: [...document.querySelectorAll('.metric-value[data-state="missing"]')].map((el) => Number.parseFloat(getComputedStyle(el).fontSize) || 0),
+      };
+    })())`;
+    const initial = await cdp.send('Runtime.evaluate', { expression: auditExpression, returnByValue: true });
+    uxAudit = JSON.parse(initial.result?.value ?? '{}');
+    uxAudit.keyboardFocusPoint = false;
+    uxAudit.focusExactOutput = '';
+    uxAudit.focusStrokeWidth = 0;
+    uxAudit.focusStroke = '';
+    uxAudit.surfaceColor = '';
+    uxAudit.focusAria = '';
+    uxAudit.hoverExactOutput = '';
+    if ((uxAudit.pointCount ?? 0) > 0) {
+      const hover = await cdp.send('Runtime.evaluate', {
+        expression: `(() => { const point = document.querySelector('#chart-health-detail-chart .chart-point'); point?.dispatchEvent(new MouseEvent('mouseenter', { cancelable: true, view: window })); return document.querySelector('.chart-exact-value')?.textContent ?? ''; })()`,
+        returnByValue: true,
+      });
+      uxAudit.hoverExactOutput = hover.result?.value ?? '';
+      for (let attempt = 0; attempt < 90 && !uxAudit.keyboardFocusPoint; attempt += 1) {
+        await pressTab(cdp);
+        const focus = await cdp.send('Runtime.evaluate', {
+          expression: `JSON.stringify((() => {
+            const active = document.activeElement;
+            const isPoint = active?.classList?.contains('chart-point') ?? false;
+            const style = isPoint ? getComputedStyle(active) : null;
+            return {
+              isPoint,
+              exact: document.querySelector('.chart-exact-value')?.textContent ?? '',
+              strokeWidth: style ? Number.parseFloat(style.strokeWidth) || 0 : 0,
+              stroke: style?.stroke ?? '',
+              surface: (() => {
+                const probe = document.createElement('span');
+                probe.style.color = 'var(--surface)';
+                document.body.appendChild(probe);
+                const color = getComputedStyle(probe).color;
+                probe.remove();
+                return color;
+              })(),
+              aria: isPoint ? active.getAttribute('aria-label') ?? '' : '',
+            };
+          })())`,
+          returnByValue: true,
+        });
+        const focusState = JSON.parse(focus.result?.value ?? '{}');
+        if (focusState.isPoint) {
+          uxAudit.keyboardFocusPoint = true;
+          uxAudit.focusExactOutput = focusState.exact ?? '';
+          uxAudit.focusStrokeWidth = focusState.strokeWidth ?? 0;
+          uxAudit.focusStroke = focusState.stroke ?? '';
+          uxAudit.surfaceColor = focusState.surface ?? '';
+          uxAudit.focusAria = focusState.aria ?? '';
+        }
+      }
+    }
+  }
+
   const shot = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
   writeFileSync(path.join(outDir, file), Buffer.from(shot.data, 'base64'));
   cdp.close();
@@ -627,6 +748,7 @@ async function capture(page, file, viewport, actions = '') {
     throw new Error(`${file}: browser smoke failed\n${browserIssues.join('\n')}`);
   }
   console.log(`captured ${file}`);
+  return { file, scenario: viewport.scenario ?? 'normal', width: viewport.width, theme: viewport.theme ?? 'light', uxAudit };
 }
 
 mkdirSync(outDir, { recursive: true });
@@ -680,7 +802,98 @@ if (process.env.CANVAS_CORRECTNESS) {
   }
 }
 
+if (process.env.CANVAS_UX_MATRIX) {
+  captures = [];
+  const scenarios = ['empty', 'conflict', 'zero-missing', 'one-point', 'sparse-multi'];
+  const widths = [
+    ['320', { width: 320, height: 900, mobile: true }],
+    ['360', { width: 360, height: 940, mobile: true }],
+    ['390', { width: 390, height: 1000, mobile: true }],
+    ['1440', { width: 1440, height: 1100, mobile: false }],
+  ];
+  for (const scenario of scenarios) {
+    for (const [widthName, viewport] of widths) {
+      for (const theme of ['light', 'dark']) {
+        const actions = [
+          viewport.mobile ? "document.documentElement.style.fontSize='20px'" : '',
+          scenario === 'sparse-multi' ? "document.querySelector('#health-range [data-days=\"30\"]')?.click()" : '',
+        ].filter(Boolean).join(';');
+        captures.push([
+          '/health',
+          `ux-${scenario}-${widthName}-${theme}.png`,
+          { ...viewport, theme, scenario, uxAudit: true, lang: 'en' },
+          actions,
+        ]);
+      }
+    }
+  }
+}
+
+function evaluateUxResult(result) {
+  const audit = result.uxAudit ?? {};
+  const failures = [];
+  const tableText = (audit.tableRows ?? []).join('\n').toLowerCase();
+  const emptyText = String(audit.emptyText ?? '').toLowerCase();
+  const coverage = String(audit.coverageText ?? '').toLowerCase();
+  const exact = String(audit.focusExactOutput ?? '');
+  if (audit.unitChip !== 'bpm') failures.push('unit chip is not bpm');
+  if (!String(audit.chartAria ?? '').includes('bpm')) failures.push('chart aria does not include unit');
+  if ((audit.pointCount ?? 0) > 0) {
+    if (!audit.keyboardFocusPoint) failures.push('keyboard focus did not reach a chart point');
+    if (!exact.includes('bpm') || !exact.includes(':')) failures.push('focused exact value lacks date/unit');
+    if ((audit.focusStrokeWidth ?? 0) < 2 || audit.focusStroke === audit.surfaceColor) failures.push('keyboard focus ring is not visible');
+    if (!(audit.hoverExactOutput ?? '').includes(audit.unitChip ?? '\u0000')) failures.push('hover exact value lacks unit');
+    if ((audit.firstPointTitle ?? '') !== (audit.hoverExactOutput ?? '')) failures.push('hover tooltip title differs from exact output');
+    if ((audit.focusAria ?? '') !== (audit.focusExactOutput ?? '')) failures.push('point accessible name differs from exact output');
+  }
+  if (result.scenario === 'empty') {
+    if (audit.pointCount !== 0) failures.push('empty scenario rendered points');
+    if (!emptyText.includes('no measurements')) failures.push('empty scenario lacks explicit empty copy');
+    if (Math.max(...(audit.missingValueFontSizes ?? [0])) > 21) failures.push('empty metric value typography is oversized');
+  }
+  if (result.scenario === 'conflict') {
+    if (audit.pointCount !== 0) failures.push('conflict-only scenario rendered points');
+    if (!coverage.includes('conflicting rows')) failures.push('conflict coverage missing');
+    if (!emptyText.includes('conflict')) failures.push('conflict empty state is indistinguishable from missing');
+    if (Math.max(...(audit.missingValueFontSizes ?? [0])) > 21) failures.push('conflict metric value typography is oversized');
+  }
+  if (result.scenario === 'zero-missing') {
+    if (!tableText.includes('0')) failures.push('true zero missing from exact table');
+    if (!tableText.includes('no data')) failures.push('missing rows missing from exact table');
+    if ((audit.pathSegments ?? 0) < 1) failures.push('missing-aware path absent');
+  }
+  if (result.scenario === 'one-point') {
+    if (audit.pointCount !== 1) failures.push('one-point scenario did not render exactly one point');
+    if (!tableText.includes('no data')) failures.push('one-point exact table omits missing calendar days');
+    if ((audit.tableRows ?? []).length !== 7) failures.push('one-point exact table does not cover the full week');
+    if (!String(audit.chartAria ?? '').includes('6 missing')) failures.push('one-point chart aria omits missing-day count');
+    const expectedRightX = result.width >= 1000 ? 624 : 364;
+    if (Math.abs((audit.pointCx?.[0] ?? 0) - expectedRightX) > 2) failures.push('one-point latest measurement is not positioned at the latest date');
+  }
+  if (result.scenario === 'sparse-multi') {
+    if ((audit.pathSegments ?? 0) < 2) failures.push('multi-period sparse series does not break at gaps');
+    if (!tableText.includes('no data')) failures.push('multi-period exact table omits missing calendar days');
+    if ((audit.tableRows ?? []).length !== 30) failures.push('multi-period exact table does not cover the full month');
+    if (!String(audit.chartAria ?? '').includes('16 missing')) failures.push('multi-period chart aria omits missing-day count');
+  }
+  return failures;
+}
+
 const concurrency = Math.max(1, Number(process.env.CAPTURE_CONCURRENCY ?? 1) || 1);
+const results = [];
 for (let index = 0; index < captures.length; index += concurrency) {
-  await Promise.all(captures.slice(index, index + concurrency).map(([page, file, viewport, actions]) => capture(page, file, viewport, actions)));
+  results.push(...await Promise.all(captures.slice(index, index + concurrency).map(([page, file, viewport, actions]) => capture(page, file, viewport, actions))));
+}
+
+if (process.env.CANVAS_UX_MATRIX) {
+  const matrix = results.map((result) => ({ ...result, failures: evaluateUxResult(result) }));
+  const passed = matrix.filter((result) => result.failures.length === 0).length;
+  writeFileSync(path.join(outDir, 'ux-matrix.json'), `${JSON.stringify({ passed, total: matrix.length, results: matrix }, null, 2)}\n`);
+  console.log(`UX matrix ${passed}/${matrix.length} passed`);
+  if (passed !== matrix.length) {
+    for (const result of matrix.filter((entry) => entry.failures.length > 0).slice(0, 12)) {
+      console.log(`${result.file}: ${result.failures.join('; ')}`);
+    }
+    process.exitCode = 1;
+  }
 }

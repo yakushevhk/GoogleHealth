@@ -103,9 +103,9 @@ describe('inclusive civil series normalization', () => {
     ], 1, '2026-01-01');
 
     for (const coverage of [forward, reversed]) {
-      expect(coverage.rows).toEqual([{ date: '2026-01-01', value: null }]);
+      expect(coverage.rows).toEqual([{ date: '2026-01-01', value: null, conflict: true }]);
       expect(coverage.measuredDays).toBe(0);
-      expect(coverage.missingDays).toBe(1);
+      expect(coverage.missingDays).toBe(0);
       expect(coverage.duplicateRows).toBe(1);
       expect(coverage.conflictRows).toBe(2);
       expect(coverage.conflictDays).toBe(1);
