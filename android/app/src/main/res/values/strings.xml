@@ -157,5 +157,15 @@
     <string name="comparison_two_days">2 days</string>
     <string name="comparison_source_named">Source: %1$s</string>
     <string name="comparison_coverage_exact">%1$d/%2$d measured · %3$d absent values · %4$d gap days · %5$d outside · %6$d invalid</string>
+    <string name="details_expanded">Expanded</string>
+    <string name="details_collapsed">Collapsed</string>
     <string name="comparison_no_measured_value">No measured value</string>
+    <string name="comparison_recorded_badge">%1$d/%2$d recorded</string>
+    <string name="comparison_absent_inline">%1$d absent</string>
+    <string name="comparison_gap_inline">%1$d gap days</string>
+    <string name="comparison_outside_inline">%1$d outside</string>
+    <string name="comparison_invalid_inline">%1$d invalid</string>
+    <string name="recorded_night_label">Recorded night: %1$s</string>
+    <string name="selected_day_sleep_missing_showing">No sleep recorded for the selected day · showing %1$s</string>
+    <string name="selected_day_sleep_missing">No sleep recorded for the selected day</string>
 </resources>

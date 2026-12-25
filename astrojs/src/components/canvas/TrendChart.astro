@@ -7,15 +7,16 @@ interface Props {
   unit: string;
   domain?: 'activity' | 'sleep' | 'vitals' | 'fitness' | 'neutral';
   note?: string;
+  noteKey?: string;
 }
-const { id, title, titleKey = '', unit, domain = 'neutral', note = '' } = Astro.props;
+const { id, title, titleKey = '', unit, domain = 'neutral', note = '', noteKey = '' } = Astro.props;
 ---
 
 <section class:list={['health-card', 'trend-card', `domain-${domain}`]} id={`chart-card-${id}`}>
   <div class="section-heading">
     <div>
       <h2 data-i18n={titleKey || undefined}>{title}</h2>
-      {note && <p>{note}</p>}
+      {note && <p data-i18n={noteKey || undefined}>{note}</p>}
     </div>
     <span class="unit-chip">{unit}</span>
   </div>

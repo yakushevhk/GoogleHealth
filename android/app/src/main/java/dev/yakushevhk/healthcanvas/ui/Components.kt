@@ -82,9 +82,21 @@ import dev.yakushevhk.healthcanvas.data.coverageCounts
 import dev.yakushevhk.healthcanvas.data.parseDateTimeMillis
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
+import java.time.ZoneId
 import kotlin.math.max
 import kotlin.math.min
+
+/** Android DatePicker accepts millis in the device/default-zone civil calendar,
+ * not UTC-midnight instants. The max value is the inclusive end of the civil day
+ * so DST-shortened or UTC-offset date ends cannot expose an out-of-range day. */
+fun datePickerCivilStartMillis(date: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Long =
+    date.atStartOfDay(zone).toInstant().toEpochMilli()
+
+fun datePickerCivilEndMillis(date: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Long =
+    date.plusDays(1).atStartOfDay(zone).toInstant().minusMillis(1).toEpochMilli()
+
+fun civilDateWithinBounds(candidate: LocalDate, minDate: LocalDate?, maxDate: LocalDate?): Boolean =
+    (minDate == null || !candidate.isBefore(minDate)) && (maxDate == null || !candidate.isAfter(maxDate))
 
 @Composable
 fun CanvasCard(
@@ -157,12 +169,11 @@ fun DateController(
                 val parsed = parsedDate ?: LocalDate.now()
                 val dialog = DatePickerDialog(context, { _, year, month, day ->
                     val candidate = LocalDate.of(year, month + 1, day).toString()
-                    val valid = (parsedMin == null || !LocalDate.parse(candidate).isBefore(parsedMin)) &&
-                        (parsedMax == null || !LocalDate.parse(candidate).isAfter(parsedMax))
+                    val valid = civilDateWithinBounds(LocalDate.parse(candidate), parsedMin, parsedMax)
                     if (valid) onSelect(candidate)
                 }, parsed.year, parsed.monthValue - 1, parsed.dayOfMonth)
-                parsedMin?.let { dialog.datePicker.minDate = it.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli() }
-                parsedMax?.let { dialog.datePicker.maxDate = it.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli() }
+                parsedMin?.let { dialog.datePicker.minDate = datePickerCivilStartMillis(it) }
+                parsedMax?.let { dialog.datePicker.maxDate = datePickerCivilEndMillis(it) }
                 dialog.show()
             },
             modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("datePicker"),
@@ -851,7 +862,6 @@ fun HypnogramTable(session: SleepSession?, modifier: Modifier = Modifier) {
         }
     }
 }
-
 
 @Composable
 fun exactStageLabel(type: String): String = when (type.uppercase()) {

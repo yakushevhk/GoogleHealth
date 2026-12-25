@@ -568,13 +568,16 @@ async function capture(page, file, viewport, actions = '') {
   // therefore this capture-only patch makes the browser OAuth guard report
   // configured. It never changes the server or real user behavior.
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
-    source: "try{window.localStorage.setItem('gh:lang','en');window.__ghCls=0;new PerformanceObserver((list)=>{for(const entry of list.getEntries()){if(!entry.hadRecentInput)window.__ghCls+=entry.value}}).observe({type:'layout-shift',buffered:true});const originalGetAttribute=Element.prototype.getAttribute;Element.prototype.getAttribute=function(name){if(name==='data-oauth-configured'&&this.classList?.contains('topbar'))return 'true';return originalGetAttribute.call(this,name)}}catch{}",
+    source: `try{window.localStorage.setItem('gh:lang',${JSON.stringify(viewport.lang ?? 'en')});window.__ghCls=0;new PerformanceObserver((list)=>{for(const entry of list.getEntries()){if(!entry.hadRecentInput)window.__ghCls+=entry.value}}).observe({type:'layout-shift',buffered:true});const originalGetAttribute=Element.prototype.getAttribute;Element.prototype.getAttribute=function(name){if(name==='data-oauth-configured'&&this.classList?.contains('topbar'))return 'true';return originalGetAttribute.call(this,name)}}catch{}`,
   });
   await cdp.send('Emulation.setDeviceMetricsOverride', {
     width: viewport.width,
     height: viewport.height,
     deviceScaleFactor: 1,
     mobile: viewport.mobile,
+  });
+  await cdp.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-color-scheme', value: viewport.theme ?? 'light' }],
   });
   await cdp.send('Page.navigate', { url: `${dashboardUrl}${page}` });
   await new Promise((resolve) => setTimeout(resolve, 5200));
@@ -628,7 +631,7 @@ async function capture(page, file, viewport, actions = '') {
 
 mkdirSync(outDir, { recursive: true });
 
-const captures = [
+let captures = [
   ['/', 'dashboard-overview-desktop.png', { width: 1440, height: 1100, mobile: false }, ''],
   ['/', 'dashboard-overview-mobile.png', { width: 390, height: 1000, mobile: true }, ''],
   ['/trends', 'dashboard-trends-desktop.png', { width: 1440, height: 1100, mobile: false }, "document.getElementById('run-compare-btn')?.click()"],
@@ -649,6 +652,35 @@ if (process.env.AUDIT_EXTRA) {
   );
 }
 
-for (const [page, file, viewport, actions] of captures) {
-  await capture(page, file, viewport, actions);
+if (process.env.CANVAS_CORRECTNESS) {
+  captures = [];
+  const pages = [
+    ['/', 'today'],
+    ['/sleep', 'sleep'],
+    ['/health', 'health'],
+  ];
+  const widths = [
+    ['320', { width: 320, height: 900, mobile: true }],
+    ['390', { width: 390, height: 1000, mobile: true }],
+    ['1440', { width: 1440, height: 1100, mobile: false }],
+  ];
+  for (const [page, pageName] of pages) {
+    for (const [widthName, viewport] of widths) {
+      for (const theme of ['light', 'dark']) {
+        for (const lang of (process.env.CAPTURE_LANGS ?? 'en,ru').split(',').map((value) => value.trim()).filter(Boolean)) {
+          captures.push([
+            page,
+            `canvas-correctness-${pageName}-${widthName}-${theme}-${lang}.png`,
+            { ...viewport, theme, lang },
+            '',
+          ]);
+        }
+      }
+    }
+  }
+}
+
+const concurrency = Math.max(1, Number(process.env.CAPTURE_CONCURRENCY ?? 1) || 1);
+for (let index = 0; index < captures.length; index += concurrency) {
+  await Promise.all(captures.slice(index, index + concurrency).map(([page, file, viewport, actions]) => capture(page, file, viewport, actions)));
 }

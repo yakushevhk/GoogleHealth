@@ -214,7 +214,7 @@ npm run check        # astro check (typecheck)
 Unit tests cover filter builders for all 50 data types, date edge cases
 (month boundaries, leap year), rollup response parsing, summary assembly, cache
 TTL/single-flight, settings persistence, i18n vocabulary parity, Health Canvas
-missing/zero/source-freshness rendering helpers, insights rules, exports
+missing/zero/source-freshness rendering helpers, sleep/exercise/civil-series measurement correctness, insights rules, exports
 (CSV/JSON), errors and privacy helpers. Route handlers are exercised through
 browser/mock smoke evidence rather than a full server integration suite.
 

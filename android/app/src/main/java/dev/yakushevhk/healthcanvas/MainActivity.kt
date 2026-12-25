@@ -29,7 +29,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -48,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.yakushevhk.healthcanvas.data.AppTab
 import dev.yakushevhk.healthcanvas.data.FixtureMode
+import dev.yakushevhk.healthcanvas.data.VitalMetric
 import dev.yakushevhk.healthcanvas.ui.DateController
 import dev.yakushevhk.healthcanvas.ui.DemoBadge
 import dev.yakushevhk.healthcanvas.ui.EmptyState
@@ -72,6 +72,8 @@ class MainActivity : AppCompatActivity() {
 fun HealthCanvasApp(viewModel: HealthCanvasViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.TODAY.name) }
+    var selectedVitalMetric by rememberSaveable { mutableStateOf(VitalMetric.RESTING_HR.name) }
+    var comparisonExpansionMask by rememberSaveable { mutableStateOf(0) }
     val tab = runCatching { AppTab.valueOf(selectedTab) }.getOrDefault(AppTab.TODAY)
     val todayListState = rememberLazyListState()
     val fitnessListState = rememberLazyListState()
@@ -142,14 +144,14 @@ fun HealthCanvasApp(viewModel: HealthCanvasViewModel = viewModel()) {
                                     stringResource(R.string.empty_state_body),
                                 )
                             }
-                            targetTab == AppTab.TODAY -> TodayScreen(state, todayListState)
+                            targetTab == AppTab.TODAY -> TodayScreen(state, todayListState, comparisonExpansionMask) { comparisonExpansionMask = it }
                             targetTab == AppTab.FITNESS -> FitnessScreen(state, fitnessListState, viewModel::selectRange)
                             targetTab == AppTab.SLEEP -> SleepScreen(state, sleepListState, viewModel::selectRange)
-                            targetTab == AppTab.HEALTH -> HealthScreen(state, healthListState, viewModel::selectRange)
+                            targetTab == AppTab.HEALTH -> HealthScreen(state, healthListState, viewModel::selectRange, selectedVitalMetric) { selectedVitalMetric = it }
                         }
                     }
                     Box(Modifier.weight(1f)) {
-                        key(tab) { content(tab) }
+                        content(tab)
                     }
                 }
             }

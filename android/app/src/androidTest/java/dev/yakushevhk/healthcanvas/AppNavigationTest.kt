@@ -162,6 +162,68 @@ class AppNavigationTest {
         composeRule.onNodeWithTag("dateNext").assertIsEnabled()
     }
 
+
+    @Test
+    fun vitalSelectionSurvivesTabsSettingsAndRecreation() {
+        waitTag("activityHero")
+        composeRule.onNodeWithTag("tabHEALTH").performClick()
+        waitTag("healthScreen")
+        scrollNodeIntoView("healthScreen", "vitalHRV")
+        composeRule.onNodeWithTag("vitalHRV").performClick()
+        composeRule.onNodeWithTag("vitalHRV").assertIsSelected()
+
+        composeRule.onNodeWithTag("tabTODAY").performClick()
+        waitTag("todayScreen")
+        composeRule.onNodeWithTag("tabHEALTH").performClick()
+        waitTag("healthScreen")
+        composeRule.onNodeWithTag("vitalHRV").assertIsSelected()
+
+        scrollNodeIntoView("healthScreen", "vitalSpO2")
+        composeRule.onNodeWithTag("vitalSpO2").performClick()
+        composeRule.onNodeWithTag("vitalSpO2").assertIsSelected()
+        composeRule.onNodeWithTag("settingsButton").performClick()
+        waitTag("settingsScreen")
+        composeRule.onNodeWithTag("tabHEALTH").performClick()
+        waitTag("healthScreen")
+        composeRule.onNodeWithTag("vitalSpO2").assertIsSelected()
+
+        composeRule.activityRule.scenario.recreate()
+        waitTag("healthScreen")
+        composeRule.onNodeWithTag("vitalSpO2").assertIsSelected()
+
+        composeRule.onNodeWithTag("settingsButton").performClick()
+        waitTag("settingsScreen")
+        scrollSettingsToChoice("choiceEMPTY")
+        composeRule.onNodeWithTag("choiceEMPTY").performClick()
+        scrollSettingsToChoice("choiceNORMAL")
+        composeRule.onNodeWithTag("choiceNORMAL").performClick()
+        composeRule.onNodeWithTag("tabHEALTH").performClick()
+        waitTag("healthScreen")
+        composeRule.onNodeWithTag("vitalSpO2").assertIsSelected()
+    }
+
+    @Test
+    fun sleepSummaryNamesActualRecordedNightWhenSelectedDayIsMissing() {
+        waitTag("activityHero")
+        composeRule.onNodeWithTag("settingsButton").performClick()
+        waitTag("settingsScreen")
+        scrollSettingsToChoice("choiceSPARSE")
+        composeRule.onNodeWithTag("choiceSPARSE").performClick()
+        composeRule.onNodeWithTag("tabTODAY").performClick()
+        waitTag("todayScreen")
+        repeat(4) { composeRule.onNodeWithTag("datePrevious").performClick() }
+        composeRule.onNodeWithTag("tabSLEEP").performClick()
+        waitTag("sleepScreen")
+        composeRule.onNodeWithText("No sleep recorded for the selected day · showing Dec 28, 2025", substring = true).assertIsDisplayed()
+
+        composeRule.onNodeWithTag("settingsButton").performClick()
+        waitTag("settingsScreen")
+        scrollSettingsToChoice("choiceNORMAL")
+        composeRule.onNodeWithTag("choiceNORMAL").performClick()
+        composeRule.onNodeWithTag("tabTODAY").performClick()
+        waitTag("activityHero")
+    }
+
     @Test
     fun fixtureErrorStateCanRecoverThroughSettings() {
         waitTag("activityHero")
@@ -338,7 +400,17 @@ class AppNavigationTest {
         scrollNodeIntoView("todayScreen", "comparisonRESTING_HR")
         composeRule.onNodeWithTag("comparisonRESTING_HR").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithText("0 steps", substring = true).fetchSemanticsNodes().isNotEmpty())
-        assertTrue(composeRule.onAllNodesWithText("2/2 measured · 0 absent values · 0 gap days · 0 outside · 0 invalid", substring = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(composeRule.onAllNodesWithText("2/2 recorded", substring = true).fetchSemanticsNodes().isNotEmpty())
+        scrollNodeIntoView("todayScreen", "comparisonDetailsToggleSTEPS2")
+        composeRule.onNodeWithTag("comparisonDetailsToggleSTEPS2").performClick()
+        waitTag("comparisonExactSTEPS2")
+        composeRule.onNodeWithTag("comparisonExactSTEPS2").assertTextEquals("2/2 measured · 0 absent values · 0 gap days · 0 outside · 0 invalid")
+        composeRule.onNodeWithTag("tabFITNESS").performClick()
+        waitTag("fitnessScreen")
+        composeRule.onNodeWithTag("tabTODAY").performClick()
+        waitTag("todayScreen")
+        scrollNodeIntoView("todayScreen", "comparisonSTEPS")
+        composeRule.onNodeWithTag("comparisonExactSTEPS2").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithText("No measured value", substring = true).fetchSemanticsNodes().isNotEmpty())
         assertTrue(composeRule.onAllNodesWithText("Source:", substring = true).fetchSemanticsNodes().isNotEmpty())
 

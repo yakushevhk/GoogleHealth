@@ -399,6 +399,20 @@ export function renderSparkline(id: string, rows: ChartRow[], options: { unit: s
   host.setAttribute('aria-label', `${valid.length} measurements, unit ${options.unit}`);
 }
 
+function measuredSvgTextWidth(labels: string[]): number {
+  let fallback = 0;
+  for (const label of labels) fallback = Math.max(fallback, label.length * 6.8);
+  try {
+    const context = document.createElement('canvas').getContext('2d');
+    if (!context) return fallback;
+    context.font = '11px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    const measured = Math.max(...labels.map((label) => context.measureText(label).width));
+    return measured > 0 ? measured : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export function renderSleepStages(id: string, session: SleepHistorySession | null | undefined): void {
   const host = document.getElementById(id);
   const summaryHost = document.getElementById(`${id}-summary`);
@@ -465,7 +479,9 @@ export function renderSleepStages(id: string, session: SleepHistorySession | nul
   const narrow = host.clientWidth > 0 && host.clientWidth < 430;
   const width = narrow ? 390 : 760;
   const height = narrow ? 204 : 180;
-  const left = 46;
+  const stageTypes = ['AWAKE', 'REM', 'LIGHT', 'DEEP'];
+  const measuredLabelWidth = measuredSvgTextWidth(stageTypes.map((type) => stageText(type)));
+  const left = Math.min(narrow ? 108 : 124, Math.max(46, Math.ceil(measuredLabelWidth) + 14));
   const right = 12;
   const top = 16;
   const rowHeight = 30;
@@ -478,7 +494,7 @@ export function renderSleepStages(id: string, session: SleepHistorySession | nul
     const exact = `${stageText(stage.type)} · ${timeText(new Date(stage.startMs).toISOString())}–${timeText(new Date(stage.endMs).toISOString())} · ${minutesText(minutes)}`;
     return `<rect x="${x(stage.startMs).toFixed(1)}" y="${y}" width="${Math.max(1.5, x(stage.endMs) - x(stage.startMs)).toFixed(1)}" height="22" rx="5" class="hypno-segment hypno-${cls}" tabindex="0" role="img" aria-label="${esc(exact)}"><title>${esc(exact)}</title></rect>`;
   }).join('');
-  const labels = ['AWAKE', 'REM', 'LIGHT', 'DEEP'].map((type, index) => {
+  const labels = stageTypes.map((type, index) => {
     const label = stageText(type);
     return `<text x="${left - 8}" y="${top + index * rowHeight + 15}" text-anchor="end" class="chart-axis-label">${label}</text>`;
   }).join('');

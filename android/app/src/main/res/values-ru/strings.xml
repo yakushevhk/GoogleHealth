@@ -157,5 +157,15 @@
     <string name="comparison_two_days">2 дня</string>
     <string name="comparison_source_named">Источник: %1$s</string>
     <string name="comparison_coverage_exact">%1$d/%2$d измерено · значений нет: %3$d · дней-пропусков: %4$d · вне покрытия: %5$d · ошибочно: %6$d</string>
+    <string name="details_expanded">Развернуто</string>
+    <string name="details_collapsed">Свернуто</string>
     <string name="comparison_no_measured_value">Нет измеренного значения</string>
+    <string name="comparison_recorded_badge">%1$d/%2$d записано</string>
+    <string name="comparison_absent_inline">значений нет: %1$d</string>
+    <string name="comparison_gap_inline">дней-пропусков: %1$d</string>
+    <string name="comparison_outside_inline">вне покрытия: %1$d</string>
+    <string name="comparison_invalid_inline">ошибочно: %1$d</string>
+    <string name="recorded_night_label">Записанная ночь: %1$s</string>
+    <string name="selected_day_sleep_missing_showing">За выбранный день сон не записан · показана ночь %1$s</string>
+    <string name="selected_day_sleep_missing">За выбранный день сон не записан</string>
 </resources>

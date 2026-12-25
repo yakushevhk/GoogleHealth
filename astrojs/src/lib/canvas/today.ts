@@ -25,6 +25,7 @@ import {
   uiText,
   updateSyncStatus,
 } from './core';
+import { exerciseDurationAggregate } from './measurement-correctness';
 
 function setText(selector: string, value: string): void {
   const el = document.querySelector<HTMLElement>(selector);
@@ -56,11 +57,15 @@ export function initTodayPage(): void {
       const heartAverage = deepNumber(day.heart_rate, ['beatsPerMinuteAvg', 'average', 'avg']);
       const hrv = deepNumber(day.heart_rate_variability, ['averageHeartRateVariabilityMilliseconds', 'rmssdMillis', 'avg', 'average']);
       const distanceKm = kilometers(deepNumber(day.distance, ['millimetersSum', 'millimeters']));
-      const exerciseCount = day.exercise?.length ?? 0;
-      const exerciseMinutes = Math.round((day.exercise ?? []).reduce((sum, item) => {
-        if (!item.start || !item.end) return sum;
-        return sum + Math.max(0, Date.parse(item.end) - Date.parse(item.start)) / 1000;
-      }, 0) / 60);
+      const exerciseListMeasured = Array.isArray(day.exercise);
+      const exerciseCount = exerciseListMeasured ? (day.exercise?.length ?? 0) : null;
+      const exerciseDurations = exerciseDurationAggregate(day.exercise);
+      const exerciseDurationText = exerciseDurations.minutes === null ? null : minutesText(exerciseDurations.minutes);
+      const exerciseCoverage = exerciseCount === null
+        ? uiText('Exercise list absent', 'Список тренировок отсутствует')
+        : exerciseCount === 0
+          ? uiText('Recorded exercise list: zero entries', 'Записанный список тренировок: 0 записей')
+          : `${exerciseDurations.measuredCount}/${exerciseDurations.totalCount} ${uiText('durations measured', 'длительностей измерено')}${exerciseDurations.missingCount ? ` · ${exerciseDurations.missingCount} ${uiText('missing', 'отсутствует')}` : ''}${exerciseDurations.invalidCount ? ` · ${exerciseDurations.invalidCount} ${uiText('invalid', 'ошибочно')}` : ''}`;
       const stepRows = (stepHistory.points ?? []).map((point) => ({ label: dateText(point.date), value: point.sum ?? point.avg ?? null }));
 
       setText('[data-today-source]', source);
@@ -82,7 +87,15 @@ export function initTodayPage(): void {
       setMetric('activity', activeCalories === null ? null : numberText(activeCalories), activeCalories === null ? uiText('No active-energy measurement', 'Нет измерения активной энергии') : `${uiText('Total', 'Всего')} ${totalCalories === null ? '—' : numberText(totalCalories)} kcal`);
       setMetric('distance', distanceKm === null ? null : numberText(distanceKm, 2), distanceKm === null ? uiText('No distance measurement', 'Нет измерения дистанции') : uiText('Recorded distance', 'Записанная дистанция'));
       setMetric('heart', heartAverage === null ? null : numberText(heartAverage), heartAverage === null ? uiText('No heart-rate average', 'Нет среднего пульса') : `${uiText('Average', 'Среднее')}${hrv === null ? ` ${uiText('heart rate', 'пульс')}` : ` · HRV ${numberText(hrv, 0)} ms`}`);
-      setMetric('workouts', exerciseCount ? numberText(exerciseCount) : null, exerciseCount ? minutesText(exerciseMinutes) : uiText('No recorded workout', 'Нет записанной тренировки'));
+      setMetric(
+        'workouts',
+        exerciseCount === null ? null : numberText(exerciseCount),
+        exerciseCount === null
+          ? uiText('No exercise measurement', 'Нет измерения тренировок')
+          : exerciseCount === 0
+            ? exerciseCoverage
+            : `${exerciseDurationText ?? uiText('Duration unavailable', 'Длительность недоступна')} · ${exerciseCoverage}`,
+      );
       renderSleepStages('today-sleep-stages', sleep ? { ...sleep, date } : null);
 
       renderSummaryList('today-recap', [
@@ -90,7 +103,11 @@ export function initTodayPage(): void {
         [uiText('Steps', 'Шаги'), steps === null ? uiText('No data', 'Нет данных') : `${numberText(steps)} steps`],
         [uiText('Distance', 'Дистанция'), distanceKm === null ? uiText('No data', 'Нет данных') : `${numberText(distanceKm, 2)} km`],
         [uiText('Sleep', 'Сон'), asleepMinutes === null ? uiText('No data', 'Нет данных') : minutesText(asleepMinutes)],
-        [uiText('Workouts', 'Тренировки'), exerciseCount ? `${exerciseCount} · ${minutesText(exerciseMinutes)}` : uiText('No workouts', 'Нет тренировок')],
+        [uiText('Workouts', 'Тренировки'), exerciseCount === null
+          ? uiText('No exercise measurement', 'Нет измерения тренировок')
+          : exerciseCount === 0
+            ? uiText('Zero recorded workouts', 'Записано 0 тренировок')
+            : `${exerciseCount} · ${exerciseDurationText ?? uiText('duration unavailable', 'длительность недоступна')} · ${exerciseCoverage}`],
         [uiText('Data freshness', 'Свежесть данных'), source],
         [uiText('Time zone', 'Часовой пояс'), uiText('Times are shown in the browser local time zone; source UTC offsets remain visible in raw data.', 'Время показано в локальном часовом поясе браузера; исходные UTC-смещения видны в raw-данных.')],
         [uiText('Privacy', 'Конфиденциальность'), uiText('Dashboard data stays in this local deployment; demo screenshots use synthetic data.', 'Данные остаются в этом локальном развёртывании; демонстрационные снимки используют синтетические данные.')],
