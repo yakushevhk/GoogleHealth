@@ -19,12 +19,12 @@ data class IntAggregate(
     val partial: Boolean get() = presentCount > 0 && (missingCount + invalidCount) > 0
 }
 
-data class LongAggregate(val total: Long?, val presentCount: Int, val missingCount: Int) {
-    val partial: Boolean get() = presentCount > 0 && missingCount > 0
+data class LongAggregate(val total: Long?, val presentCount: Int, val missingCount: Int, val invalidCount: Int = 0) {
+    val partial: Boolean get() = presentCount > 0 && (missingCount + invalidCount) > 0
 }
 
-data class DoubleAggregate(val total: Double?, val presentCount: Int, val missingCount: Int) {
-    val partial: Boolean get() = presentCount > 0 && missingCount > 0
+data class DoubleAggregate(val total: Double?, val presentCount: Int, val missingCount: Int, val invalidCount: Int = 0) {
+    val partial: Boolean get() = presentCount > 0 && (missingCount + invalidCount) > 0
 }
 
 fun selectedDay(fixture: DemoFixture, date: String): DemoDay? = fixture.days.firstOrNull { it.date == date }
@@ -103,38 +103,99 @@ fun coverageCounts(points: List<SeriesPoint>): Triple<Int, Int, Int> = Triple(
 )
 
 fun exercisesInRange(days: List<DemoDay>): List<ExerciseSession> =
-    days.filter { it.presence == DayPresence.PRESENT }.flatMap { it.exercise }.sortedByDescending { it.startTime ?: "" }
+    days.filter { it.presence == DayPresence.PRESENT }
+        .flatMap { it.exercise }
+        .map { it to (parseDateTimeMillis(it.startTime, it.startUtcOffset) ?: Long.MIN_VALUE) }
+        .sortedByDescending { it.second }
+        .map { it.first }
 
 fun sleepSessionsInRange(days: List<DemoDay>): List<SleepSession> =
-    days.filter { it.presence == DayPresence.PRESENT }.mapNotNull { it.sleep }.sortedBy { it.endTime ?: "" }
+    days.filter { it.presence == DayPresence.PRESENT }
+        .mapNotNull { it.sleep }
+        .map { it to (parseDateTimeMillis(it.endTime, it.endUtcOffset ?: it.startUtcOffset) ?: Long.MIN_VALUE) }
+        .sortedBy { it.second }
+        .map { it.first }
 
 fun exerciseMinutesAggregate(sessions: List<ExerciseSession>): IntAggregate {
-    val values = sessions.map { it.durationMinutes }
-    val present = values.filterNotNull()
+    var total = 0L
+    var present = 0
+    var missing = 0
+    var invalid = 0
+    sessions.forEach { session ->
+        val value = session.durationMinutes
+        when {
+            value == null && hasInvalidDurationInput(session) -> invalid++
+            value == null -> missing++
+            value < 0 -> invalid++
+            total > Int.MAX_VALUE - value -> invalid++
+            else -> {
+                total += value
+                present++
+            }
+        }
+    }
     return IntAggregate(
-        total = present.takeIf { it.isNotEmpty() }?.sum(),
-        presentCount = present.size,
-        missingCount = values.count { it == null },
+        total = if (present > 0) total.toInt() else null,
+        presentCount = present,
+        missingCount = missing,
+        invalidCount = invalid,
     )
 }
 
+private fun hasInvalidDurationInput(session: ExerciseSession): Boolean = when {
+    session.durationMinutes != null -> false
+    session.activeDuration != null -> true
+    session.startTime != null && session.endTime != null -> true
+    else -> false
+}
+
 fun exerciseDistanceAggregate(sessions: List<ExerciseSession>): LongAggregate {
-    val values = sessions.map { it.distanceMillimeters }
-    val present = values.filterNotNull()
+    var total = 0L
+    var present = 0
+    var missing = 0
+    var invalid = 0
+    sessions.forEach { session ->
+        val value = session.distanceMillimeters
+        when {
+            value == null -> missing++
+            value < 0L -> invalid++
+            total > Long.MAX_VALUE - value -> invalid++
+            else -> {
+                total += value
+                present++
+            }
+        }
+    }
     return LongAggregate(
-        total = present.takeIf { it.isNotEmpty() }?.sum(),
-        presentCount = present.size,
-        missingCount = values.count { it == null },
+        total = if (present > 0) total else null,
+        presentCount = present,
+        missingCount = missing,
+        invalidCount = invalid,
     )
 }
 
 fun exerciseCaloriesAggregate(sessions: List<ExerciseSession>): DoubleAggregate {
-    val values = sessions.map { it.caloriesKcal }
-    val present = values.filterNotNull()
+    var total = 0.0
+    var present = 0
+    var missing = 0
+    var invalid = 0
+    sessions.forEach { session ->
+        val value = session.caloriesKcal
+        when {
+            value == null -> missing++
+            !value.isFinite() || value < 0.0 -> invalid++
+            !(total + value).isFinite() -> invalid++
+            else -> {
+                total += value
+                present++
+            }
+        }
+    }
     return DoubleAggregate(
-        total = present.takeIf { it.isNotEmpty() }?.sum(),
-        presentCount = present.size,
-        missingCount = values.count { it == null },
+        total = if (present > 0) total else null,
+        presentCount = present,
+        missingCount = missing,
+        invalidCount = invalid,
     )
 }
 

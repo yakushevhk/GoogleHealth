@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,6 +73,11 @@ fun HealthCanvasApp(viewModel: HealthCanvasViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.TODAY.name) }
     val tab = runCatching { AppTab.valueOf(selectedTab) }.getOrDefault(AppTab.TODAY)
+    val todayListState = rememberLazyListState()
+    val fitnessListState = rememberLazyListState()
+    val sleepListState = rememberLazyListState()
+    val healthListState = rememberLazyListState()
+    val settingsListState = rememberLazyListState()
     HealthCanvasTheme(state.theme) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Scaffold(
@@ -111,7 +117,7 @@ fun HealthCanvasApp(viewModel: HealthCanvasViewModel = viewModel()) {
                     }
                     val content: @Composable (AppTab) -> Unit = { targetTab ->
                         when {
-                            targetTab == AppTab.SETTINGS -> SettingsScreen(state, viewModel)
+                            targetTab == AppTab.SETTINGS -> SettingsScreen(state, settingsListState, viewModel)
                             state.loading -> LoadingPreview()
                             state.error != null -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
                                 ErrorState(
@@ -125,10 +131,10 @@ fun HealthCanvasApp(viewModel: HealthCanvasViewModel = viewModel()) {
                                     stringResource(R.string.empty_state_body),
                                 )
                             }
-                            targetTab == AppTab.TODAY -> TodayScreen(state)
-                            targetTab == AppTab.FITNESS -> FitnessScreen(state, viewModel::selectRange)
-                            targetTab == AppTab.SLEEP -> SleepScreen(state, viewModel::selectRange)
-                            targetTab == AppTab.HEALTH -> HealthScreen(state, viewModel::selectRange)
+                            targetTab == AppTab.TODAY -> TodayScreen(state, todayListState)
+                            targetTab == AppTab.FITNESS -> FitnessScreen(state, fitnessListState, viewModel::selectRange)
+                            targetTab == AppTab.SLEEP -> SleepScreen(state, sleepListState, viewModel::selectRange)
+                            targetTab == AppTab.HEALTH -> HealthScreen(state, healthListState, viewModel::selectRange)
                         }
                     }
                     Box(Modifier.weight(1f)) {

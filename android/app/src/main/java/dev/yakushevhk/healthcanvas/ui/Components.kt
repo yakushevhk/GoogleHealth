@@ -574,121 +574,221 @@ fun Hypnogram(session: SleepSession?, modifier: Modifier = Modifier) {
         EmptyState(stringResource(R.string.no_data), stringResource(R.string.empty_state_body), modifier)
         return
     }
-    val order = listOf("AWAKE", "REM", "LIGHT", "DEEP")
+    val order = listOf("AWAKE", "REM", "LIGHT", "DEEP", UNKNOWN_SLEEP_STAGE_TYPE)
     val labels = mapOf(
         "AWAKE" to stringResource(R.string.stage_awake),
         "REM" to stringResource(R.string.rem),
         "LIGHT" to stringResource(R.string.light),
         "DEEP" to stringResource(R.string.deep),
+        UNKNOWN_SLEEP_STAGE_TYPE to stringResource(R.string.stage_unknown),
+    )
+    val shortLabels = mapOf(
+        "AWAKE" to stringResource(R.string.stage_awake_short),
+        "REM" to stringResource(R.string.stage_rem_short),
+        "LIGHT" to stringResource(R.string.stage_light_short),
+        "DEEP" to stringResource(R.string.stage_deep_short),
+        UNKNOWN_SLEEP_STAGE_TYPE to stringResource(R.string.stage_unknown_short),
     )
     val colors = mapOf(
         "AWAKE" to Color(0xFFB99E67),
         "REM" to Color(0xFF8FA6DB),
         "LIGHT" to Color(0xFFA79BD8),
         "DEEP" to Color(0xFF584889),
+        UNKNOWN_SLEEP_STAGE_TYPE to Color(0xFF8A8F98),
     )
-    val geometry = remember(session) {
-        val starts = session.stages.mapNotNull { parseDateTimeMillis(it.startTime, session.startUtcOffset) }
-        val ends = session.stages.mapNotNull { parseDateTimeMillis(it.endTime, session.endUtcOffset ?: session.startUtcOffset) }
-        val startMs = starts.minOrNull()
-        val endMs = ends.maxOrNull()
-        if (startMs == null || endMs == null || endMs <= startMs) {
-            null
-        } else {
-            val segments = session.stages.mapNotNull { stage ->
-                val row = order.indexOf(stage.type.uppercase())
-                val start = parseDateTimeMillis(stage.startTime, session.startUtcOffset)
-                val end = parseDateTimeMillis(stage.endTime, session.endUtcOffset ?: session.startUtcOffset)
-                if (row < 0 || start == null || end == null || end <= start) {
-                    null
-                } else {
-                    HypnogramSegment(
-                        row = row,
-                        startFraction = ((start - startMs).toFloat() / (endMs - startMs)).coerceIn(0f, 1f),
-                        widthFraction = ((end - start).toFloat() / (endMs - startMs)).coerceAtLeast(0.006f),
-                        type = stage.type.uppercase(),
-                    )
-                }
-            }
-            Triple(startMs, endMs, segments)
-        }
-    }
+    val geometry = remember(session) { hypnogramTimeline(session) }
     if (geometry == null) {
         EmptyState(stringResource(R.string.no_data), stringResource(R.string.empty_state_body), modifier)
         return
     }
+    var selectedEntryIndex by remember(session) {
+        mutableStateOf(geometry.segments.lastOrNull()?.index ?: session.stages.lastIndex)
+    }
+    selectedEntryIndex = selectedEntryIndex.coerceIn(0, session.stages.lastIndex)
     val noData = stringResource(R.string.no_data)
     val minuteUnit = stringResource(R.string.unit_min)
-    val exact = session.stages.joinToString(separator = "; ") { stage ->
-        val label = labels[stage.type.uppercase()] ?: stage.type
-        "$label ${timeText(stage.startTime, session.startUtcOffset)}–${timeText(stage.endTime, session.endUtcOffset ?: session.startUtcOffset)} ${stage.minutes?.let { "$it $minuteUnit" } ?: noData}"
+    @Composable
+    fun exactEntry(index: Int): String {
+        val stage = session.stages[index]
+        val label = exactStageLabel(stage.type)
+        val range = "${timeText(stage.startTime, session.startUtcOffset)}–${timeText(stage.endTime, session.endUtcOffset ?: session.startUtcOffset)}"
+        val duration = stage.minutes?.let { "${numberText(it)} $minuteUnit" } ?: noData
+        return stringResource(R.string.hypnogram_selected_stage, range, duration).let { "$label $it" }
     }
+    val selectedExact = exactEntry(selectedEntryIndex)
+    val summary = stringResource(
+        R.string.hypnogram_accessibility_summary,
+        geometry.timedEntryCount,
+        geometry.totalEntryCount,
+        geometry.unknownTypeCount,
+    )
+    val previousLabel = stringResource(R.string.hypnogram_previous_stage)
+    val nextLabel = stringResource(R.string.hypnogram_next_stage)
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val renderInput = rememberUpdatedState(HypnogramRenderInput(geometry, labels, colors, labelColor, session.startUtcOffset, session.endUtcOffset ?: session.startUtcOffset, locale().language))
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(136.dp)
-            .testTag("hypnogram")
-            .semantics { contentDescription = exact }
-            .drawWithCache {
-                val input = renderInput.value
-                val cachedGeometry = input.geometry
-                val labelWidth = 72.dp.toPx()
-                val rowHeight = 28.dp.toPx()
-                val barHeight = 14.dp.toPx()
-                val plotRight = size.width - 4.dp.toPx()
-                val plotWidth = plotRight - labelWidth
-                val corner = CornerRadius(4.dp.toPx(), 4.dp.toPx())
-                val paint = android.graphics.Paint().apply {
-                    color = input.labelColor.toArgb()
-                    textSize = 11.dp.toPx()
-                    isAntiAlias = true
-                }
-                val startLabel = timeText(Instant.ofEpochMilli(cachedGeometry.first).toString(), input.startUtcOffset)
-                val midLabel = timeText(Instant.ofEpochMilli((cachedGeometry.first + cachedGeometry.second) / 2).toString(), input.startUtcOffset)
-                val endLabel = timeText(Instant.ofEpochMilli(cachedGeometry.second).toString(), input.endUtcOffset)
-                val bars = cachedGeometry.third.map { segment ->
-                    val x = labelWidth + plotWidth * segment.startFraction
-                    val width = (plotWidth * segment.widthFraction).coerceAtMost(plotRight - x)
-                    val y = rowHeight * segment.row + (rowHeight - barHeight) / 2f
-                    HypnogramBar(
-                        x = x,
-                        y = y,
-                        width = width.coerceAtLeast(2.dp.toPx()),
-                        color = input.colors[segment.type] ?: Color(0xFF584889),
+    val selectionColor = MaterialTheme.colorScheme.primary
+    val fontScale = LocalConfiguration.current.fontScale
+    val renderInput = rememberUpdatedState(
+        HypnogramRenderInput(
+            geometry = geometry,
+            labels = labels,
+            shortLabels = shortLabels,
+            colors = colors,
+            labelColor = labelColor,
+            selectionColor = selectionColor,
+            startUtcOffset = session.startUtcOffset,
+            endUtcOffset = session.endUtcOffset ?: session.startUtcOffset,
+            localeLanguage = locale().language,
+            selectedEntryIndex = selectedEntryIndex,
+        ),
+    )
+    Column(modifier = modifier.fillMaxWidth()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(if (fontScale >= 1.5f) 208.dp else 136.dp)
+                .testTag("hypnogram")
+                .semantics {
+                    contentDescription = summary
+                    stateDescription = selectedExact
+                    customActions = listOf(
+                        CustomAccessibilityAction(previousLabel) {
+                            if (selectedEntryIndex > 0) {
+                                selectedEntryIndex--
+                                true
+                            } else false
+                        },
+                        CustomAccessibilityAction(nextLabel) {
+                            if (selectedEntryIndex < session.stages.lastIndex) {
+                                selectedEntryIndex++
+                                true
+                            } else false
+                        },
                     )
                 }
-                onDrawBehind {
-                    order.forEachIndexed { index, type ->
-                        val baseline = rowHeight * index + rowHeight * 0.68f
-                        drawContext.canvas.nativeCanvas.drawText(input.labels[type] ?: type, 0f, baseline, paint)
+                .onKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) {
+                        false
+                    } else when (event.key) {
+                        Key.DirectionLeft -> {
+                            if (selectedEntryIndex > 0) selectedEntryIndex--
+                            true
+                        }
+                        Key.DirectionRight -> {
+                            if (selectedEntryIndex < session.stages.lastIndex) selectedEntryIndex++
+                            true
+                        }
+                        else -> false
                     }
-                    bars.forEach { bar ->
-                        drawRoundRect(
-                            color = bar.color,
-                            topLeft = Offset(bar.x, bar.y),
-                            size = Size(bar.width, barHeight),
-                            cornerRadius = corner,
+                }
+                .focusable()
+                .drawWithCache {
+                    val input = renderInput.value
+                    val cachedGeometry = input.geometry
+                    val textSize = 11.sp.toPx()
+                    val paint = android.graphics.Paint().apply {
+                        color = input.labelColor.toArgb()
+                        this.textSize = textSize
+                        isAntiAlias = true
+                    }
+                    val labelCap = size.width * if (fontScale >= 1.5f) 0.45f else 0.34f
+                    val fittedLabels = order.associateWith { type ->
+                        val full = input.labels[type] ?: type
+                        val short = input.shortLabels[type] ?: full
+                        if (paint.measureText(full) <= labelCap) full else short
+                    }
+                    val measuredLabelWidth = fittedLabels.values.maxOf { paint.measureText(it) }
+                    val labelWidth = (measuredLabelWidth + 8.dp.toPx())
+                        .coerceAtMost(size.width * 0.45f)
+                        .coerceAtLeast(48.dp.toPx())
+                    val stackedAxisLabels = fontScale >= 1.5f
+                    val axisHeight = if (stackedAxisLabels) 2 * (textSize + 8.dp.toPx()) else textSize + 10.dp.toPx()
+                    val rowCount = if (cachedGeometry.segments.any { it.type == UNKNOWN_SLEEP_STAGE_TYPE }) 5 else 4
+                    val rowHeight = ((size.height - axisHeight) / rowCount).coerceAtLeast(12.dp.toPx())
+                    val barHeight = (rowHeight * 0.52f).coerceAtLeast(6.dp.toPx())
+                    val plotRight = size.width - 4.dp.toPx()
+                    val plotWidth = (plotRight - labelWidth).coerceAtLeast(1f)
+                    val corner = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                    val startLabel = timeText(Instant.ofEpochMilli(cachedGeometry.startMs).toString(), input.startUtcOffset)
+                    val midLabel = timeText(Instant.ofEpochMilli((cachedGeometry.startMs + cachedGeometry.endMs) / 2).toString(), input.startUtcOffset)
+                    val endLabel = timeText(Instant.ofEpochMilli(cachedGeometry.endMs).toString(), input.endUtcOffset)
+                    val bars = cachedGeometry.segments.map { segment ->
+                        val x = labelWidth + plotWidth * segment.startFraction
+                        val width = (plotWidth * segment.widthFraction).coerceAtMost(plotRight - x).coerceAtLeast(0f)
+                        val y = rowHeight * segment.row + (rowHeight - barHeight) / 2f
+                        HypnogramBar(
+                            index = segment.index,
+                            x = x,
+                            y = y,
+                            width = width,
+                            color = input.colors[segment.type] ?: input.colors.getValue(UNKNOWN_SLEEP_STAGE_TYPE),
                         )
                     }
-                    val axisBaseline = size.height - 5.dp.toPx()
-                    drawContext.canvas.nativeCanvas.drawText(startLabel, labelWidth, axisBaseline, paint)
-                    drawContext.canvas.nativeCanvas.drawText(midLabel, labelWidth + (plotWidth - paint.measureText(midLabel)) / 2f, axisBaseline, paint)
-                    drawContext.canvas.nativeCanvas.drawText(endLabel, plotRight - paint.measureText(endLabel), axisBaseline, paint)
-                }
-            },
-    ) {}
+                    onDrawBehind {
+                        order.take(rowCount).forEachIndexed { index, type ->
+                            val baseline = rowHeight * index + rowHeight * 0.68f
+                            drawContext.canvas.nativeCanvas.drawText(fittedLabels[type] ?: type, 0f, baseline, paint)
+                        }
+                        bars.forEach { bar ->
+                            if (bar.width > 0f) {
+                                drawRoundRect(
+                                    color = bar.color,
+                                    topLeft = Offset(bar.x, bar.y),
+                                    size = Size(bar.width, barHeight),
+                                    cornerRadius = corner,
+                                )
+                                if (bar.index == input.selectedEntryIndex) {
+                                    drawRoundRect(
+                                        color = input.selectionColor,
+                                        topLeft = Offset(bar.x - 1.dp.toPx(), bar.y - 1.dp.toPx()),
+                                        size = Size(bar.width + 2.dp.toPx(), barHeight + 2.dp.toPx()),
+                                        cornerRadius = corner,
+                                        style = Stroke(width = 1.5.dp.toPx()),
+                                    )
+                                }
+                            }
+                        }
+                        val axisBaseline = size.height - 4.dp.toPx()
+                        val startWidth = paint.measureText(startLabel)
+                        val endWidth = paint.measureText(endLabel)
+                        val endX = plotRight - endWidth
+                        val gap = 6.dp.toPx()
+                        if (stackedAxisLabels) {
+                            val startBaseline = size.height - axisHeight + textSize
+                            drawContext.canvas.nativeCanvas.drawText(startLabel, labelWidth, startBaseline, paint)
+                            drawContext.canvas.nativeCanvas.drawText(endLabel, endX.coerceAtLeast(labelWidth), axisBaseline, paint)
+                        } else {
+                            val endFits = endX - (labelWidth + startWidth) >= gap
+                            drawContext.canvas.nativeCanvas.drawText(startLabel, labelWidth, axisBaseline, paint)
+                            if (endFits) drawContext.canvas.nativeCanvas.drawText(endLabel, endX, axisBaseline, paint)
+                            val midWidth = paint.measureText(midLabel)
+                            val midX = labelWidth + (plotWidth - midWidth) / 2f
+                            if (endFits && midX - (labelWidth + startWidth) >= gap && endX - (midX + midWidth) >= gap) {
+                                drawContext.canvas.nativeCanvas.drawText(midLabel, midX, axisBaseline, paint)
+                            }
+                        }
+                    }
+                },
+        ) {}
+        Text(
+            selectedExact,
+            modifier = Modifier.padding(top = 6.dp).testTag("hypnogramSelectedStage"),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 private data class HypnogramRenderInput(
-    val geometry: Triple<Long, Long, List<HypnogramSegment>>,
+    val geometry: HypnogramTimeline,
     val labels: Map<String, String>,
+    val shortLabels: Map<String, String>,
     val colors: Map<String, Color>,
     val labelColor: Color,
+    val selectionColor: Color,
     val startUtcOffset: String?,
     val endUtcOffset: String?,
     val localeLanguage: String,
+    val selectedEntryIndex: Int,
 )
 
 private data class TrendRenderInput(
@@ -718,14 +818,8 @@ private data class TrendRenderInput(
     val selectedOuterRadius: Float,
 )
 
-private data class HypnogramSegment(
-    val row: Int,
-    val startFraction: Float,
-    val widthFraction: Float,
-    val type: String,
-)
-
 private data class HypnogramBar(
+    val index: Int,
     val x: Float,
     val y: Float,
     val width: Float,
@@ -743,13 +837,13 @@ fun HypnogramTable(session: SleepSession?, modifier: Modifier = Modifier) {
             val duration = stage.minutes?.let { "${numberText(it)} ${stringResource(R.string.unit_min)}" } ?: stringResource(R.string.no_data)
             if (largeText) {
                 Column(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                    Text(stageLabel(stage.type), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text(exactStageLabel(stage.type), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     Text(timeRange, fontSize = 12.sp)
                     Text(duration, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stageLabel(stage.type), modifier = Modifier.weight(1f), fontSize = 12.sp)
+                    Text(exactStageLabel(stage.type), modifier = Modifier.weight(1f), fontSize = 12.sp)
                     Text(timeRange, fontSize = 12.sp)
                     Text(duration, fontSize = 12.sp)
                 }
@@ -758,11 +852,14 @@ fun HypnogramTable(session: SleepSession?, modifier: Modifier = Modifier) {
     }
 }
 
+
 @Composable
-fun stageLabel(type: String): String = when (type.uppercase()) {
-    "AWAKE", "OUT_OF_BED" -> stringResource(R.string.stage_awake)
+fun exactStageLabel(type: String): String = when (type.uppercase()) {
+    "AWAKE" -> stringResource(R.string.stage_awake)
+    "OUT_OF_BED" -> stringResource(R.string.stage_out_of_bed)
     "REM" -> stringResource(R.string.rem)
     "LIGHT" -> stringResource(R.string.light)
     "DEEP" -> stringResource(R.string.deep)
-    else -> type.lowercase().replaceFirstChar { it.uppercase() }
+    UNKNOWN_SLEEP_STAGE_TYPE -> stringResource(R.string.stage_unknown)
+    else -> "${stringResource(R.string.stage_unknown)} ($type)"
 }

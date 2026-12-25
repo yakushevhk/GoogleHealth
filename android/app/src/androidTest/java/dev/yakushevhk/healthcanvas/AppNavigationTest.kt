@@ -1,25 +1,39 @@
 package dev.yakushevhk.healthcanvas
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.swipeUp
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import dev.yakushevhk.healthcanvas.data.LocaleOption
+import dev.yakushevhk.healthcanvas.data.SettingsStore
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Test
 
+@OptIn(ExperimentalTestApi::class)
 class AppNavigationTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
@@ -42,6 +56,23 @@ class AppNavigationTest {
             if (isDisabled("dateNext")) return
             composeRule.onNodeWithTag("dateNext").performClick()
         }
+    }
+
+    private fun scrollNodeIntoView(scrollTag: String, targetTag: String) {
+        val scrollNode = composeRule.onNodeWithTag(scrollTag)
+        runCatching { scrollNode.performScrollToNode(hasTestTag(targetTag)) }
+        repeat(16) {
+            if (runCatching { composeRule.onNodeWithTag(targetTag).assertIsDisplayed() }.isSuccess) return
+            scrollNode.performTouchInput {
+                swipeUp(startY = height * 0.78f, endY = height * 0.42f, durationMillis = 250)
+            }
+            composeRule.waitForIdle()
+        }
+        composeRule.onNodeWithTag(targetTag).assertIsDisplayed()
+    }
+
+    private fun scrollSettingsToChoice(tag: String) {
+        scrollNodeIntoView("settingsScreen", tag)
     }
 
     @Test
@@ -127,6 +158,7 @@ class AppNavigationTest {
         waitTag("activityHero")
         composeRule.onNodeWithTag("settingsButton").performClick()
         waitTag("settingsScreen")
+        scrollSettingsToChoice("choiceERROR")
         composeRule.onNodeWithTag("choiceERROR").performClick()
         composeRule.onNodeWithTag("tabTODAY").performClick()
         waitTag("errorState")
@@ -145,9 +177,9 @@ class AppNavigationTest {
         assertTrue(chartNode.config.contains(SemanticsActions.CustomActions))
         val before = textOf("trendSelectedValue")
         composeRule.onNodeWithTag("trendChart").performTouchInput {
-            down(Offset(width * 0.04f, height * 0.5f))
-            up()
+            click(Offset(width * 0.25f, height * 0.5f))
         }
+        composeRule.waitForIdle()
         val after = textOf("trendSelectedValue")
         assertNotEquals(before, after)
         composeRule.onNodeWithTag("toggleExactValues").performClick()
@@ -160,8 +192,11 @@ class AppNavigationTest {
         waitTag("activityHero")
         composeRule.onNodeWithTag("settingsButton").performClick()
         waitTag("settingsScreen")
+        scrollSettingsToChoice("choiceEMPTY")
         composeRule.onNodeWithTag("choiceEMPTY").performClick()
+        scrollSettingsToChoice("choiceERROR")
         composeRule.onNodeWithTag("choiceERROR").performClick()
+        scrollSettingsToChoice("choiceNORMAL")
         composeRule.onNodeWithTag("choiceNORMAL").performClick()
         composeRule.onNodeWithTag("tabTODAY").performClick()
         waitTag("activityHero")
@@ -174,10 +209,13 @@ class AppNavigationTest {
         waitTag("activityHero")
         composeRule.onNodeWithTag("settingsButton").performClick()
         waitTag("settingsScreen")
+        scrollSettingsToChoice("choiceIMPERIAL")
         composeRule.onNodeWithTag("choiceIMPERIAL").performClick()
 
         composeRule.onNodeWithTag("tabHEALTH").performClick()
         waitTag("healthScreen")
+        composeRule.onNodeWithTag("healthScreen").performScrollToNode(hasTestTag("vitalWeight"))
+        waitTag("vitalWeight")
         composeRule.onNodeWithTag("vitalWeight").performClick()
         composeRule.onNodeWithTag("healthScreen").performScrollToNode(hasTestTag("metricDetail"))
         waitTag("metricDetail")
@@ -185,13 +223,93 @@ class AppNavigationTest {
 
         composeRule.onNodeWithTag("settingsButton").performClick()
         waitTag("settingsScreen")
+        scrollSettingsToChoice("choiceMETRIC")
         composeRule.onNodeWithTag("choiceMETRIC").performClick()
         composeRule.onNodeWithTag("tabHEALTH").performClick()
         waitTag("healthScreen")
+        composeRule.onNodeWithTag("healthScreen").performScrollToNode(hasTestTag("vitalWeight"))
+        waitTag("vitalWeight")
         composeRule.onNodeWithTag("vitalWeight").performClick()
         composeRule.onNodeWithTag("healthScreen").performScrollToNode(hasTestTag("metricDetail"))
         waitTag("metricDetail")
         assertTrue(textOf("trendSelectedValue").contains(" kg"))
+    }
+
+
+    @Test
+    fun hypnogramHasCompactSemanticsActionsAndExactEntries() {
+        waitTag("activityHero")
+        composeRule.onNodeWithTag("tabSLEEP").performClick()
+        waitTag("sleepScreen")
+        composeRule.onNodeWithTag("sleepScreen").performScrollToNode(hasTestTag("hypnogram"))
+        waitTag("hypnogram")
+        val node = composeRule.onNodeWithTag("hypnogram").fetchSemanticsNode()
+        val description = node.config[SemanticsProperties.ContentDescription].joinToString(" ")
+        assertTrue(description.length < 240)
+        assertTrue(description.contains("sleep stage entries have positive timed intervals"))
+        assertTrue(node.config.contains(SemanticsActions.CustomActions))
+        assertTrue(node.config[SemanticsProperties.StateDescription].isNotBlank())
+        scrollNodeIntoView("sleepScreen", "hypnogramSelectedStage")
+        val beforeKey = textOf("hypnogramSelectedStage")
+        composeRule.onNodeWithTag("hypnogram").performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.onNodeWithTag("hypnogram").performKeyInput { pressKey(Key.DirectionLeft) }
+        val afterKey = textOf("hypnogramSelectedStage")
+        assertNotEquals(beforeKey, afterKey)
+        composeRule.onNodeWithTag("sleepScreen").performScrollToNode(hasTestTag("hypnogramTable"))
+        waitTag("hypnogramTable")
+        composeRule.onNodeWithTag("hypnogramTable").assertIsDisplayed()
+    }
+
+    @Test
+    fun monthWorkoutsAreScrollableAsLazyRows() {
+        waitTag("activityHero")
+        moveToLatestDate()
+        composeRule.onNodeWithTag("tabFITNESS").performClick()
+        waitTag("fitnessScreen")
+        composeRule.onNodeWithTag("rangeMONTH").performClick()
+        composeRule.onNodeWithTag("fitnessScreen").performScrollToNode(hasTestTag("workout0"))
+        waitTag("workout0")
+        composeRule.onNodeWithTag("workout0").assertIsDisplayed()
+        composeRule.onNodeWithTag("fitnessScreen").performScrollToNode(hasTestTag("workout3"))
+        waitTag("workout3")
+        composeRule.onNodeWithTag("workout3").assertIsDisplayed()
+    }
+
+
+    @Test
+    fun edgeAndOverlapFixtureModesExposeTruthfulSyntheticStates() {
+        waitTag("activityHero")
+        composeRule.onNodeWithTag("settingsButton").performClick()
+        waitTag("settingsScreen")
+        scrollSettingsToChoice("choiceEDGE_SLEEP")
+        composeRule.onNodeWithTag("choiceEDGE_SLEEP").performClick()
+        composeRule.onNodeWithTag("tabSLEEP").performClick()
+        waitTag("sleepScreen")
+        composeRule.onNodeWithTag("sleepScreen").performScrollToNode(hasTestTag("hypnogram"))
+        waitTag("hypnogram")
+        val edgeNode = composeRule.onNodeWithTag("hypnogram").fetchSemanticsNode()
+        val edgeDescription = edgeNode.config[SemanticsProperties.ContentDescription].joinToString(" ")
+        assertTrue(edgeDescription.contains("45 of 48 sleep stage entries have positive timed intervals"))
+        assertTrue(edgeDescription.length < 240)
+        composeRule.onNodeWithTag("sleepScreen").performScrollToNode(hasTestTag("hypnogramTable"))
+        waitTag("hypnogramTable")
+        assertTrue(composeRule.onAllNodesWithText("Out of bed").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(composeRule.onAllNodesWithText("Unknown (UNKNOWN_KIND)").fetchSemanticsNodes().isNotEmpty())
+
+        composeRule.onNodeWithTag("settingsButton").performClick()
+        waitTag("settingsScreen")
+        scrollSettingsToChoice("choiceOVERLAP")
+        composeRule.onNodeWithTag("choiceOVERLAP").performClick()
+        composeRule.onNodeWithTag("tabTODAY").performClick()
+        waitTag("errorState")
+        composeRule.onNodeWithText("overlapping sleep stages", substring = true).assertIsDisplayed()
+
+        composeRule.onNodeWithTag("settingsButton").performClick()
+        waitTag("settingsScreen")
+        scrollSettingsToChoice("choiceNORMAL")
+        composeRule.onNodeWithTag("choiceNORMAL").performClick()
+        composeRule.onNodeWithTag("tabTODAY").performClick()
+        waitTag("activityHero")
     }
 
     @Test
@@ -199,6 +317,7 @@ class AppNavigationTest {
         waitTag("activityHero")
         composeRule.onNodeWithTag("settingsButton").performClick()
         waitTag("settingsScreen")
+        scrollSettingsToChoice("choiceRU")
         composeRule.onNodeWithTag("choiceRU").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Настройки").fetchSemanticsNodes().isNotEmpty()
@@ -214,6 +333,7 @@ class AppNavigationTest {
 
         composeRule.onNodeWithTag("settingsButton").performClick()
         waitTag("settingsScreen")
+        scrollSettingsToChoice("choiceERROR")
         composeRule.onNodeWithTag("choiceERROR").performClick()
         composeRule.onNodeWithTag("tabTODAY").performClick()
         waitTag("errorState")
@@ -223,10 +343,17 @@ class AppNavigationTest {
 
         composeRule.onNodeWithTag("settingsButton").performClick()
         waitTag("settingsScreen")
-        composeRule.onNodeWithTag("choiceEN").performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Settings").fetchSemanticsNodes().isNotEmpty()
+        scrollSettingsToChoice("choiceEN")
+        composeRule.onNodeWithText("English").performClick()
+        composeRule.onNodeWithTag("choiceEN").assertIsSelected()
+        runBlocking {
+            withTimeout(5_000) {
+                SettingsStore(composeRule.activity.application).selection.first { it.locale == LocaleOption.EN }
+            }
         }
+        composeRule.activityRule.scenario.recreate()
+        waitTag("settingsScreen")
+        composeRule.onNodeWithTag("choiceEN").assertIsSelected()
     }
 
 }

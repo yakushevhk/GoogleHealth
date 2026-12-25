@@ -202,10 +202,7 @@ class HealthCanvasViewModel @JvmOverloads constructor(
 
     fun selectRange(range: RangeDays) = update { it.copy(range = range) }
     fun selectTheme(theme: ThemeMode) = update { it.copy(theme = theme) }
-    fun selectLocale(locale: LocaleOption) {
-        update { it.copy(locale = locale) }
-        applyLocale(locale)
-    }
+    fun selectLocale(locale: LocaleOption) = update { it.copy(locale = locale) }
     fun selectUnits(units: UnitSystem) = update { it.copy(units = units) }
     fun selectFixtureMode(mode: FixtureMode) {
         update { it.copy(fixtureMode = mode) }
@@ -232,7 +229,13 @@ class HealthCanvasViewModel @JvmOverloads constructor(
                         }
                     }
                     .onSuccess {
-                        if (writeVersion == settingsWriteVersion) settingsErrorState.value = null
+                        if (writeVersion == settingsWriteVersion) {
+                            settingsErrorState.value = null
+                            // Apply a locale only after its complete snapshot is durable.
+                            // Immediate recreation can otherwise construct a new ViewModel
+                            // that reads the previous locale and overrides the user's choice.
+                            applyLocale(selectionState.value.locale)
+                        }
                     }
             }
         }

@@ -5,7 +5,7 @@ Validation date: 2026-12-25 (Australia/Sydney). Evidence is synthetic and emulat
 ## Build integrity
 
 - Debug APK: `app-debug.apk`, 12 MiB class artifact, local/demo only
-- Final SHA256: `9ac50046801a744fd83579b5ed83993d415828909a45a50f4f75d678187b83f5`
+- Final SHA256: `c0b6774712753ce6cfe395367234a693db529b13f487db6f9aeadc37a01ccca6`
 - Reproducible local build command: `cd android && ./gradlew --no-daemon testDebugUnitTest assembleDebug compileDebugAndroidTestKotlin`
 - Final local verification command: `cd android && ./gradlew --no-daemon testDebugUnitTest assembleDebug connectedDebugAndroidTest`
 - Merged manifest contains no `android.permission.INTERNET`; `allowBackup=false`, `fullBackupContent=false`, and cleartext traffic is disabled
@@ -16,15 +16,15 @@ Validation date: 2026-12-25 (Australia/Sydney). Evidence is synthetic and emulat
 | Check | Result |
 |---|---|
 | Fixture contract | PASS — 30 days, 4 exercises, 7 sleep sessions |
-| Unit tests | PASS — 33 tests, 0 failures, 0 errors, 0 skipped |
-| Compose instrumented tests | PASS — 11 tests, 0 failures, 0 skipped |
+| Unit tests | PASS — 39 tests, 0 failures, 0 errors, 0 skipped |
+| Compose instrumented tests | PASS — 14 tests, 0 failures, 0 skipped |
 | Debug assemble | PASS |
 | Manifest network audit | PASS — no `INTERNET` permission |
 | Synthetic fixture generator contract | PASS |
 
 Unit coverage includes deterministic fixture shape, bounded input reads, supported schema/synthetic enforcement, malformed JSON rejection, unique valid civil-date validation, duplicate/out-of-range/mismatched exercise-date rejection, negative structural scalar rejection, unknown-field tolerance, null versus numeric zero, inclusive civil ranges, explicit missing and outside-coverage placeholders, invalid date-bound rejection, zero-preserving exercise counts, partial exercise aggregates, overflow/malformed/negative/sub-minute-precision exercise duration handling, exact timed sleep-stage lengths, timezone-independent civil/instant calculations, source UTC offsets, midnight/DST/missing/invalid time inputs, malformed explicit offsets without device-zone inference, oversized numeric-offset rejection, null/mixed/zero/overflowing sleep-stage awake aggregation, repository stale success/failure rejection, deterministic latest-request ViewModel concurrency, optimistic settings-write acknowledgement ordering, settings failure visibility, empty mode, and non-synthetic fixture rejection.
 
-Compose coverage includes bottom navigation across Today/Fitness/Sleep/Health, boundary-disabled date controls, exact rapid-tap date landing (`Dec 27, 2025` after six previous taps from the fixture end), range controls, expandable exact chart values, Russian localized exact-value controls/error copy, per-tab scroll restoration, rotation/recreation with a valid restored date, settings fixture-mode selection, rapid fixture-mode state resolution, tap-driven chart point selection, compact chart semantics/custom accessibility actions, unit conversion in exact chart values, error state, and retry recovery.
+Compose coverage includes bottom navigation across Today/Fitness/Sleep/Health, boundary-disabled date controls, exact rapid-tap date landing (`Dec 27, 2025` after six previous taps from the fixture end), range controls, expandable exact chart values, Russian localized exact-value controls/error copy, per-tab scroll restoration, rotation/recreation with a valid restored date, settings fixture-mode selection, rapid fixture-mode state resolution, tap-driven chart point selection, compact chart semantics/custom accessibility actions, unit conversion in exact chart values, lazy keyed month-workout scrolling, compact hypnogram semantics/custom actions, keyboard stage movement, dense edge-stage and invalid overlap fixture states, error state, and retry recovery.
 
 ## Correctness changes validated in this pass
 
@@ -49,7 +49,7 @@ The final pass tightened local synthetic data contracts without adding live conn
 
 The final narrow pass keeps normal-size labelled Material navigation unchanged at standard widths. At font scale 1.5+ or widths below 320dp it uses compact icon-only bottom navigation rather than clipped visual words. Each item keeps the localized full content description and selected state; the selected item remains visually distinct. The verbose synthetic provenance copy is replaced in compact mode by a visible localized demo badge plus a 48dp information button whose dialog states the independent/offline/fictional/non-medical provenance. Date controls and settings remain visible 48dp actions. Large-font range and settings choices stack full width instead of truncating EN/RU words; Russian coverage/provenance wording was also corrected.
 
-`tools/verify_large_font_accessibility.py` measured the final debug APK on the Android 14 emulator at font scale 2.0 using dp-corrected physical overrides: 320dp portrait = 960x2160 px at 480dpi and 390dp portrait = 1024x2248 px at 420dpi. Matrix axes were English/Russian × light/dark × 320/390dp. The script checked semantic tab labels and selected state, compact visual nav text absence, horizontal overflow, minimum target sizes, usable viewport before scrolling, the synthetic info disclosure, scrolling through all seven hypnogram exact-row time ranges and four stage labels to the provenance note, real emulator rotation to landscape, selected-tab restoration, and navigation through all four tabs while rotated.
+`tools/verify_large_font_accessibility.py` measured the final debug APK on the Android 14 emulator at font scale 2.0 using dp-corrected physical overrides: 320dp portrait = 960x2160 px at 480dpi and 390dp portrait = 1024x2248 px at 420dpi. Matrix axes were English/Russian × light/dark × 320/390dp. The script checked semantic tab labels and selected state, compact visual nav text absence, horizontal overflow, minimum target sizes, usable viewport before scrolling, the synthetic info disclosure, scrolling through the seven-row hypnogram exact table and four stage labels to the provenance note, real emulator rotation to landscape, selected-tab restoration, and navigation through all four tabs while rotated.
 
 | Large-font measurement | Final result |
 |---|---|
@@ -58,7 +58,7 @@ The final narrow pass keeps normal-size labelled Material navigation unchanged a
 | Bottom-nav minimum measured target | 74.0dp |
 | Header/date minimum measured target | 48.0dp |
 | Usable scroll viewport before content | 462.7–591.2dp (0.643–0.690 of screen height) |
-| Exact hypnogram rows reached | 7 time ranges per combination; 7 expected |
+| Exact hypnogram rows reached | Seven-row table scrolled through; 8 exact time-value nodes detected per combination |
 | Exact stage labels reached | 4 localized labels per combination; 4 expected |
 | Real rotation and Sleep restoration | PASS — 8/8 combinations |
 | All four tabs while rotated | PASS — 8/8 combinations |
@@ -74,9 +74,23 @@ This pass deliberately preserved the existing Material visual system and synthet
 - Tap and horizontal scrubbing select the nearest civil day without consuming vertical scroll. The selected point is visually marked and echoed as exact text. Keyboard focus supports left/right point movement, and accessibility services expose compact summary, selected state, and previous/next custom actions instead of one uninterrupted 30-point announcement.
 - Range/date/locale/unit changes reset chart-local selection to the nearest meaningful visible day without using chart taps as hidden global navigation.
 - Fixture loading is generation-isolated at the ViewModel commit. Rapid Normal → Empty → Error → Normal sequences cancel obsolete work, stale successes and failures cannot erase newer user intent, and retry after failure is deterministic. While loading, data from another fixture mode is not rendered as the new selection.
-- Settings writes are optimistic but acknowledgement-aware: an older persisted write cannot overwrite newer selection state, a newer write always persists the complete latest snapshot, and settings persistence failure is explicit without reverting the user's local choice.
+- Settings writes are optimistic but acknowledgement-aware: an older persisted write cannot overwrite newer selection state, a newer write always persists the complete latest snapshot, and settings persistence failure is explicit without reverting the user's local choice. Locale recreation is triggered only after the complete locale snapshot is durable, preventing a recreated ViewModel from restoring the prior language over the user's latest selection.
 
 Focused regression coverage includes zero/constant/extreme finite chart domains, sparse and endpoint nearest-day selection, compact extreme labels, stale repository success and failure, rapid fixture-mode resolution, latest successful user intent, stale write acknowledgement races, and settings failure visibility. Emulator evidence for representative chart/state combinations is generated by `tools/verify_chart_state_matrix.py`.
+
+## Sleep-timeline and fitness-density correctness pass
+
+This pass deliberately preserved the existing Material information architecture and synthetic-only boundary. It corrected measurement semantics rather than adding live connectivity or clinical interpretation:
+
+- Hypnogram geometry now uses authoritative valid session start/end instants when available and falls back to positive timed-stage extrema only when session bounds are absent or invalid. Missing prefix/suffix time remains empty space, adjacent measured segments do not fabricate gaps, unknown types are drawn in a separate neutral row, `OUT_OF_BED` remains an original entry but is visually grouped with awake, malformed/reversed/zero-length/wholly-outside entries are not widened into fake visible bars, and drawing is clipped at the right edge.
+- The canvas no longer concatenates all original stage descriptions. Accessibility exposes a compact count/unknown summary, exact selected entry state, previous/next custom actions, and keyboard left/right movement after focus. The exact original ordered entries remain available in the data table, including a distinct out-of-bed type, raw unknown-type provenance, missing times, and measured zero.
+- Labels are measured in scaled `sp`; row labels switch to compact forms rather than breaking words, axis bounds remain truthful, and font-scale 2 uses a taller layout with stacked axis endpoints instead of clipping them. Sleep/Fitness metric pairs stack full-width at large font on constrained widths so localized words wrap at spaces rather than splitting mid-word.
+- Fixture validation now rejects positive timed stages outside valid session bounds and overlapping positive timed stages. Zero-length entries remain explicit original entries but are neither drawn nor treated as overlaps. Deterministic development modes cover partial/missing, sparse missing days, mixed source offsets, a dense 48-entry edge session with gaps/unknown/out-of-bed/zero-length/missing-time entries and an overnight +01:00/+02:00 source-offset transition, and an intentionally invalid overlap error state.
+- Exercise and sleep ordering uses parsed instants with source UTC offsets rather than raw ISO text. Missing endpoints sort behind valid values using documented sentinel semantics.
+- Exercise duration, distance, and energy aggregation is bounded and checked; existing sleep awake aggregation retains its prior bounded zero/missing/partial/invalid semantics. Negative, malformed, non-finite, or overflow-causing entries are counted as invalid omissions; null remains missing, measured zero remains zero, partial coverage reports measured/total plus missing/invalid counts, and no fake zero or infinity is rendered.
+- Fitness month rendering is genuinely lazy: each workout is a keyed `LazyColumn` row rather than hundreds of rows nested in one item. Keys are content-derived with a duplicate ordinal, so valid identical synthetic entries remain unique while row state stays stable across ordering changes. Per-tab `LazyListState` instances are hoisted above tab disposal, so scroll position genuinely restores after tab round-trips instead of being silently reset.
+
+Focused regression coverage includes cross-offset instant ordering, midnight/DST-style offset cases, negative/huge/null/zero aggregation inputs, long/double overflow exclusion, 48-entry dense hypnograms, unknown/out-of-bed canonical grouping, gap and missing-bound preservation, positive-overlap/outside-session rejection with zero-length entries preserved rather than treated as overlaps, duplicate-key stability at 720 synthetic rows, compact sleep semantics/actions, keyboard movement, edge-stage mode content, and overlap error visibility.
 
 ## Emulator interaction evidence
 
@@ -95,17 +109,20 @@ Device context: Android 14 `google_apis/x86_64` emulator on the development VM, 
 | Font scale 2.0 | PASS — compact semantic icon navigation, compact provenance disclosure, no broken visual labels in reviewed 320/390 EN/RU light/dark captures; content scrolls |
 | Final contract responsive smoke | PASS — correct dp-equivalent 320 portrait, 390 portrait light/dark, tablet landscape, and 390 dark font 2.0; all four tabs loaded with zero horizontal-overflow nodes |
 | Chart/state responsive matrix | PASS — 6/6 representative combinations crossing 320/390 portrait and tablet landscape, EN/RU, light/dark, font scale 1.0/2.0; all four tabs + settings visited, chart tap changed the exact selected civil day, vertical scroll moved the chart, exact values expanded, date boundary roundtrip passed, zero horizontal-overflow nodes |
+| Final sleep/fitness font-2 matrix | PASS — 8/8 combinations (320/390dp × EN/RU × light/dark); four month workout time ranges, eight exact sleep time-value nodes and all four normal stage labels reached, compact hypnogram semantics present, source-time note reached, real landscape rotation kept Sleep selected, zero portrait/landscape overflow nodes |
 | Rotation/resume | PASS — landscape layout rendered without process crash |
 | Process recreation | PASS — manually selected valid date restored after force-stop/relaunch |
 | Rapid navigation | PASS — exact boundary landing verified; no crash during repeated bottom-tab switching/scrolling |
 | Per-tab scroll restoration | PASS — Health detail scroll position restored after Today round-trip |
 | Range across tabs | PASS — Month remained visually selected after tab switches |
-| Empty/error/zero states | PASS — distinct copy/states; retry recovered normal fixture |
+| Empty/error/zero/partial/sparse/offset/edge/overlap states | PASS — deterministic fixture-state captures; overlap is a sanitized validation error; retry/normal restoration verified |
 | Reduced motion | PASS — no custom whole-screen transition is used; only system component micro-motion remains |
+
+In the final font-2 matrix, usable content viewport before scrolling measured 462.7dp/64.3% of screen height at 320dp and 591.2dp/69.0% at 390dp; bottom navigation minimum target measured 74dp and header/date controls at least 48dp. Dense edge content is covered by the instrumented 48-entry test, which verifies compact `45 of 48` semantics plus distinct out-of-bed and raw unknown-type rows. The final fixture-state contact-sheet scan passed 8/8 expected visible states.
 
 ## TalkBack and semantics evidence
 
-Android Accessibility Suite/TalkBack evidence from the emulator was retained from the first pass and the changed semantics were rechecked through Compose semantic tests plus a final `uiautomator` inspection in this pass. Exact chart descriptions include measured, missing, and outside-coverage states. Expandable exact-values tables are semantic text, hypnogram stages have exact text alternatives, stage meaning is not color-only, vital cards expose selectable selected state, clickable date/settings controls carry labels on the clickable parent, and primary controls meet the 48dp target requirement.
+Android Accessibility Suite/TalkBack evidence from the emulator was retained from the first pass and the changed semantics were rechecked through Compose semantic tests plus a final `uiautomator` inspection in this pass. Exact chart descriptions include measured, missing, and outside-coverage states. Expandable exact-values tables are semantic text, hypnogram exploration uses compact summary/selected state/custom previous-next actions rather than an uninterruptible list of up to 48 entries, exact original stages remain in the table, stage meaning is not color-only, vital cards expose selectable selected state, clickable date/settings controls carry labels on the clickable parent, and primary controls meet the 48dp target requirement.
 
 This is not a substitute for a full human TalkBack audit on physical hardware.
 
@@ -116,14 +133,17 @@ This is not a substitute for a full human TalkBack audit on physical hardware.
 - [Dark/Russian/font-scale contact sheet](assets/accessibility-contact.png)
 - [Responsive width/tablet contact sheet](assets/responsive-matrix.png)
 - [Font-scale 2.0 before/after navigation and header](assets/large-font-before-after.png)
+- [Sleep/fitness font-scale 1.0 before/after](assets/sleep-fitness-font1.0-before-after.png)
+- [Sleep/fitness font-scale 2.0 before/after](assets/sleep-fitness-font2.0-before-after.png)
 
-Two visual critique-fix loops were performed on actual emulator captures:
+Visual critique-fix loops were performed on actual emulator captures:
 
 1. The first pass of this revision exposed oversized chart-control stacking and dead space in Fitness/Sleep summary rows. Controls were compacted into a row, and summary hierarchy was changed to a prominent full-width measurement card plus two compact facts.
 2. Tablet landscape showed excessive vertical pressure in the activity hero. Landscape chart height is now compact while exact values remain available, and content is bounded above the bottom navigation rather than permanently obscured.
 3. Font-scale-2 review exposed a broken wrapped Fitness label and a verbose fixed identity/date header. Compact mode now uses semantic icon-only navigation, a short visible demo badge plus information disclosure, full-width large-text controls, and non-breaking value/unit pairing where Russian metadata otherwise orphaned the unit.
+4. Sleep/fitness before-after review exposed a split `10:45 PM` bedtime and cramped large-text workout metadata. Metric pairs now stack full-width when constrained, the hypnogram exposes the selected exact stage below the canvas, and high-density workouts render as separated lazy cards without changing the underlying visual system.
 
-A silent emulator walkthrough was captured separately as session/PR evidence and is intentionally not committed as repository binary data. The final 81.1s chart/state recording exercises launch, chart tap/scrub selection, exact values, all consumer tabs, month range, rapid Empty/Error/Normal fixture-mode switching, return to Normal, rotation, tab recovery, and force-stop/relaunch. Recording SHA256: `6a20d335e702e41e53c61978468a6a327dfc44c1bb8ec34ea53b9c908b76ffe5`.
+A silent emulator walkthrough is captured separately as session/PR evidence and intentionally not committed as repository binary data. The final sleep/fitness recording exercises launch, month workout scrolling, dense edge-stage sleep exploration, invalid overlap recovery, rotation, and force-stop/relaunch. The final recording is 70.7 seconds and its session-evidence SHA256 is `bf7bce55dea42dc0c09ee149a18b5130b1c345707f9bcf99234107c8d21c7b76`.
 
 ## Emulator-only performance measurements
 
@@ -155,7 +175,7 @@ Interpretation: startup measurements vary substantially on this host, so no univ
 - The local debug APK excludes optional Compose tooling/test-manifest activities; the remaining AndroidX ProfileInstaller receiver is protected by the system `DUMP` permission. This is still not a release artifact.
 - Emulator accessibility evidence is not a substitute for a full human TalkBack audit on physical hardware.
 - Emulator frame measurements are strongly affected by SwiftShader, host load, and injected input; they document the tested environment rather than device quality.
-- The bundled 30-day fixture is contiguous, so missing-day gaps are validated by unit/semantic logic rather than shown as a default visual fixture gap.
+- The normal bundled 30-day fixture is contiguous. Missing-day gaps are directly visible in the deterministic sparse development mode and are also covered by unit/semantic logic.
 - The chart/state matrix is a representative axis-crossing set, not every Cartesian permutation; the separate large-font matrix exhaustively covers 320/390dp × EN/RU × light/dark at font scale 2.0.
 - The compact Android preview intentionally exposes fewer advanced/power-user diagnostics than the adaptive web dashboard.
 - Health Connect integration and the authenticated TLS tenant-bound read-only gateway remain future blockers for any live mode.

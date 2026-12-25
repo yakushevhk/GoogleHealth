@@ -37,7 +37,7 @@ def run(command, timeout=20):
 
 
 def adb(command, timeout=20):
-    return run("adb shell " + command, timeout=timeout)
+    return run("timeout 12 adb shell " + command, timeout=max(timeout, 15))
 
 
 def launch(clear=True, locale=None):
@@ -53,8 +53,10 @@ def launch(clear=True, locale=None):
 
 
 def dump_xml():
-    adb("uiautomator dump /data/local/tmp/hc-chart-matrix.xml >/dev/null 2>&1")
-    return run("adb shell cat /data/local/tmp/hc-chart-matrix.xml").stdout
+    dumped = adb("uiautomator dump /data/local/tmp/hc-chart-matrix.xml")
+    if "dumped to" not in dumped.stdout:
+        return ""
+    return run("timeout 8 adb shell cat /data/local/tmp/hc-chart-matrix.xml", timeout=10).stdout
 
 
 def parse_xml():
@@ -155,7 +157,11 @@ def verify_case(size_name, locale, theme, font_scale, outdir, capture=False):
     adb(f"settings put system font_scale {font_scale}")
     adb("cmd uimode night " + ("yes" if theme == "dark" else "no") + " >/dev/null")
     adb(f"cmd locale set-app-locales {PKG} --locales {locale} >/dev/null 2>&1")
+    adb("settings put system accelerometer_rotation 0")
+    adb("settings put system user_rotation 1 >/dev/null 2>&1")
+    time.sleep(0.25)
     adb("settings put system user_rotation 0 >/dev/null 2>&1")
+    time.sleep(0.25)
     launch(clear=True, locale=locale)
     locale_selected = select_russian_if_needed(locale, width, height)
     if locale_selected and locale == "ru":
@@ -302,6 +308,9 @@ def main():
     adb("wm size reset")
     adb("wm density reset")
     adb("settings put system font_scale 1.0")
+    adb("settings put system accelerometer_rotation 0")
+    adb("settings put system user_rotation 0")
+    adb("pm clear " + PKG + " >/dev/null 2>&1")
     adb("cmd uimode night no >/dev/null")
     payload = {"results": results, "passed": sum(not item["failures"] for item in results), "total": len(results)}
     (outdir / "chart-state-matrix.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2))

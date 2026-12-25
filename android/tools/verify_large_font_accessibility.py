@@ -22,7 +22,8 @@ LOCALES = {
         "today": "Today", "fitness": "Fitness", "sleep": "Sleep", "health": "Health",
         "settings": "Settings", "about": "About synthetic preview", "close": "Close",
         "details": "not medical or live health data", "badge": "Demo",
-        "today_ready": "Recorded data", "show_exact": "Show exact values",
+        "today_ready": "Recorded data", "show_exact": "Show exact values", "month": "Month",
+        "hypnogram_summary": "sleep stage entries have positive timed intervals",
         "source_note": "never used for inference",
         "stages": ["Light", "Deep", "REM", "Awake"],
     },
@@ -30,7 +31,8 @@ LOCALES = {
         "today": "Сегодня", "fitness": "Фитнес", "sleep": "Сон", "health": "Здоровье",
         "settings": "Настройки", "about": "О синтетическом просмотре", "close": "Закрыть",
         "details": "не являются медицинскими", "badge": "Демо",
-        "today_ready": "Записанные данные", "show_exact": "Показать точные значения",
+        "today_ready": "Записанные данные", "show_exact": "Показать точные значения", "month": "Месяц",
+        "hypnogram_summary": "этапов сна",
         "source_note": "никогда не используется",
         "stages": ["Лёгкий", "Глубокий", "БДГ", "Бодрствование"],
     },
@@ -42,7 +44,7 @@ def run(command, timeout=20):
 
 
 def adb(command, timeout=20):
-    return run("adb shell " + command, timeout=timeout)
+    return run("timeout 12 adb shell " + command, timeout=max(timeout, 15))
 
 
 def launch(clear=True):
@@ -55,8 +57,10 @@ def launch(clear=True):
 
 
 def dump_xml():
-    adb("uiautomator dump /data/local/tmp/hc-large-font.xml >/dev/null 2>&1")
-    return run("adb shell cat /data/local/tmp/hc-large-font.xml").stdout
+    dumped = adb("uiautomator dump /data/local/tmp/hc-large-font.xml")
+    if "dumped to" not in dumped.stdout:
+        return ""
+    return run("timeout 8 adb shell cat /data/local/tmp/hc-large-font.xml", timeout=10).stdout
 
 
 def parse_xml():
@@ -110,19 +114,25 @@ def wait_text(text, timeout=8):
 
 
 def current_rotation():
+    window = run("timeout 12 adb shell dumpsys window 2>/dev/null | grep mCurrentRotation | head -1", timeout=15).stdout
+    match = re.search(r"ROTATION_(0|90|180|270)", window)
+    if match:
+        return {"0": 0, "90": 1, "180": 2, "270": 3}[match.group(1)]
     try:
         return int(ET.fromstring(dump_xml()).attrib.get("rotation", "0"))
     except (ET.ParseError, TypeError, ValueError):
-        return 0
+        return -1
 
 
 def rotate_to(target, timeout=8):
+    adb("settings put system accelerometer_rotation 0")
+    adb(f"settings put system user_rotation {target}")
+    time.sleep(0.6)
     deadline = time.time() + timeout
     while time.time() < deadline:
         if current_rotation() == target:
             return True
-        run("adb emu rotate >/dev/null 2>&1")
-        time.sleep(1.1)
+        time.sleep(0.8)
     return current_rotation() == target
 
 
@@ -233,18 +243,21 @@ def verify_case(width_dp, locale, theme, outdir):
     adb(f"wm size {width_px}x{height_px}")
     adb(f"wm density {density}")
     adb("settings put system font_scale 2.0")
-    adb("settings put system accelerometer_rotation 1")
+    adb("settings put system accelerometer_rotation 0")
     adb("settings put system user_rotation 0")
     rotate_to(0)
     adb("cmd uimode night " + ("yes" if theme == "dark" else "no") + " >/dev/null")
+    time.sleep(0.5)
     adb(f"cmd locale set-app-locales {PKG} --locales en >/dev/null 2>&1")
     launch(clear=True)
     result = {"width_dp": width_dp, "locale": locale, "theme": theme, "checks": {}, "errors": []}
     stem = f"font2-{width_dp}dp-{locale}-{theme}"
 
     if not wait_text(LOCALES["en"]["today_ready"] if locale == "ru" else strings["today_ready"], timeout=10):
-        result["errors"].append("initial content did not load")
-        return result
+        launch(clear=False)
+        if not wait_text(LOCALES["en"]["today_ready"] if locale == "ru" else strings["today_ready"], timeout=8):
+            result["errors"].append("initial content did not load")
+            return result
     if locale == "ru" and not select_russian_if_needed(locale, width_px, height_px):
         result["errors"].append("russian locale selection failed")
         return result
@@ -268,11 +281,42 @@ def verify_case(width_dp, locale, theme, outdir):
         time.sleep(0.4)
     result["checks"]["info_disclosure"] = bool(info_opened and info_copy)
 
+    if tap_desc(strings["fitness"]):
+        wait_text(strings["fitness"], timeout=5)
+        tap_text(strings["month"])
+        time.sleep(0.8)
+        fitness_ranges = set()
+        for scroll_index in range(8):
+            for node in app_nodes():
+                text = node.attrib.get("text", "")
+                if TIME_RANGE_RE.search(text):
+                    fitness_ranges.add(text)
+            if scroll_index == 0 and width_dp == 320 and locale == "en" and theme == "dark":
+                run(f"adb exec-out screencap -p > '{outdir / (stem + '-fitness-month.png')}'")
+            scroll_up(width_px, height_px)
+        result["checks"]["fitness_month_ranges_seen"] = len(fitness_ranges)
+    else:
+        result["checks"]["fitness_month_ranges_seen"] = 0
+
     if not tap_desc(strings["sleep"]):
         result["errors"].append("sleep tab could not be selected")
         return result
     if not wait_text(strings["sleep"], timeout=6):
         result["errors"].append("sleep content did not load")
+    hypno_descriptions = []
+    for _ in range(7):
+        hypno_descriptions = [
+            node.attrib.get("content-desc", "")
+            for node in app_nodes()
+            if strings["hypnogram_summary"] in node.attrib.get("content-desc", "")
+        ]
+        if hypno_descriptions:
+            break
+        scroll_up(width_px, height_px)
+    result["checks"]["hypnogram_compact_summary"] = bool(hypno_descriptions) and len(hypno_descriptions[0]) < 240
+    result["checks"]["hypnogram_summary_length"] = len(hypno_descriptions[0]) if hypno_descriptions else 0
+    run(f"adb exec-out screencap -p > '{outdir / (stem + '-sleep-top.png')}'")
+
     row_ranges = set()
     stage_seen = set()
     reached_source_note = False
@@ -350,11 +394,13 @@ def evaluate(result):
         failures.append("portrait horizontal overflow")
     if checks.get("landscape_overflow_nodes", 99) != 0:
         failures.append("landscape horizontal overflow")
-    for key in ("compact_badge_visible", "info_disclosure", "exact_values_expanded", "source_note_reached", "rotation_reached_landscape", "rotation_keeps_sleep", "all_tabs_landscape"):
+    for key in ("compact_badge_visible", "info_disclosure", "hypnogram_compact_summary", "exact_values_expanded", "source_note_reached", "rotation_reached_landscape", "rotation_keeps_sleep", "all_tabs_landscape"):
         if checks.get(key) is not True:
             failures.append(f"{key} false")
     if checks.get("compact_nav_visual_text_nodes", 99) != 0:
         failures.append("compact navigation unexpectedly rendered clipped visual text labels")
+    if checks.get("fitness_month_ranges_seen", 0) < 4:
+        failures.append(f"fitness month ranges {checks.get('fitness_month_ranges_seen')}/4")
     if checks.get("exact_stage_labels_seen", 0) < 4:
         failures.append(f"stage labels {checks.get('exact_stage_labels_seen')}/4")
     if checks.get("exact_row_ranges_seen", 0) < 7:
@@ -365,6 +411,7 @@ def evaluate(result):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True)
+    parser.add_argument("--case", help="optional width_dp:locale:theme filter")
     args = parser.parse_args()
     outdir = Path(args.out)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -372,6 +419,8 @@ def main():
     for width_dp in (320, 390):
         for locale in ("en", "ru"):
             for theme in ("light", "dark"):
+                if args.case and args.case != f"{width_dp}:{locale}:{theme}":
+                    continue
                 result = verify_case(width_dp, locale, theme, outdir)
                 result["failures"] = evaluate(result)
                 results.append(result)
@@ -381,7 +430,8 @@ def main():
     adb("wm density reset")
     adb("settings put system font_scale 1.0")
     adb("settings put system user_rotation 0")
-    adb("settings put system accelerometer_rotation 1")
+    adb("settings put system accelerometer_rotation 0")
+    adb("pm clear " + PKG + " >/dev/null 2>&1")
     adb("cmd uimode night no >/dev/null")
     payload = {"results": results, "passed": sum(not result["failures"] for result in results), "total": len(results)}
     (outdir / "large-font-accessibility.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2))

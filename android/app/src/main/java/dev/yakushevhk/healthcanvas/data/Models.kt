@@ -192,6 +192,6 @@ enum class RangeDays(val days: Int) { DAY(1), WEEK(7), MONTH(30) }
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class LocaleOption { SYSTEM, EN, RU }
 enum class UnitSystem { METRIC, IMPERIAL }
-enum class FixtureMode { NORMAL, EMPTY, ZERO, ERROR }
+enum class FixtureMode { NORMAL, PARTIAL, EMPTY, ZERO, SPARSE, OFFSET, EDGE_SLEEP, OVERLAP, ERROR }
 enum class AppTab { TODAY, FITNESS, SLEEP, HEALTH, SETTINGS }
 enum class VitalMetric { RESTING_HR, HRV, SPO2, WEIGHT }

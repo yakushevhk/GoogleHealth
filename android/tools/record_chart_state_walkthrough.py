@@ -16,7 +16,7 @@ def run(command, timeout=20):
 
 
 def adb(command, timeout=20):
-    return run("adb shell " + command, timeout=timeout)
+    return run("timeout 12 adb shell " + command, timeout=max(timeout, 15))
 
 
 def dump_xml():

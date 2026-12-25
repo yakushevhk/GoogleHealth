@@ -2,6 +2,7 @@ package dev.yakushevhk.healthcanvas.data
 
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.time.Instant
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
@@ -88,8 +89,96 @@ object FixtureCodec {
                 exercise = emptyList(),
             )
         })
+        FixtureMode.PARTIAL -> fixture.copy(days = fixture.days.mapIndexed { dayIndex, day ->
+            day.copy(
+                sleep = day.sleep?.copy(
+                    minutesAwake = if (dayIndex % 2 == 0) null else day.sleep.minutesAwake,
+                    stages = day.sleep.stages.mapIndexed { stageIndex, stage ->
+                        if (stageIndex % 2 == 1) stage.copy(minutes = null) else stage
+                    },
+                ),
+                exercise = day.exercise.mapIndexed { exerciseIndex, session ->
+                    if (exerciseIndex == 0) {
+                        session.copy(
+                            activeDuration = null,
+                            endTime = null,
+                            metrics = session.metrics - "distanceMillimeters",
+                        )
+                    } else session
+                },
+            )
+        })
+        FixtureMode.SPARSE -> fixture.copy(days = fixture.days.filterIndexed { index, _ -> index % 4 != 1 || index == fixture.days.lastIndex }.mapIndexed { index, day ->
+            if (index % 3 == 0) {
+                day.copy(steps = null, restingHeartRateBpm = null, hrvRmssdMs = null)
+            } else day
+        })
+        FixtureMode.OFFSET -> fixture.copy(days = fixture.days.mapIndexed { dayIndex, day ->
+            val offset = if (dayIndex % 2 == 0) "-18000s" else "3600s"
+            day.copy(
+                sleep = day.sleep?.copy(
+                    startTime = day.sleep.startTime?.removeSuffix("Z"),
+                    endTime = day.sleep.endTime?.removeSuffix("Z"),
+                    startUtcOffset = offset,
+                    endUtcOffset = offset,
+                    stages = day.sleep.stages.map { stage ->
+                        stage.copy(startTime = stage.startTime?.removeSuffix("Z"), endTime = stage.endTime?.removeSuffix("Z"))
+                    },
+                ),
+                exercise = day.exercise.map { session ->
+                    session.copy(
+                        startTime = session.startTime?.removeSuffix("Z"),
+                        endTime = session.endTime?.removeSuffix("Z"),
+                        startUtcOffset = offset,
+                        endUtcOffset = offset,
+                    )
+                },
+            )
+        })
+        FixtureMode.EDGE_SLEEP -> fixture.copy(days = fixture.days.mapIndexed { index, day ->
+            if (index != fixture.days.lastIndex || day.sleep == null) {
+                day
+            } else {
+                val epoch = Instant.parse("2026-01-01T21:00:00Z")
+                val types = listOf("LIGHT", "DEEP", "REM", "OUT_OF_BED", "UNKNOWN_KIND")
+                val timed = (0 until 45).map { stageIndex ->
+                    val start = epoch.plusSeconds((30 + stageIndex * 10) * 60L)
+                    SleepStage(
+                        type = types[stageIndex % types.size],
+                        startTime = start.toString(),
+                        endTime = start.plusSeconds(240L).toString(),
+                        minutes = if (stageIndex == 10) null else 4,
+                    )
+                }
+                val zeroStart = epoch.plusSeconds(20 * 60L)
+                day.copy(sleep = day.sleep.copy(
+                    startTime = "2026-01-01T22:00:00",
+                    endTime = "2026-01-02T07:00:00",
+                    startUtcOffset = "3600s",
+                    endUtcOffset = "7200s",
+                    minutesAwake = null,
+                    stages = timed + listOf(
+                        SleepStage(type = "REM", startTime = zeroStart.toString(), endTime = zeroStart.toString(), minutes = 0),
+                        SleepStage(type = "LIGHT", startTime = null, endTime = null, minutes = null),
+                        SleepStage(type = "DEEP", startTime = null, endTime = null, minutes = null),
+                    ),
+                ))
+            }
+        })
+        FixtureMode.OVERLAP -> fixture.copy(days = fixture.days.mapIndexed { index, day ->
+            val sleep = day.sleep
+            if (index != fixture.days.lastIndex || sleep == null || sleep.stages.size < 2) {
+                day
+            } else {
+                val first = sleep.stages.first()
+                val second = sleep.stages[1].copy(startTime = first.startTime)
+                day.copy(sleep = sleep.copy(stages = listOf(first, second) + sleep.stages.drop(2)))
+            }
+        })
         FixtureMode.ERROR -> error("ERROR is represented as a load failure, not a transformed fixture")
     }
+
+    fun validateTransformed(fixture: DemoFixture) = validateFixture(fixture)
 
     private fun validateFixture(fixture: DemoFixture) {
         if (fixture.schemaVersion != SUPPORTED_SCHEMA_VERSION) throw FixtureValidationException("unsupported synthetic fixture schema")
@@ -152,6 +241,23 @@ object FixtureCodec {
             validateString(stage.endTime, "sleep-stage end timestamp")
             requireNonNegative(stage.minutes, "sleep-stage duration")
             validateTimedPair(stage.startTime, stage.endTime, sleep.startUtcOffset, sleep.endUtcOffset ?: sleep.startUtcOffset)
+        }
+        val sessionStart = sleep.startTime?.let { parseDateTimeMillis(it, sleep.startUtcOffset) }
+        val sessionEnd = sleep.endTime?.let { parseDateTimeMillis(it, sleep.endUtcOffset ?: sleep.startUtcOffset) }
+        val positiveTimedStages = sleep.stages.mapNotNull { stage ->
+            val start = stage.startTime?.let { parseDateTimeMillis(it, sleep.startUtcOffset) }
+            val end = stage.endTime?.let { parseDateTimeMillis(it, sleep.endUtcOffset ?: sleep.startUtcOffset) }
+            if (start == null || end == null || end <= start) null else start to end
+        }.sortedBy { it.first }
+        if (sessionStart != null && sessionEnd != null && sessionEnd > sessionStart) {
+            positiveTimedStages.forEach { (start, end) ->
+                if (start < sessionStart || end > sessionEnd) {
+                    throw FixtureValidationException("sleep stage outside session bounds")
+                }
+            }
+        }
+        positiveTimedStages.zipWithNext().forEach { (previous, next) ->
+            if (next.first < previous.second) throw FixtureValidationException("overlapping sleep stages")
         }
     }
 
@@ -270,7 +376,7 @@ class SyntheticFixtureRepository(
         return withContext(Dispatchers.IO) {
             try {
                 val base = cached ?: FixtureCodec.parse(FixtureCodec.readBounded(openAsset())).also { cached = it }
-                if (token != generation.get()) LoadResult.Stale else LoadResult.Success(FixtureCodec.transform(base, mode))
+                if (token != generation.get()) LoadResult.Stale else LoadResult.Success(FixtureCodec.transform(base, mode).also(FixtureCodec::validateTransformed))
             } catch (error: CancellationException) {
                 throw error
             } catch (error: FixtureValidationException) {
