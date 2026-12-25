@@ -56,11 +56,41 @@ data class SleepSession(
     val minutesInSleepPeriod: Int? = null,
     val stages: List<SleepStage> = emptyList(),
 ) {
+    /** Bounded coverage-aware awake-minute aggregate. Null stage durations remain
+     * missing rather than zero; invalid/overflowing values are excluded explicitly. */
+    val awakeMinutesAggregate: IntAggregate
+        get() {
+            minutesAwake?.let { explicit ->
+                return if (explicit >= 0) IntAggregate(explicit, presentCount = 1) else IntAggregate(null, presentCount = 0, invalidCount = 1)
+            }
+            val awakeStages = stages.filter { it.type.equals("AWAKE", true) || it.type.equals("OUT_OF_BED", true) }
+            if (awakeStages.isEmpty()) return IntAggregate(null, presentCount = 0)
+            var total = 0L
+            var present = 0
+            var missing = 0
+            var invalid = 0
+            awakeStages.forEach { stage ->
+                val minutes = stage.minutes
+                when {
+                    minutes == null -> missing++
+                    minutes < 0 -> invalid++
+                    minutes.toLong() > Int.MAX_VALUE - total -> invalid++
+                    else -> {
+                        total += minutes
+                        present++
+                    }
+                }
+            }
+            return IntAggregate(
+                total = if (present > 0) total.toInt() else null,
+                presentCount = present,
+                missingCount = missing,
+                invalidCount = invalid,
+            )
+        }
+
     val awakeMinutesOrStages: Int?
-        get() = minutesAwake ?: stages
-            .filter { it.type.equals("AWAKE", true) || it.type.equals("OUT_OF_BED", true) }
-            .sumOf { it.minutes ?: 0 }
-            .takeIf { it > 0 || stages.any { stage -> stage.type.equals("AWAKE", true) } }
+        get() = awakeMinutesAggregate.total
 }
 
 @Serializable
@@ -83,18 +113,29 @@ data class ExerciseSession(
     val activeDuration: String? = null,
     val metrics: Map<String, kotlinx.serialization.json.JsonElement> = emptyMap(),
 ) {
+    /** Whole non-negative minutes representable in the integer contract. Supplied
+     * malformed, negative, sub-minute-precision, or overflowing durations are
+     * reported missing; valid timestamps are not used to launder a bad supplied
+     * duration back into a plausible value. */
     val durationMinutes: Int?
         get() {
             val duration = activeDuration
             if (duration != null) {
                 if (duration.startsWith("PT")) {
-                    runCatching { java.time.Duration.parse(duration).toMinutes().toInt() }.getOrNull()?.takeIf { it >= 0 }?.let { return it }
+                    val parsed = runCatching { java.time.Duration.parse(duration) }.getOrNull() ?: return null
+                    if (parsed.isNegative || parsed.nano != 0 || parsed.seconds % 60L != 0L) return null
+                    return boundedWholeMinutes(parsed.seconds / 60L)
                 }
-                duration.removeSuffix("s").removeSuffix("S").toLongOrNull()?.takeIf { it >= 0L }?.let { return (it / 60).toInt() }
+                val seconds = duration.removeSuffix("s").removeSuffix("S").toLongOrNull() ?: return null
+                if (seconds < 0L || seconds % 60L != 0L) return null
+                return boundedWholeMinutes(seconds / 60L)
             }
             val start = parseDateTimeMillis(startTime, startUtcOffset)
             val end = parseDateTimeMillis(endTime, endUtcOffset ?: startUtcOffset)
-            return if (start != null && end != null && end >= start) ((end - start) / 60000L).toInt() else null
+            if (start == null || end == null) return null
+            val elapsedMillis = runCatching { Math.subtractExact(end, start) }.getOrNull() ?: return null
+            if (elapsedMillis < 0L || elapsedMillis % 60_000L != 0L) return null
+            return boundedWholeMinutes(elapsedMillis / 60_000L)
         }
 
     val caloriesKcal: Double?
@@ -103,6 +144,9 @@ data class ExerciseSession(
     val distanceMillimeters: Long?
         get() = metrics["distanceMillimeters"]?.toString()?.toLongOrNull()
 }
+
+private fun boundedWholeMinutes(minutes: Long): Int? =
+    minutes.takeIf { it in 0L..Int.MAX_VALUE }?.toInt()
 
 fun parseInstantMillis(value: String): Long? = runCatching {
     java.time.Instant.parse(value).toEpochMilli()
@@ -124,9 +168,9 @@ fun parseUtcOffset(value: String?): ZoneOffset? {
     return runCatching { ZoneOffset.of(value.trim()) }.getOrNull()
 }
 
-/** Parses an instant without silently applying a device zone. Absolute ISO
- * timestamps win; local date-times require a valid source offset, otherwise the
- * caller may explicitly use the supplied fallback zone. */
+/** Parses an instant without silently inferring a malformed source zone.
+ * Absolute ISO timestamps win. Local date-times use the supplied fallback only
+ * when no source offset was provided; a non-null malformed offset returns null. */
 fun parseDateTimeMillis(
     value: String?,
     utcOffset: String? = null,
@@ -136,7 +180,11 @@ fun parseDateTimeMillis(
     runCatching { return java.time.Instant.parse(value).toEpochMilli() }
     runCatching { return OffsetDateTime.parse(value).toInstant().toEpochMilli() }
     val local = runCatching { LocalDateTime.parse(value) }.getOrNull() ?: return null
-    val zone = parseUtcOffset(utcOffset) ?: fallbackZone
+    val zone = if (utcOffset == null) {
+        fallbackZone
+    } else {
+        parseUtcOffset(utcOffset) ?: return null
+    }
     return runCatching { local.atZone(zone).toInstant().toEpochMilli() }.getOrNull()
 }
 

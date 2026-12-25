@@ -366,18 +366,23 @@ fun TrendChart(
         }
         if (expanded) {
             Column(Modifier.fillMaxWidth().testTag("trendExactTable")) {
+                val largeText = LocalConfiguration.current.fontScale >= 1.5f
                 points.forEach { point ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        Text(shortDayLabel(point.date), Modifier.weight(0.38f), fontSize = 12.sp)
-                        Text(
-                            when {
-                                point.presence == DayPresence.OUTSIDE_COVERAGE -> outsideCoverage
-                                point.presence == DayPresence.MISSING_DAY -> missingDay
-                                else -> point.value?.let { "${numberText(it, digits)} $unit" } ?: noData
-                            },
-                            Modifier.weight(0.62f),
-                            fontSize = 12.sp,
-                        )
+                    val valueText = when {
+                        point.presence == DayPresence.OUTSIDE_COVERAGE -> outsideCoverage
+                        point.presence == DayPresence.MISSING_DAY -> missingDay
+                        else -> point.value?.let { "${numberText(it, digits)} $unit" } ?: noData
+                    }
+                    if (largeText) {
+                        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            Text(shortDayLabel(point.date), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            Text(valueText, fontSize = 12.sp)
+                        }
+                    } else {
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            Text(shortDayLabel(point.date), Modifier.weight(0.38f), fontSize = 12.sp)
+                            Text(valueText, Modifier.weight(0.62f), fontSize = 12.sp)
+                        }
                     }
                 }
             }
@@ -538,11 +543,22 @@ fun HypnogramTable(session: SleepSession?, modifier: Modifier = Modifier) {
     if (session == null || session.stages.isEmpty()) return
     Column(modifier = modifier.fillMaxWidth().testTag("hypnogramTable")) {
         Text(stringResource(R.string.exact_values), fontWeight = FontWeight.Medium, fontSize = 13.sp)
+        val largeText = LocalConfiguration.current.fontScale >= 1.5f
         session.stages.forEach { stage ->
-            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stageLabel(stage.type), modifier = Modifier.weight(1f), fontSize = 12.sp)
-                Text("${timeText(stage.startTime, session.startUtcOffset)}–${timeText(stage.endTime, session.endUtcOffset ?: session.startUtcOffset)}", fontSize = 12.sp)
-                Text(stage.minutes?.let { "${numberText(it)} ${stringResource(R.string.unit_min)}" } ?: stringResource(R.string.no_data), fontSize = 12.sp)
+            val timeRange = "${timeText(stage.startTime, session.startUtcOffset)}–${timeText(stage.endTime, session.endUtcOffset ?: session.startUtcOffset)}"
+            val duration = stage.minutes?.let { "${numberText(it)} ${stringResource(R.string.unit_min)}" } ?: stringResource(R.string.no_data)
+            if (largeText) {
+                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                    Text(stageLabel(stage.type), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text(timeRange, fontSize = 12.sp)
+                    Text(duration, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stageLabel(stage.type), modifier = Modifier.weight(1f), fontSize = 12.sp)
+                    Text(timeRange, fontSize = 12.sp)
+                    Text(duration, fontSize = 12.sp)
+                }
             }
         }
     }

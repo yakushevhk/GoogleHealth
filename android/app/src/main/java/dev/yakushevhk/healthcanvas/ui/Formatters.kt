@@ -33,9 +33,10 @@ fun shortDayLabel(date: String): String = runCatching {
 }.getOrDefault(date)
 
 /**
- * Formats a measurement instant in its recorded source offset when one is
- * present and valid. If the source has no usable offset, the caller-visible
- * fallback is explicitly the device zone rather than an implicit rewrite.
+ * Formats a measurement instant in its recorded source offset when valid.
+ * Missing offsets use the caller-visible device-zone fallback. Malformed
+ * offsets are never used to infer a local instant; an already absolute instant
+ * remains valid and is rendered in the fallback zone.
  */
 fun timeText(
     instant: String?,

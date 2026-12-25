@@ -7,7 +7,9 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import org.junit.Rule
@@ -122,4 +124,39 @@ class AppNavigationTest {
         composeRule.onNodeWithTag("retryButton").performClick()
         waitTag("activityHero")
     }
+    @Test
+    fun russianExactValuesAndAccessibleErrorCopyRemainLocalized() {
+        waitTag("activityHero")
+        composeRule.onNodeWithTag("settingsButton").performClick()
+        waitTag("settingsScreen")
+        composeRule.onNodeWithTag("choiceRU").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Настройки").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag("tabHEALTH").performClick()
+        waitTag("healthScreen")
+        composeRule.onNodeWithTag("healthScreen").performScrollToNode(hasTestTag("metricDetail"))
+        waitTag("metricDetail")
+        composeRule.onNodeWithTag("toggleExactValues").performClick()
+        waitTag("trendExactTable")
+        composeRule.onNodeWithText("Скрыть точные значения").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("settingsButton").performClick()
+        waitTag("settingsScreen")
+        composeRule.onNodeWithTag("choiceERROR").performClick()
+        composeRule.onNodeWithTag("tabTODAY").performClick()
+        waitTag("errorState")
+        composeRule.onNodeWithText("Ошибка синтетического набора").assertIsDisplayed()
+        composeRule.onNodeWithText("Повторить").performClick()
+        waitTag("activityHero")
+
+        composeRule.onNodeWithTag("settingsButton").performClick()
+        waitTag("settingsScreen")
+        composeRule.onNodeWithTag("choiceEN").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Settings").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
 }

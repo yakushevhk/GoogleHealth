@@ -10,8 +10,13 @@ data class SeriesPoint(
     val presence: DayPresence = DayPresence.PRESENT,
 )
 
-data class IntAggregate(val total: Int?, val presentCount: Int, val missingCount: Int) {
-    val partial: Boolean get() = presentCount > 0 && missingCount > 0
+data class IntAggregate(
+    val total: Int?,
+    val presentCount: Int,
+    val missingCount: Int = 0,
+    val invalidCount: Int = 0,
+) {
+    val partial: Boolean get() = presentCount > 0 && (missingCount + invalidCount) > 0
 }
 
 data class LongAggregate(val total: Long?, val presentCount: Int, val missingCount: Int) {

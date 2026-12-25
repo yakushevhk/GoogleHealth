@@ -5,7 +5,7 @@ Validation date: 2026-12-25 (Australia/Sydney). Evidence is synthetic and emulat
 ## Build integrity
 
 - Debug APK: `app-debug.apk`, 12 MiB class artifact, local/demo only
-- Final SHA256: `b2b2714ae170c36999d16f9a45cb931abff09c5c956ae3cd3aa488af3be438d4`
+- Final SHA256: `9df1e72cf30741894fd3f2fe15f780863c629b775380ea924a9d72940147eb19`
 - Reproducible local build command: `cd android && ./gradlew --no-daemon testDebugUnitTest assembleDebug`
 - Final local verification command: `cd android && ./gradlew --no-daemon testDebugUnitTest assembleDebug connectedDebugAndroidTest`
 - Merged manifest contains no `android.permission.INTERNET`; `allowBackup=false`, `fullBackupContent=false`, and cleartext traffic is disabled
@@ -16,15 +16,15 @@ Validation date: 2026-12-25 (Australia/Sydney). Evidence is synthetic and emulat
 | Check | Result |
 |---|---|
 | Fixture contract | PASS — 30 days, 4 exercises, 7 sleep sessions |
-| Unit tests | PASS — 17 tests, 0 failures, 0 errors, 0 skipped |
-| Compose instrumented tests | PASS — 7 tests, 0 failures, 0 skipped |
+| Unit tests | PASS — 22 tests, 0 failures, 0 errors, 0 skipped |
+| Compose instrumented tests | PASS — 8 tests, 0 failures, 0 skipped |
 | Debug assemble | PASS |
 | Manifest network audit | PASS — no `INTERNET` permission |
 | Synthetic fixture generator contract | PASS |
 
-Unit coverage includes deterministic fixture shape, unknown-field tolerance, null versus numeric zero, inclusive civil ranges, explicit missing and outside-coverage placeholders, invalid date-bound rejection, zero-preserving exercise counts, partial exercise aggregates, exercise duration parsing, exact timed sleep-stage lengths, timezone-independent civil/instant calculations, source UTC offsets, midnight/DST/missing/invalid time inputs, oversized numeric-offset rejection, repository stale-response rejection, empty mode, and non-synthetic fixture rejection.
+Unit coverage includes deterministic fixture shape, bounded input reads, supported schema/synthetic enforcement, malformed JSON rejection, unique valid civil-date validation, duplicate/out-of-range/mismatched exercise-date rejection, negative structural scalar rejection, unknown-field tolerance, null versus numeric zero, inclusive civil ranges, explicit missing and outside-coverage placeholders, invalid date-bound rejection, zero-preserving exercise counts, partial exercise aggregates, overflow/malformed/negative/sub-minute-precision exercise duration handling, exact timed sleep-stage lengths, timezone-independent civil/instant calculations, source UTC offsets, midnight/DST/missing/invalid time inputs, malformed explicit offsets without device-zone inference, oversized numeric-offset rejection, null/mixed/zero/overflowing sleep-stage awake aggregation, repository stale-response rejection, empty mode, and non-synthetic fixture rejection.
 
-Compose coverage includes bottom navigation across Today/Fitness/Sleep/Health, boundary-disabled date controls, exact rapid-tap date landing (`Dec 27, 2025` after six previous taps from the fixture end), range controls, expandable exact chart values, per-tab scroll restoration, rotation/recreation with a valid restored date, settings fixture-mode selection, error state, and retry recovery.
+Compose coverage includes bottom navigation across Today/Fitness/Sleep/Health, boundary-disabled date controls, exact rapid-tap date landing (`Dec 27, 2025` after six previous taps from the fixture end), range controls, expandable exact chart values, Russian localized exact-value controls/error copy, per-tab scroll restoration, rotation/recreation with a valid restored date, settings fixture-mode selection, error state, and retry recovery.
 
 ## Correctness changes validated in this pass
 
@@ -34,6 +34,16 @@ Compose coverage includes bottom navigation across Today/Fitness/Sleep/Health, b
 - A recorded zero workout count is rendered as zero. Fitness duration/distance/energy totals distinguish measured zero, missing fields, and partial aggregates.
 - Timed sleep/exercise values use the recorded source UTC offset when present. Device-zone fallback is explicit in the UI. Invalid/missing timestamps are rendered as missing rather than guessed.
 - No score, diagnosis, readiness judgment, or clinical interpretation was added.
+
+## Final data-contract correctness pass
+
+The final pass tightened local synthetic data contracts without adding live connectivity or medical interpretation:
+
+- Sleep awake aggregation no longer treats a null stage duration as zero. Valid explicit `minutesAwake` remains authoritative, measured zero stays zero, unknown durations stay missing, partial coverage is displayed as measured/total stages, and negative or overflowing entries are counted as invalid omissions rather than hidden.
+- Exercise durations are checked before integer conversion. ISO/plain durations and timestamp-derived intervals must be non-negative whole minutes representable in the integer contract. Malformed, negative, overflowing, or sub-minute-precision input is missing; a bad supplied duration is not repaired by valid timestamps.
+- Absolute ISO timestamps remain explicit. Local timestamps use the device-zone fallback only when the source offset is absent; a non-null malformed offset is never used to infer an instant. UI provenance copy states this fallback/malformed-offset rule in English and Russian.
+- Fixture decoding is bounded and validated before use: maximum input size, schema version 1, synthetic-only, canonical valid unique sorted civil dates within the documented schema horizon, base/final-date consistency, exercise/containing-date consistency, nonnegative structural scalars, timed-interval ordering, and list/string/object/array/nesting limits. Validation errors are category-only and never echo raw payload content.
+- Exact-value tables now use stacked rows at large font scales so stage labels, times, durations, and values remain readable instead of being compressed into clipped narrow columns.
 
 ## Emulator interaction evidence
 
@@ -50,6 +60,7 @@ Device context: Android 14 `google_apis/x86_64` emulator on the development VM, 
 | Russian locale | PASS — consumer labels, dates, units, and navigation localized |
 | Font scale 1.3 | PASS — no header collision; adaptive identity layout |
 | Font scale 2.0 | PASS — adaptive stacked identity; bottom navigation labels remain separated; content scrolls |
+| Final contract responsive smoke | PASS — correct dp-equivalent 320 portrait, 390 portrait light/dark, tablet landscape, and 390 dark font 2.0; all four tabs loaded with zero horizontal-overflow nodes |
 | Rotation/resume | PASS — landscape layout rendered without process crash |
 | Process recreation | PASS — manually selected valid date restored after force-stop/relaunch |
 | Rapid navigation | PASS — exact boundary landing verified; no crash during repeated bottom-tab switching/scrolling |

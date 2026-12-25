@@ -290,7 +290,15 @@ fun SleepScreen(state: HealthCanvasUiState, onRange: (RangeDays) -> Unit) {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     MetricTile(stringResource(R.string.bedtime), timeText(latest?.startTime, latest?.startUtcOffset), null, stringResource(R.string.latest_date), Modifier.weight(1f))
-                    MetricTile(stringResource(R.string.awake), latest?.awakeMinutesOrStages?.let(::minutesText) ?: stringResource(R.string.no_data), null, "${stringResource(R.string.recorded_sessions)}: ${numberText(sessions.size)}", Modifier.weight(1f))
+                    val awakeAggregate = latest?.awakeMinutesAggregate
+                    val awakeStageCount = awakeAggregate?.let { it.presentCount + it.missingCount + it.invalidCount } ?: 0
+                    val awakeMeta = when {
+                        awakeAggregate == null -> "${stringResource(R.string.recorded_sessions)}: ${numberText(sessions.size)}"
+                        awakeAggregate.invalidCount > 0 -> stringResource(R.string.awake_stage_coverage_invalid, awakeAggregate.presentCount, awakeStageCount, awakeAggregate.invalidCount)
+                        awakeAggregate.missingCount > 0 -> stringResource(R.string.awake_stage_coverage, awakeAggregate.presentCount, awakeStageCount)
+                        else -> "${stringResource(R.string.recorded_sessions)}: ${numberText(sessions.size)}"
+                    }
+                    MetricTile(stringResource(R.string.awake), awakeAggregate?.total?.let(::minutesText) ?: stringResource(R.string.no_data), null, awakeMeta, Modifier.weight(1f))
                 }
             }
         }

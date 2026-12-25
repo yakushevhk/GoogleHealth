@@ -1,12 +1,35 @@
 package dev.yakushevhk.healthcanvas.data
 
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+private const val SUPPORTED_SCHEMA_VERSION = 1
+private const val MAX_FIXTURE_BYTES = 1_000_000
+private const val MAX_DAYS = 62
+private const val MAX_SLEEP_STAGES = 48
+private const val MAX_EXERCISES_PER_DAY = 24
+private const val MAX_STRING_CHARS = 512
+private const val MAX_JSON_DEPTH = 4
+private const val MAX_JSON_ENTRIES = 32
+private const val MAX_JSON_ARRAY_ITEMS = 128
+private const val MIN_SCHEMA_YEAR = 2000
+private const val MAX_SCHEMA_YEAR = 2100
+
+/** Sanitized fixture-contract failure. Messages name the invalid category only;
+ * they never include raw fixture payloads or user data. */
+class FixtureValidationException(message: String) : IllegalArgumentException(message)
 
 object FixtureCodec {
     private val json = Json {
@@ -14,7 +37,35 @@ object FixtureCodec {
         explicitNulls = false
     }
 
-    fun parse(raw: String): DemoFixture = json.decodeFromString(DemoFixture.serializer(), raw)
+    fun parse(raw: String): DemoFixture {
+        if (raw.isBlank()) throw FixtureValidationException("empty synthetic fixture")
+        if (raw.length > MAX_FIXTURE_BYTES) throw FixtureValidationException("synthetic fixture exceeds size limit")
+        val decoded = try {
+            json.decodeFromString(DemoFixture.serializer(), raw)
+        } catch (_: SerializationException) {
+            throw FixtureValidationException("malformed synthetic fixture JSON")
+        } catch (_: IllegalArgumentException) {
+            throw FixtureValidationException("malformed synthetic fixture data")
+        }
+        validateFixture(decoded)
+        return decoded
+    }
+
+    fun readBounded(input: InputStream): String {
+        input.use { stream ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                total += count
+                if (total > MAX_FIXTURE_BYTES) throw FixtureValidationException("synthetic fixture exceeds size limit")
+                output.write(buffer, 0, count)
+            }
+            return String(output.toByteArray(), Charsets.UTF_8)
+        }
+    }
 
     fun transform(fixture: DemoFixture, mode: FixtureMode): DemoFixture = when (mode) {
         FixtureMode.NORMAL -> fixture
@@ -38,6 +89,157 @@ object FixtureCodec {
             )
         })
         FixtureMode.ERROR -> error("ERROR is represented as a load failure, not a transformed fixture")
+    }
+
+    private fun validateFixture(fixture: DemoFixture) {
+        if (fixture.schemaVersion != SUPPORTED_SCHEMA_VERSION) throw FixtureValidationException("unsupported synthetic fixture schema")
+        if (!fixture.synthetic) throw FixtureValidationException("fixture is not synthetic")
+        validateString(fixture.generatedFrom, "generated-from field")
+        validateString(fixture.source.label, "source label")
+        validateString(fixture.source.pairedDevice, "paired-device label")
+        validateString(fixture.source.lastSyncTime, "source sync timestamp")
+        validateString(fixture.source.attributionNotice, "source attribution")
+        parseSchemaCivilDate(fixture.baseDate) ?: throw FixtureValidationException("invalid fixture base date")
+        if (fixture.days.size > MAX_DAYS) throw FixtureValidationException("synthetic fixture day list exceeds limit")
+
+        val seenDates = mutableSetOf<LocalDate>()
+        var previousDate: LocalDate? = null
+        fixture.days.forEach { day ->
+            val civilDate = parseSchemaCivilDate(day.date) ?: throw FixtureValidationException("invalid civil date in fixture")
+            if (!seenDates.add(civilDate)) throw FixtureValidationException("duplicate civil date in fixture")
+            if (previousDate?.isBefore(civilDate) == false) throw FixtureValidationException("fixture civil dates are not sorted")
+            previousDate = civilDate
+            validateDay(day)
+        }
+        if (fixture.days.isNotEmpty() && fixture.baseDate != fixture.days.last().date) {
+            throw FixtureValidationException("fixture base date does not match final civil date")
+        }
+    }
+
+    private fun validateDay(day: DemoDay) {
+        requireNonNegative(day.steps, "step count")
+        requireNonNegative(day.distanceMillimeters, "distance")
+        requireNonNegative(day.activeCaloriesKcal, "active energy")
+        requireNonNegative(day.totalCaloriesKcal, "total energy")
+        requireNonNegative(day.heartRateAverageBpm, "average heart rate")
+        requireNonNegative(day.heartRateMinBpm, "minimum heart rate")
+        requireNonNegative(day.heartRateMaxBpm, "maximum heart rate")
+        requireNonNegative(day.restingHeartRateBpm, "resting heart rate")
+        requireNonNegative(day.hrvRmssdMs, "heart-rate variability")
+        requireNonNegative(day.oxygenSaturationPercent, "oxygen saturation")
+        requireNonNegative(day.respiratoryRateBreathsPerMinute, "respiratory rate")
+        requireNonNegative(day.weightKilograms, "weight")
+        day.sleep?.let(::validateSleep)
+        if (day.exercise.size > MAX_EXERCISES_PER_DAY) throw FixtureValidationException("exercise list exceeds limit")
+        day.exercise.forEach { validateExercise(it, day.date) }
+    }
+
+    private fun validateSleep(sleep: SleepSession) {
+        validateString(sleep.startTime, "sleep start timestamp")
+        validateString(sleep.endTime, "sleep end timestamp")
+        validateString(sleep.startUtcOffset, "sleep start offset")
+        validateString(sleep.endUtcOffset, "sleep end offset")
+        validateOffset(sleep.startUtcOffset)
+        validateOffset(sleep.endUtcOffset)
+        requireNonNegative(sleep.minutesAsleep, "sleep duration")
+        requireNonNegative(sleep.minutesAwake, "awake duration")
+        requireNonNegative(sleep.minutesInSleepPeriod, "sleep-period duration")
+        validateTimedPair(sleep.startTime, sleep.endTime, sleep.startUtcOffset, sleep.endUtcOffset ?: sleep.startUtcOffset)
+        if (sleep.stages.size > MAX_SLEEP_STAGES) throw FixtureValidationException("sleep-stage list exceeds limit")
+        sleep.stages.forEach { stage ->
+            validateString(stage.type, "sleep-stage type")
+            validateString(stage.startTime, "sleep-stage start timestamp")
+            validateString(stage.endTime, "sleep-stage end timestamp")
+            requireNonNegative(stage.minutes, "sleep-stage duration")
+            validateTimedPair(stage.startTime, stage.endTime, sleep.startUtcOffset, sleep.endUtcOffset ?: sleep.startUtcOffset)
+        }
+    }
+
+    private fun validateExercise(session: ExerciseSession, containingDate: String) {
+        validateString(session.date, "exercise date")
+        validateString(session.type, "exercise type")
+        validateString(session.name, "exercise name")
+        validateString(session.startTime, "exercise start timestamp")
+        validateString(session.endTime, "exercise end timestamp")
+        validateString(session.startUtcOffset, "exercise start offset")
+        validateString(session.endUtcOffset, "exercise end offset")
+        validateString(session.activeDuration, "exercise duration")
+        session.date?.let {
+            parseSchemaCivilDate(it) ?: throw FixtureValidationException("invalid exercise civil date")
+            if (it != containingDate) throw FixtureValidationException("exercise civil date does not match containing day")
+        }
+        validateOffset(session.startUtcOffset)
+        validateOffset(session.endUtcOffset)
+        validateTimedPair(session.startTime, session.endTime, session.startUtcOffset, session.endUtcOffset ?: session.startUtcOffset)
+        if (session.activeDuration != null && session.durationMinutes == null) {
+            throw FixtureValidationException("invalid exercise duration")
+        }
+        if (session.metrics.size > MAX_JSON_ENTRIES) throw FixtureValidationException("exercise metrics exceed limit")
+        session.metrics.forEach { (key, value) ->
+            validateString(key, "exercise metric key", 128)
+            validateJsonValue(value)
+        }
+    }
+
+    private fun validateTimedPair(start: String?, end: String?, startOffset: String?, endOffset: String?) {
+        val startMs = start?.let {
+            parseDateTimeMillis(it, startOffset) ?: throw FixtureValidationException("invalid measurement timestamp")
+        }
+        val endMs = end?.let {
+            parseDateTimeMillis(it, endOffset ?: startOffset) ?: throw FixtureValidationException("invalid measurement timestamp")
+        }
+        if (startMs != null && endMs != null && endMs < startMs) {
+            throw FixtureValidationException("negative timed measurement interval")
+        }
+    }
+
+    private fun validateOffset(offset: String?) {
+        if (offset != null && parseUtcOffset(offset) == null) throw FixtureValidationException("invalid source UTC offset")
+    }
+
+    private fun validateJsonValue(value: JsonElement, depth: Int = 0) {
+        if (depth > MAX_JSON_DEPTH) throw FixtureValidationException("exercise metrics exceed nesting limit")
+        when (value) {
+            is JsonObject -> {
+                if (value.size > MAX_JSON_ENTRIES) throw FixtureValidationException("exercise metrics exceed object limit")
+                value.forEach { (key, child) ->
+                    validateString(key, "exercise metric key", 128)
+                    validateJsonValue(child, depth + 1)
+                }
+            }
+            is JsonArray -> {
+                if (value.size > MAX_JSON_ARRAY_ITEMS) throw FixtureValidationException("exercise metrics exceed array limit")
+                value.forEach { validateJsonValue(it, depth + 1) }
+            }
+            is JsonPrimitive -> {
+                val limit = if (value.isString) MAX_STRING_CHARS else 128
+                if (value.content.length > limit) throw FixtureValidationException("exercise metric value exceeds limit")
+            }
+        }
+    }
+
+    private fun parseSchemaCivilDate(value: String): LocalDate? {
+        if (!Regex("\\d{4}-\\d{2}-\\d{2}").matches(value)) return null
+        val parsed = runCatching { LocalDate.parse(value) }.getOrNull() ?: return null
+        return parsed.takeIf { it.year in MIN_SCHEMA_YEAR..MAX_SCHEMA_YEAR }
+    }
+
+    private fun validateString(value: String?, label: String, limit: Int = MAX_STRING_CHARS) {
+        if ((value?.length ?: 0) > limit) throw FixtureValidationException("oversized $label")
+    }
+
+    private fun requireNonNegative(value: Int?, label: String) {
+        if (value != null && value < 0) throw FixtureValidationException("negative $label")
+    }
+
+    private fun requireNonNegative(value: Long?, label: String) {
+        if (value != null && value < 0L) throw FixtureValidationException("negative $label")
+    }
+
+    private fun requireNonNegative(value: Double?, label: String) {
+        if (value != null && (value.isNaN() || value.isInfinite() || value < 0.0)) {
+            throw FixtureValidationException("invalid $label")
+        }
     }
 }
 
@@ -67,13 +269,14 @@ class SyntheticFixtureRepository(
         if (mode == FixtureMode.ERROR) return LoadResult.Failure("synthetic fixture error state")
         return withContext(Dispatchers.IO) {
             try {
-                val base = cached ?: openAsset().bufferedReader().use { it.readText() }.let(FixtureCodec::parse).also { cached = it }
-                if (!base.synthetic) error("fixture is not marked synthetic")
+                val base = cached ?: FixtureCodec.parse(FixtureCodec.readBounded(openAsset())).also { cached = it }
                 if (token != generation.get()) LoadResult.Stale else LoadResult.Success(FixtureCodec.transform(base, mode))
             } catch (error: CancellationException) {
                 throw error
-            } catch (error: Exception) {
-                LoadResult.Failure(error.message ?: "fixture parse failure")
+            } catch (error: FixtureValidationException) {
+                LoadResult.Failure(error.message ?: "invalid synthetic fixture")
+            } catch (_: Exception) {
+                LoadResult.Failure("synthetic fixture load failure")
             }
         }
     }
