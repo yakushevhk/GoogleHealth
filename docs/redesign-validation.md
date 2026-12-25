@@ -68,7 +68,7 @@ Date: 2026-12-26. Scope: narrow correctness hardening of the existing Health Can
 | Correctness fix | Validated behavior |
 |---|---|
 | Sleep awake fallback | Explicit valid zero remains zero; missing AWAKE/out-of-bed stage minutes are counted as missing rather than summed as zero; partial coverage is shown separately; malformed explicit durations are invalid rather than repaired |
-| Health civil series | Vitals render an inclusive bounded civil-date axis; source rows are sorted, duplicate rows are deduplicated for display without being counted as measured days, impossible/invalid rows and outside-range rows are counted separately, and missing days remain null gaps |
+| Health civil series | Vitals render an inclusive bounded civil-date axis; source rows are sorted, duplicate rows are deduplicated for display without being counted as measured days, every malformed row is counted, conflicting valid duplicate readings are explicitly unavailable instead of input-order dependent, impossible/invalid and outside-range rows are counted separately, and missing days remain null gaps |
 | Today exercise list | An absent exercise list is distinct from a measured empty list; valid zero-duration entries remain zero; missing endpoints, malformed timestamps, negative intervals and malformed supplied durations are counted rather than clamped into fake zero totals |
 | Health detail localization | Selected metric titles and exact-unit notes follow English/Russian locale instead of remaining hardcoded English in Russian captures |
 | Russian hypnogram label gutter | SVG stage-label width is measured, so localized labels are not clipped at 320/390px |

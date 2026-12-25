@@ -82,6 +82,8 @@ interface VitalResult {
   missingDays: number;
   invalidRows: number;
   duplicateRows: number;
+  conflictRows: number;
+  conflictDays: number;
   outsideRows: number;
   totalDays: number;
   error?: string;
@@ -104,6 +106,7 @@ function coverageText(result: VitalResult): string {
   ];
   if (result.invalidRows) parts.push(`${result.invalidRows} ${uiText('invalid rows', 'ошибочных строк')}`);
   if (result.duplicateRows) parts.push(`${result.duplicateRows} ${uiText('duplicate rows', 'повторных строк')}`);
+  if (result.conflictRows) parts.push(`${result.conflictRows} ${uiText('conflicting rows', 'конфликтующих строк')}`);
   if (result.outsideRows) parts.push(`${result.outsideRows} ${uiText('outside range', 'вне диапазона')}`);
   return parts.join(' · ');
 }
@@ -168,6 +171,8 @@ export function initHealthPage(): void {
             missingDays: coverage.missingDays,
             invalidRows: coverage.invalidRows,
             duplicateRows: coverage.duplicateRows,
+            conflictRows: coverage.conflictRows,
+            conflictDays: coverage.conflictDays,
             outsideRows: coverage.outsideRows,
             totalDays: coverage.totalDays,
           };
@@ -179,6 +184,8 @@ export function initHealthPage(): void {
             missingDays: days,
             invalidRows: 0,
             duplicateRows: 0,
+            conflictRows: 0,
+            conflictDays: 0,
             outsideRows: 0,
             totalDays: days,
             error: error instanceof Error ? error.message : String(error),

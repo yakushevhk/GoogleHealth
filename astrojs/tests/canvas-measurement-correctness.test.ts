@@ -34,6 +34,24 @@ describe('sleep awake duration coverage', () => {
     expect(invalid.invalidCount).toBe(1);
     expect(awakeMinutesCoverage({ awakeMinutes: Number.POSITIVE_INFINITY }).invalidCount).toBe(1);
   });
+
+  it('guards malformed stage shapes while preserving valid zero and partial neighbors', () => {
+    const coverage = awakeMinutesCoverage({
+      stages: [
+        null,
+        {},
+        { stage: 'AWAKE', minutes: 0 },
+        { stage: 'OUT_OF_BED', minutes: 7 },
+        { stage: 'AWAKE', minutes: null },
+      ],
+    });
+
+    expect(coverage.minutes).toBe(7);
+    expect(coverage.presentCount).toBe(2);
+    expect(coverage.missingCount).toBe(1);
+    expect(coverage.partial).toBe(true);
+    expect(coverage.measuredZero).toBe(false);
+  });
 });
 
 describe('inclusive civil series normalization', () => {
@@ -42,7 +60,7 @@ describe('inclusive civil series normalization', () => {
       { date: '2026-01-03', avg: -1 },
       { date: '2026-01-02', avg: 6 },
       { date: '2026-01-01', avg: null },
-      { date: '2026-01-02', avg: 5 },
+      { date: '2026-01-02', avg: 6 },
       { date: 'not-a-date', avg: 1 },
       { date: '2026-01-04', avg: 8 },
     ], 3, '2026-01-03');
@@ -58,6 +76,53 @@ describe('inclusive civil series normalization', () => {
     expect(coverage.invalidRows).toBe(2);
     expect(coverage.outsideRows).toBe(1);
     expect(coverage.totalDays).toBe(3);
+  });
+
+  it('counts every malformed duplicate row without hiding a valid neighbor', () => {
+    const coverage = normalizeCivilSeries([
+      { date: '2026-01-01', avg: -1 },
+      { date: '2026-01-01', avg: 'bad' },
+      { date: '2026-01-01', avg: 70 },
+    ], 1, '2026-01-01');
+
+    expect(coverage.rows).toEqual([{ date: '2026-01-01', value: 70 }]);
+    expect(coverage.measuredDays).toBe(1);
+    expect(coverage.invalidRows).toBe(2);
+    expect(coverage.duplicateRows).toBe(2);
+    expect(coverage.conflictRows).toBe(0);
+  });
+
+  it('marks conflicting valid duplicate readings unavailable independent of input order', () => {
+    const forward = normalizeCivilSeries([
+      { date: '2026-01-01', avg: 70 },
+      { date: '2026-01-01', avg: 90 },
+    ], 1, '2026-01-01');
+    const reversed = normalizeCivilSeries([
+      { date: '2026-01-01', avg: 90 },
+      { date: '2026-01-01', avg: 70 },
+    ], 1, '2026-01-01');
+
+    for (const coverage of [forward, reversed]) {
+      expect(coverage.rows).toEqual([{ date: '2026-01-01', value: null }]);
+      expect(coverage.measuredDays).toBe(0);
+      expect(coverage.missingDays).toBe(1);
+      expect(coverage.duplicateRows).toBe(1);
+      expect(coverage.conflictRows).toBe(2);
+      expect(coverage.conflictDays).toBe(1);
+    }
+    expect(forward.rows).toEqual(reversed.rows);
+  });
+
+  it('guards malformed row shapes while preserving valid measured zero neighbors', () => {
+    const coverage = normalizeCivilSeries([
+      null,
+      {},
+      { date: '2026-01-01', avg: 0 },
+    ], 1, '2026-01-01');
+
+    expect(coverage.rows).toEqual([{ date: '2026-01-01', value: 0 }]);
+    expect(coverage.measuredDays).toBe(1);
+    expect(coverage.invalidRows).toBe(2);
   });
 
   it('keeps valid measured zeroes and rejects impossible civil dates', () => {
@@ -78,6 +143,23 @@ describe('exercise duration correctness', () => {
     expect(parseExerciseDurationSeconds('PT32M')).toBe(1920);
     expect(parseExerciseDurationSeconds('P')).toBeNull();
     expect(parseExerciseDurationSeconds('junk')).toBeNull();
+  });
+
+  it('guards malformed entry shapes while preserving valid neighbors and zeroes', () => {
+    const aggregate = exerciseDurationAggregate([
+      null,
+      {},
+      { duration: '0s', start: null, end: null },
+      { duration: 'PT30M', start: null, end: null },
+      { duration: {}, start: null, end: null },
+      { start: 5, end: '2026-01-01T08:30:00Z', duration: null },
+    ]);
+
+    expect(aggregate.minutes).toBe(30);
+    expect(aggregate.measuredCount).toBe(2);
+    expect(aggregate.missingCount).toBe(1);
+    expect(aggregate.invalidCount).toBe(3);
+    expect(aggregate.totalCount).toBe(6);
   });
 
   it('counts missing, malformed and negative timestamp intervals without fake zeroes', () => {
