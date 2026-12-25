@@ -26,6 +26,10 @@ function validNonNegative(value: unknown): number | null {
   return parsed !== null && Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null ? value as Record<string, unknown> : null;
+}
+
 export function awakeMinutesCoverage(session: SleepLike | null | undefined): AwakeCoverage {
   if (!session) {
     return { minutes: null, presentCount: 0, missingCount: 0, invalidCount: 0, stageCount: 0, source: 'none', measuredZero: false, partial: false };
@@ -41,7 +45,8 @@ export function awakeMinutesCoverage(session: SleepLike | null | undefined): Awa
   }
 
   const awakeStages = (session.stages ?? []).filter((stage) => {
-    const record = stage as Record<string, unknown>;
+    const record = asRecord(stage);
+    if (!record) return false;
     const type = String(record.stage ?? record.type ?? '').toUpperCase();
     return type === 'AWAKE' || type === 'OUT_OF_BED';
   });
@@ -54,7 +59,7 @@ export function awakeMinutesCoverage(session: SleepLike | null | undefined): Awa
   let missingCount = 0;
   let invalidCount = 0;
   for (const stage of awakeStages) {
-    const raw = (stage as Record<string, unknown>).minutes;
+    const raw = asRecord(stage)?.minutes;
     if (raw === null || raw === undefined) {
       missingCount += 1;
       continue;
@@ -96,9 +101,13 @@ export interface CivilSeriesCoverage {
   missingDays: number;
   invalidRows: number;
   duplicateRows: number;
+  conflictRows: number;
+  conflictDays: number;
   outsideRows: number;
   totalDays: number;
 }
+
+type CivilSeriesPoint = { date?: unknown; avg?: unknown; sum?: unknown; max?: unknown; min?: unknown };
 
 function civilEpoch(date: string): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
@@ -113,7 +122,8 @@ function civilFromEpoch(epoch: number): string {
   return new Date(epoch).toISOString().slice(0, 10);
 }
 
-export function strictPointValue(point: { avg?: unknown; sum?: unknown; max?: unknown; min?: unknown }): number | null {
+export function strictPointValue(point: { avg?: unknown; sum?: unknown; max?: unknown; min?: unknown } | null | undefined): number | null {
+  if (!point) return null;
   for (const value of [point.avg, point.sum, point.max, point.min]) {
     if (value === null || value === undefined) continue;
     return validNonNegative(value);
@@ -121,27 +131,33 @@ export function strictPointValue(point: { avg?: unknown; sum?: unknown; max?: un
   return null;
 }
 
-function hasAnyValueField(point: { avg?: unknown; sum?: unknown; max?: unknown; min?: unknown }): boolean {
+function hasAnyValueField(point: { avg?: unknown; sum?: unknown; max?: unknown; min?: unknown } | null | undefined): boolean {
+  if (!point) return false;
   return point.avg !== null && point.avg !== undefined || point.sum !== null && point.sum !== undefined || point.max !== null && point.max !== undefined || point.min !== null && point.min !== undefined;
 }
 
 export function normalizeCivilSeries(
-  points: Array<{ date?: unknown; avg?: unknown; sum?: unknown; max?: unknown; min?: unknown }>,
+  points: unknown[],
   days: number,
   endDate: string,
 ): CivilSeriesCoverage {
   const endEpoch = civilEpoch(endDate);
   const totalDays = Number.isInteger(days) && days > 0 && endEpoch !== null ? days : 0;
   if (!totalDays || endEpoch === null) {
-    return { rows: [], measuredDays: 0, missingDays: 0, invalidRows: points.length, duplicateRows: 0, outsideRows: 0, totalDays: 0 };
+    return { rows: [], measuredDays: 0, missingDays: 0, invalidRows: points.length, duplicateRows: 0, conflictRows: 0, conflictDays: 0, outsideRows: 0, totalDays: 0 };
   }
 
   const startEpoch = endEpoch - (totalDays - 1) * 86_400_000;
-  const grouped = new Map<string, typeof points>();
+  const grouped = new Map<string, CivilSeriesPoint[]>();
   let invalidRows = 0;
   let outsideRows = 0;
   for (const point of points) {
-    const date = typeof point.date === 'string' ? point.date : '';
+    const record = asRecord(point) as CivilSeriesPoint | null;
+    if (!record) {
+      invalidRows += 1;
+      continue;
+    }
+    const date = typeof record.date === 'string' ? record.date : '';
     const epoch = civilEpoch(date);
     if (epoch === null) {
       invalidRows += 1;
@@ -152,7 +168,7 @@ export function normalizeCivilSeries(
       continue;
     }
     const existing = grouped.get(date) ?? [];
-    existing.push(point);
+    existing.push(record);
     grouped.set(date, existing);
   }
 
@@ -160,25 +176,32 @@ export function normalizeCivilSeries(
   let measuredDays = 0;
   let missingDays = 0;
   let duplicateRows = 0;
+  let conflictRows = 0;
+  let conflictDays = 0;
   for (let index = 0; index < totalDays; index += 1) {
     const date = civilFromEpoch(startEpoch + index * 86_400_000);
     const group = grouped.get(date) ?? [];
     duplicateRows += Math.max(0, group.length - 1);
-    let value: number | null = null;
-    let sawInvalidValue = false;
+    const validValues: number[] = [];
     for (const point of group) {
       if (!hasAnyValueField(point)) continue;
       const candidate = strictPointValue(point);
-      if (candidate === null) sawInvalidValue = true;
-      else if (value === null) value = candidate;
+      if (candidate === null) invalidRows += 1;
+      else validValues.push(candidate);
     }
-    if (sawInvalidValue) invalidRows += 1;
+    const distinctValues = new Set(validValues);
+    let value: number | null = null;
+    if (distinctValues.size === 1) value = validValues[0];
+    else if (distinctValues.size > 1) {
+      conflictRows += validValues.length;
+      conflictDays += 1;
+    }
     if (value === null) missingDays += 1;
     else measuredDays += 1;
     rows.push({ date, value });
   }
 
-  return { rows, measuredDays, missingDays, invalidRows, duplicateRows, outsideRows, totalDays };
+  return { rows, measuredDays, missingDays, invalidRows, duplicateRows, conflictRows, conflictDays, outsideRows, totalDays };
 }
 
 export interface DurationAggregate {
@@ -190,14 +213,15 @@ export interface DurationAggregate {
 }
 
 type ExerciseLike = {
-  start?: string | null;
-  end?: string | null;
-  duration?: string | null;
+  start?: unknown;
+  end?: unknown;
+  duration?: unknown;
 };
 
-export function parseExerciseDurationSeconds(value: string | null | undefined): number | null {
-  if (!value) return null;
+export function parseExerciseDurationSeconds(value: unknown): number | null {
+  if (typeof value !== 'string') return null;
   const trimmed = value.trim();
+  if (!trimmed) return null;
   if (/^-?\d+(?:\.\d+)?s$/i.test(trimmed)) {
     const seconds = Number(trimmed.slice(0, -1));
     return Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
@@ -212,23 +236,28 @@ export function parseExerciseDurationSeconds(value: string | null | undefined): 
   return Number.isFinite(total) && total >= 0 ? total : null;
 }
 
-export function exerciseDurationAggregate(entries: ExerciseLike[] | null | undefined): DurationAggregate {
+export function exerciseDurationAggregate(entries: Array<ExerciseLike | null | undefined> | null | undefined): DurationAggregate {
   const list = entries ?? [];
   let secondsTotal = 0;
   let measuredCount = 0;
   let missingCount = 0;
   let invalidCount = 0;
   for (const entry of list) {
+    const record = asRecord(entry) as ExerciseLike | null;
+    if (!record) {
+      invalidCount += 1;
+      continue;
+    }
     let seconds: number | null = null;
-    if (entry.duration !== null && entry.duration !== undefined) {
-      seconds = parseExerciseDurationSeconds(entry.duration);
+    if (record.duration !== null && record.duration !== undefined) {
+      seconds = parseExerciseDurationSeconds(record.duration);
       if (seconds === null) invalidCount += 1;
-    } else if (!entry.start || !entry.end) {
+    } else if (record.start === null || record.start === undefined || record.end === null || record.end === undefined) {
       missingCount += 1;
       continue;
     } else {
-      const start = Date.parse(entry.start);
-      const end = Date.parse(entry.end);
+      const start = typeof record.start === 'string' ? Date.parse(record.start) : Number.NaN;
+      const end = typeof record.end === 'string' ? Date.parse(record.end) : Number.NaN;
       if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) invalidCount += 1;
       else seconds = (end - start) / 1000;
     }
