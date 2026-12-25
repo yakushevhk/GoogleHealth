@@ -5,7 +5,7 @@ Validation date: 2026-12-25 (Australia/Sydney). Evidence is synthetic and emulat
 ## Build integrity
 
 - Debug APK: `app-debug.apk`, 12 MiB class artifact, local/demo only
-- Final SHA256: `f4d88622358fad68531e6b36fbb3b0b4eb4f72b7370ac5c3aedd1eaaade927db`
+- Final SHA256: `9ac50046801a744fd83579b5ed83993d415828909a45a50f4f75d678187b83f5`
 - Reproducible local build command: `cd android && ./gradlew --no-daemon testDebugUnitTest assembleDebug compileDebugAndroidTestKotlin`
 - Final local verification command: `cd android && ./gradlew --no-daemon testDebugUnitTest assembleDebug connectedDebugAndroidTest`
 - Merged manifest contains no `android.permission.INTERNET`; `allowBackup=false`, `fullBackupContent=false`, and cleartext traffic is disabled
@@ -16,15 +16,15 @@ Validation date: 2026-12-25 (Australia/Sydney). Evidence is synthetic and emulat
 | Check | Result |
 |---|---|
 | Fixture contract | PASS — 30 days, 4 exercises, 7 sleep sessions |
-| Unit tests | PASS — 22 tests, 0 failures, 0 errors, 0 skipped |
-| Compose instrumented tests | PASS — 8 tests, 0 failures, 0 skipped |
+| Unit tests | PASS — 33 tests, 0 failures, 0 errors, 0 skipped |
+| Compose instrumented tests | PASS — 11 tests, 0 failures, 0 skipped |
 | Debug assemble | PASS |
 | Manifest network audit | PASS — no `INTERNET` permission |
 | Synthetic fixture generator contract | PASS |
 
-Unit coverage includes deterministic fixture shape, bounded input reads, supported schema/synthetic enforcement, malformed JSON rejection, unique valid civil-date validation, duplicate/out-of-range/mismatched exercise-date rejection, negative structural scalar rejection, unknown-field tolerance, null versus numeric zero, inclusive civil ranges, explicit missing and outside-coverage placeholders, invalid date-bound rejection, zero-preserving exercise counts, partial exercise aggregates, overflow/malformed/negative/sub-minute-precision exercise duration handling, exact timed sleep-stage lengths, timezone-independent civil/instant calculations, source UTC offsets, midnight/DST/missing/invalid time inputs, malformed explicit offsets without device-zone inference, oversized numeric-offset rejection, null/mixed/zero/overflowing sleep-stage awake aggregation, repository stale-response rejection, empty mode, and non-synthetic fixture rejection.
+Unit coverage includes deterministic fixture shape, bounded input reads, supported schema/synthetic enforcement, malformed JSON rejection, unique valid civil-date validation, duplicate/out-of-range/mismatched exercise-date rejection, negative structural scalar rejection, unknown-field tolerance, null versus numeric zero, inclusive civil ranges, explicit missing and outside-coverage placeholders, invalid date-bound rejection, zero-preserving exercise counts, partial exercise aggregates, overflow/malformed/negative/sub-minute-precision exercise duration handling, exact timed sleep-stage lengths, timezone-independent civil/instant calculations, source UTC offsets, midnight/DST/missing/invalid time inputs, malformed explicit offsets without device-zone inference, oversized numeric-offset rejection, null/mixed/zero/overflowing sleep-stage awake aggregation, repository stale success/failure rejection, deterministic latest-request ViewModel concurrency, optimistic settings-write acknowledgement ordering, settings failure visibility, empty mode, and non-synthetic fixture rejection.
 
-Compose coverage includes bottom navigation across Today/Fitness/Sleep/Health, boundary-disabled date controls, exact rapid-tap date landing (`Dec 27, 2025` after six previous taps from the fixture end), range controls, expandable exact chart values, Russian localized exact-value controls/error copy, per-tab scroll restoration, rotation/recreation with a valid restored date, settings fixture-mode selection, error state, and retry recovery.
+Compose coverage includes bottom navigation across Today/Fitness/Sleep/Health, boundary-disabled date controls, exact rapid-tap date landing (`Dec 27, 2025` after six previous taps from the fixture end), range controls, expandable exact chart values, Russian localized exact-value controls/error copy, per-tab scroll restoration, rotation/recreation with a valid restored date, settings fixture-mode selection, rapid fixture-mode state resolution, tap-driven chart point selection, compact chart semantics/custom accessibility actions, unit conversion in exact chart values, error state, and retry recovery.
 
 ## Correctness changes validated in this pass
 
@@ -65,6 +65,19 @@ The final narrow pass keeps normal-size labelled Material navigation unchanged a
 
 The generated PNG captures were manually reviewed for broken words and clipped text. A separate 320dp/font-scale-1 capture confirmed that the normal labelled Material navigation and full identity header remain unchanged at standard constrained-phone width. This remains emulator evidence, not a physical-device TalkBack audit.
 
+## Chart exploration and state-consistency pass
+
+This pass deliberately preserved the existing Material visual system and synthetic-only repository boundary. Trend chart changes are semantic/readability fixes rather than a redesign:
+
+- Axis and date text now uses scaled `sp`, measured text width, adaptive left/right insets, constrained-width compact labels, and collision reduction. Scientific/SI compact notation is used only when exact tick text cannot fit; exact values remain visible in the selected-point row and exact-values table.
+- Exact zero remains zero, missing values remain missing, outside-coverage placeholders remain explicit, and line segments still connect only adjacent measured points so gaps are not interpolated.
+- Tap and horizontal scrubbing select the nearest civil day without consuming vertical scroll. The selected point is visually marked and echoed as exact text. Keyboard focus supports left/right point movement, and accessibility services expose compact summary, selected state, and previous/next custom actions instead of one uninterrupted 30-point announcement.
+- Range/date/locale/unit changes reset chart-local selection to the nearest meaningful visible day without using chart taps as hidden global navigation.
+- Fixture loading is generation-isolated at the ViewModel commit. Rapid Normal → Empty → Error → Normal sequences cancel obsolete work, stale successes and failures cannot erase newer user intent, and retry after failure is deterministic. While loading, data from another fixture mode is not rendered as the new selection.
+- Settings writes are optimistic but acknowledgement-aware: an older persisted write cannot overwrite newer selection state, a newer write always persists the complete latest snapshot, and settings persistence failure is explicit without reverting the user's local choice.
+
+Focused regression coverage includes zero/constant/extreme finite chart domains, sparse and endpoint nearest-day selection, compact extreme labels, stale repository success and failure, rapid fixture-mode resolution, latest successful user intent, stale write acknowledgement races, and settings failure visibility. Emulator evidence for representative chart/state combinations is generated by `tools/verify_chart_state_matrix.py`.
+
 ## Emulator interaction evidence
 
 Device context: Android 14 `google_apis/x86_64` emulator on the development VM, SwiftShader software rendering, debug APK.
@@ -81,6 +94,7 @@ Device context: Android 14 `google_apis/x86_64` emulator on the development VM, 
 | Font scale 1.3 | PASS — no header collision; adaptive identity layout |
 | Font scale 2.0 | PASS — compact semantic icon navigation, compact provenance disclosure, no broken visual labels in reviewed 320/390 EN/RU light/dark captures; content scrolls |
 | Final contract responsive smoke | PASS — correct dp-equivalent 320 portrait, 390 portrait light/dark, tablet landscape, and 390 dark font 2.0; all four tabs loaded with zero horizontal-overflow nodes |
+| Chart/state responsive matrix | PASS — 6/6 representative combinations crossing 320/390 portrait and tablet landscape, EN/RU, light/dark, font scale 1.0/2.0; all four tabs + settings visited, chart tap changed the exact selected civil day, vertical scroll moved the chart, exact values expanded, date boundary roundtrip passed, zero horizontal-overflow nodes |
 | Rotation/resume | PASS — landscape layout rendered without process crash |
 | Process recreation | PASS — manually selected valid date restored after force-stop/relaunch |
 | Rapid navigation | PASS — exact boundary landing verified; no crash during repeated bottom-tab switching/scrolling |
@@ -109,7 +123,7 @@ Two visual critique-fix loops were performed on actual emulator captures:
 2. Tablet landscape showed excessive vertical pressure in the activity hero. Landscape chart height is now compact while exact values remain available, and content is bounded above the bottom navigation rather than permanently obscured.
 3. Font-scale-2 review exposed a broken wrapped Fitness label and a verbose fixed identity/date header. Compact mode now uses semantic icon-only navigation, a short visible demo badge plus information disclosure, full-width large-text controls, and non-breaking value/unit pairing where Russian metadata otherwise orphaned the unit.
 
-A silent emulator walkthrough was captured separately as session/PR evidence and is intentionally not committed as repository binary data.
+A silent emulator walkthrough was captured separately as session/PR evidence and is intentionally not committed as repository binary data. The final 81.1s chart/state recording exercises launch, chart tap/scrub selection, exact values, all consumer tabs, month range, rapid Empty/Error/Normal fixture-mode switching, return to Normal, rotation, tab recovery, and force-stop/relaunch. Recording SHA256: `6a20d335e702e41e53c61978468a6a327dfc44c1bb8ec34ea53b9c908b76ffe5`.
 
 ## Emulator-only performance measurements
 
@@ -142,5 +156,6 @@ Interpretation: startup measurements vary substantially on this host, so no univ
 - Emulator accessibility evidence is not a substitute for a full human TalkBack audit on physical hardware.
 - Emulator frame measurements are strongly affected by SwiftShader, host load, and injected input; they document the tested environment rather than device quality.
 - The bundled 30-day fixture is contiguous, so missing-day gaps are validated by unit/semantic logic rather than shown as a default visual fixture gap.
+- The chart/state matrix is a representative axis-crossing set, not every Cartesian permutation; the separate large-font matrix exhaustively covers 320/390dp × EN/RU × light/dark at font scale 2.0.
 - The compact Android preview intentionally exposes fewer advanced/power-user diagnostics than the adaptive web dashboard.
 - Health Connect integration and the authenticated TLS tenant-bound read-only gateway remain future blockers for any live mode.

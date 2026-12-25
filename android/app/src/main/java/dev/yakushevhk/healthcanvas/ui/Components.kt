@@ -2,6 +2,9 @@ package dev.yakushevhk.healthcanvas.ui
 
 import android.app.DatePickerDialog
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -51,12 +54,22 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -251,99 +264,258 @@ fun TrendChart(
     unit: String,
     digits: Int = 0,
     modifier: Modifier = Modifier,
+    preferredSelectedDate: String? = null,
 ) {
-    val valid = remember(points) { points.mapIndexedNotNull { index, point -> point.value?.let { index to it } } }
+    val valid = remember(points) {
+        points.mapIndexedNotNull { index, point ->
+            point.value?.takeIf { it.isFinite() }?.let { index to it }
+        }
+    }
     val axis = MaterialTheme.colorScheme.onSurfaceVariant
     val grid = MaterialTheme.colorScheme.outline
+    val pointFill = MaterialTheme.colorScheme.surface
     val noData = stringResource(R.string.no_data)
     val outsideCoverage = stringResource(R.string.outside_coverage)
     val missingDay = stringResource(R.string.missing_day)
-    val exact = points.joinToString(separator = "; ") { point ->
-        val status = when {
-            point.presence == DayPresence.OUTSIDE_COVERAGE -> outsideCoverage
-            point.presence == DayPresence.MISSING_DAY -> missingDay
-            else -> point.value?.let { "${numberText(it, digits)} $unit" } ?: noData
-        }
-        "${shortDayLabel(point.date)}: $status"
-    }
-    if (valid.isEmpty()) {
-        EmptyState(stringResource(R.string.no_measurements), stringResource(R.string.empty_state_body), modifier)
-        return
-    }
-    val values = valid.map { it.second }
-    var minValue = values.minOrNull() ?: 0.0
-    var maxValue = values.maxOrNull() ?: 1.0
-    if (minValue == maxValue) {
-        if (minValue == 0.0) {
-            maxValue = 1.0
-        } else {
-            val padding = kotlin.math.abs(minValue * 0.1).coerceAtLeast(1.0)
-            minValue -= padding
-            maxValue += padding
-        }
-    }
-    val yMin = minValue
-    val yMax = maxValue
-    val renderInput = rememberUpdatedState(TrendRenderInput(points, valid, yMin, yMax, color, axis, grid, locale().language))
     val coverage = coverageCounts(points)
-    val chartHeight = if (LocalConfiguration.current.screenHeightDp < 560) 96.dp else 124.dp
+    val chartHeight = when {
+        LocalConfiguration.current.screenHeightDp < 560 -> 96.dp
+        LocalConfiguration.current.fontScale >= 1.5f -> 136.dp
+        else -> 124.dp
+    }
     var expanded by rememberSaveable(points) { mutableStateOf(false) }
+
+    fun statusText(point: SeriesPoint): String = when {
+        point.presence == DayPresence.OUTSIDE_COVERAGE -> outsideCoverage
+        point.presence == DayPresence.MISSING_DAY -> missingDay
+        else -> point.value?.takeIf { it.isFinite() }?.let { "${numberText(it, digits)} $unit" } ?: noData
+    }
+
     Column(modifier = modifier.fillMaxWidth()) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(chartHeight)
-                .testTag("trendChart")
-                .semantics { contentDescription = exact }
-                .drawWithCache {
-                    val input = renderInput.value
-                    val cachedPoints = input.points
-                    val cachedValid = input.valid
-                    val left = 44.dp.toPx()
-                    val right = 12.dp.toPx()
-                    val top = 12.dp.toPx()
-                    val bottom = 30.dp.toPx()
-                    val width = size.width - left - right
-                    val height = size.height - top - bottom
-                    fun x(index: Int): Float = left + if (cachedPoints.size == 1) width / 2f else width * index / (cachedPoints.size - 1).toFloat()
-                    fun y(value: Double): Float = top + (height * (1f - ((value - input.minValue) / (input.maxValue - input.minValue)).toFloat()))
-                    val path = Path()
-                    var previousIndex: Int? = null
-                    cachedValid.forEach { (index, value) ->
-                        if (previousIndex == index - 1) path.lineTo(x(index), y(value)) else path.moveTo(x(index), y(value))
-                        previousIndex = index
-                    }
-                    val centers = cachedValid.map { (index, value) -> Offset(x(index), y(value)) }
-                    val paint = android.graphics.Paint().apply {
-                        this.color = input.axisColor.toArgb()
-                        textSize = 11.dp.toPx()
+        if (valid.isEmpty()) {
+            EmptyState(stringResource(R.string.no_measurements), stringResource(R.string.empty_state_body), Modifier.fillMaxWidth())
+        } else {
+            val density = LocalDensity.current
+            val values = valid.map { it.second }
+            val actualMin = values.minOrNull() ?: 0.0
+            val actualMax = values.maxOrNull() ?: actualMin
+            val (domainMin, domainMax) = remember(values) { trendValueDomain(values) }
+            val defaultIndex = remember(points, preferredSelectedDate) {
+                points.indexOfFirst { it.date == preferredSelectedDate }
+                    .takeIf { it >= 0 }
+                    ?: valid.lastOrNull()?.first
+                    ?: points.lastIndex.coerceAtLeast(0)
+            }
+            var selectedIndex by rememberSaveable(points, preferredSelectedDate) { mutableStateOf(defaultIndex) }
+            val currentSelectedIndex = selectedIndex.coerceIn(0, points.lastIndex)
+            val selectedPoint = points[currentSelectedIndex]
+            val selectedStatus = statusText(selectedPoint)
+            val selectedDateLabel = shortDayLabel(selectedPoint.date)
+            val previousPointLabel = stringResource(R.string.chart_previous_point)
+            val nextPointLabel = stringResource(R.string.chart_next_point)
+            val accessibilitySummary = stringResource(
+                R.string.chart_accessibility_summary,
+                valid.size,
+                points.size,
+                numberText(actualMin, digits),
+                numberText(actualMax, digits),
+                unit,
+                selectedDateLabel,
+                selectedStatus,
+            )
+
+            fun selectIndex(index: Int) {
+                selectedIndex = index.coerceIn(0, points.lastIndex)
+            }
+
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val widthPx = with(density) { maxWidth.toPx() }
+                val textSizePx = with(density) { 11.sp.toPx() }
+                val labelPaddingPx = with(density) { 10.dp.toPx() }
+                val minLeftPx = with(density) { 34.dp.toPx() }
+                val rightPx = with(density) { 14.dp.toPx() }
+                val topPx = with(density) { 12.dp.toPx() }
+                val bottomPx = textSizePx + with(density) { 12.dp.toPx() }
+                val maxLeftPx = (widthPx * 0.30f).coerceAtLeast(minLeftPx)
+                val yLabelWidthPx = (maxLeftPx - labelPaddingPx).coerceAtLeast(1f)
+                val strokeWidthPx = with(density) { 3.dp.toPx() }
+                val gridWidthPx = with(density) { 1.dp.toPx() }
+                val outerRadiusPx = with(density) { 5.dp.toPx() }
+                val innerRadiusPx = with(density) { 3.dp.toPx() }
+                val selectedOuterRadiusPx = with(density) { 7.dp.toPx() }
+                val measurePaint = remember(textSizePx) {
+                    android.graphics.Paint().apply {
+                        textSize = textSizePx
                         isAntiAlias = true
                     }
-                    val maxLabel = numberText(input.maxValue, digits)
-                    val minLabel = numberText(input.minValue, digits)
-                    val startLabel = shortDayLabel(cachedPoints.first().date)
-                    val endLabel = shortDayLabel(cachedPoints.last().date)
-                    val strokeWidth = 3.dp.toPx()
-                    val gridWidth = 1.dp.toPx()
-                    val outerRadius = 5.dp.toPx()
-                    val innerRadius = 3.dp.toPx()
-                    onDrawBehind {
-                        repeat(3) { line ->
-                            val yy = top + height * line / 2f
-                            drawLine(input.gridColor, Offset(left, yy), Offset(size.width - right, yy), gridWidth)
-                        }
-                        if (cachedValid.size > 1) drawPath(path, input.lineColor, style = Stroke(width = strokeWidth))
-                        centers.forEach { center ->
-                            drawCircle(Color.White, radius = outerRadius, center = center)
-                            drawCircle(input.lineColor, radius = innerRadius, center = center)
-                        }
-                        drawContext.canvas.nativeCanvas.drawText(maxLabel, 4.dp.toPx(), top + 4.dp.toPx(), paint)
-                        drawContext.canvas.nativeCanvas.drawText(minLabel, 4.dp.toPx(), top + height, paint)
-                        drawContext.canvas.nativeCanvas.drawText(startLabel, left, size.height - 8.dp.toPx(), paint)
-                        drawContext.canvas.nativeCanvas.drawText(endLabel, size.width - right - paint.measureText(endLabel), size.height - 8.dp.toPx(), paint)
+                }
+
+                fun fittedAxisLabel(value: Double): String {
+                    val exactLabel = numberText(value, digits)
+                    return if (measurePaint.measureText(exactLabel) <= yLabelWidthPx) {
+                        exactLabel
+                    } else {
+                        compactNumberText(value, digits)
                     }
-                },
-        ) {}
+                }
+
+                val maxLabel = fittedAxisLabel(actualMax)
+                val minLabel = if (actualMin == actualMax) "" else fittedAxisLabel(actualMin)
+                val measuredLabelWidth = maxOf(measurePaint.measureText(maxLabel), measurePaint.measureText(minLabel))
+                val leftPx = (measuredLabelWidth + labelPaddingPx).coerceIn(minLeftPx, maxLeftPx)
+
+                fun selectAt(xPosition: Float) {
+                    selectIndex(nearestSeriesIndex(xPosition, widthPx, leftPx, rightPx, points.size))
+                }
+
+                val renderInput = rememberUpdatedState(
+                    TrendRenderInput(
+                        points = points,
+                        valid = valid,
+                        minValue = domainMin,
+                        maxValue = domainMax,
+                        lineColor = color,
+                        axisColor = axis,
+                        gridColor = grid,
+                        pointFill = pointFill,
+                        localeLanguage = locale().language,
+                        selectedIndex = currentSelectedIndex,
+                        maxLabel = maxLabel,
+                        minLabel = minLabel,
+                        startLabel = shortDayLabel(points.first().date),
+                        endLabel = shortDayLabel(points.last().date),
+                        leftInset = leftPx,
+                        rightInset = rightPx,
+                        topInset = topPx,
+                        bottomInset = bottomPx,
+                        textSize = textSizePx,
+                        strokeWidth = strokeWidthPx,
+                        gridWidth = gridWidthPx,
+                        outerRadius = outerRadiusPx,
+                        innerRadius = innerRadiusPx,
+                        selectedOuterRadius = selectedOuterRadiusPx,
+                    ),
+                )
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(chartHeight)
+                        .testTag("trendChart")
+                        .semantics {
+                            contentDescription = accessibilitySummary
+                            stateDescription = selectedStatus
+                            customActions = listOf(
+                                CustomAccessibilityAction(previousPointLabel) {
+                                    if (currentSelectedIndex > 0) {
+                                        selectIndex(currentSelectedIndex - 1)
+                                        true
+                                    } else false
+                                },
+                                CustomAccessibilityAction(nextPointLabel) {
+                                    if (currentSelectedIndex < points.lastIndex) {
+                                        selectIndex(currentSelectedIndex + 1)
+                                        true
+                                    } else false
+                                },
+                            )
+                        }
+                        .pointerInput(points.size, widthPx, leftPx, rightPx) {
+                            detectTapGestures { offset -> selectAt(offset.x) }
+                        }
+                        .pointerInput(points.size, widthPx, leftPx, rightPx) {
+                            detectHorizontalDragGestures { change, _ ->
+                                change.consume()
+                                selectAt(change.position.x)
+                            }
+                        }
+                        .onKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) {
+                                false
+                            } else when (event.key) {
+                                Key.DirectionLeft -> {
+                                    if (currentSelectedIndex > 0) selectIndex(currentSelectedIndex - 1)
+                                    true
+                                }
+                                Key.DirectionRight -> {
+                                    if (currentSelectedIndex < points.lastIndex) selectIndex(currentSelectedIndex + 1)
+                                    true
+                                }
+                                else -> false
+                            }
+                        }
+                        .focusable()
+                        .drawWithCache {
+                            val input = renderInput.value
+                            val cachedPoints = input.points
+                            val cachedValid = input.valid
+                            val left = input.leftInset
+                            val right = input.rightInset
+                            val top = input.topInset
+                            val bottom = input.bottomInset
+                            val width = (size.width - left - right).coerceAtLeast(1f)
+                            val height = (size.height - top - bottom).coerceAtLeast(1f)
+                            fun x(index: Int): Float = left + if (cachedPoints.size == 1) width / 2f else width * index / (cachedPoints.size - 1).toFloat()
+                            fun y(value: Double): Float = top + height * (1f - normalizeTrendValue(value, input.minValue, input.maxValue))
+                            val path = Path()
+                            var previousIndex: Int? = null
+                            cachedValid.forEach { (index, value) ->
+                                if (previousIndex == index - 1) path.lineTo(x(index), y(value)) else path.moveTo(x(index), y(value))
+                                previousIndex = index
+                            }
+                            val centers = cachedValid.map { (index, value) -> index to Offset(x(index), y(value)) }
+                            val paint = android.graphics.Paint().apply {
+                                this.color = input.axisColor.toArgb()
+                                textSize = input.textSize
+                                isAntiAlias = true
+                            }
+                            val endLabelWidth = paint.measureText(input.endLabel)
+                            val startLabelWidth = paint.measureText(input.startLabel)
+                            val dateSpacing = 8.dp.toPx()
+                            val drawBothDates = startLabelWidth + endLabelWidth + dateSpacing <= width
+                            val selectedX = x(input.selectedIndex)
+                            val selectedCenter = centers.firstOrNull { it.first == input.selectedIndex }?.second
+                            onDrawBehind {
+                                repeat(3) { line ->
+                                    val yy = top + height * line / 2f
+                                    drawLine(input.gridColor, Offset(left, yy), Offset(size.width - right, yy), input.gridWidth)
+                                }
+                                drawLine(
+                                    input.lineColor.copy(alpha = 0.34f),
+                                    Offset(selectedX, top),
+                                    Offset(selectedX, top + height),
+                                    input.gridWidth,
+                                )
+                                if (cachedValid.size > 1) drawPath(path, input.lineColor, style = Stroke(width = input.strokeWidth))
+                                centers.forEach { (index, center) ->
+                                    val outer = if (index == input.selectedIndex) input.selectedOuterRadius else input.outerRadius
+                                    drawCircle(input.pointFill, radius = outer, center = center)
+                                    drawCircle(input.lineColor, radius = if (index == input.selectedIndex) input.outerRadius else input.innerRadius, center = center)
+                                }
+                                if (selectedCenter == null) {
+                                    drawCircle(input.lineColor, radius = input.innerRadius, center = Offset(selectedX, top + height))
+                                }
+                                drawContext.canvas.nativeCanvas.drawText(input.maxLabel, 4.dp.toPx(), top + input.textSize * 0.85f, paint)
+                                drawContext.canvas.nativeCanvas.drawText(input.minLabel, 4.dp.toPx(), top + height, paint)
+                                val baseline = size.height - 6.dp.toPx()
+                                if (drawBothDates) {
+                                    drawContext.canvas.nativeCanvas.drawText(input.startLabel, left, baseline, paint)
+                                    drawContext.canvas.nativeCanvas.drawText(input.endLabel, size.width - right - endLabelWidth, baseline, paint)
+                                } else if (endLabelWidth <= width) {
+                                    drawContext.canvas.nativeCanvas.drawText(input.endLabel, size.width - right - endLabelWidth, baseline, paint)
+                                } else if (startLabelWidth <= width) {
+                                    drawContext.canvas.nativeCanvas.drawText(input.startLabel, left, baseline, paint)
+                                }
+                            }
+                        },
+                ) {}
+            }
+            Text(
+                stringResource(R.string.chart_selected_point, selectedDateLabel, selectedStatus),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.fillMaxWidth().padding(top = 2.dp).testTag("trendSelectedValue"),
+            )
+        }
         val coverageText = stringResource(R.string.chart_coverage, coverage.first, points.size, coverage.second, coverage.third)
         val exactToggle: @Composable () -> Unit = {
             TextButton(
@@ -378,11 +550,7 @@ fun TrendChart(
             Column(Modifier.fillMaxWidth().testTag("trendExactTable")) {
                 val largeText = LocalConfiguration.current.fontScale >= 1.5f
                 points.forEach { point ->
-                    val valueText = when {
-                        point.presence == DayPresence.OUTSIDE_COVERAGE -> outsideCoverage
-                        point.presence == DayPresence.MISSING_DAY -> missingDay
-                        else -> point.value?.let { "${numberText(it, digits)} $unit" } ?: noData
-                    }
+                    val valueText = statusText(point)
                     if (largeText) {
                         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                             Text(shortDayLabel(point.date), fontSize = 12.sp, fontWeight = FontWeight.Medium)
@@ -531,7 +699,23 @@ private data class TrendRenderInput(
     val lineColor: Color,
     val axisColor: Color,
     val gridColor: Color,
+    val pointFill: Color,
     val localeLanguage: String,
+    val selectedIndex: Int,
+    val maxLabel: String,
+    val minLabel: String,
+    val startLabel: String,
+    val endLabel: String,
+    val leftInset: Float,
+    val rightInset: Float,
+    val topInset: Float,
+    val bottomInset: Float,
+    val textSize: Float,
+    val strokeWidth: Float,
+    val gridWidth: Float,
+    val outerRadius: Float,
+    val innerRadius: Float,
+    val selectedOuterRadius: Float,
 )
 
 private data class HypnogramSegment(

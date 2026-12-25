@@ -12,6 +12,7 @@ import dev.yakushevhk.healthcanvas.data.HealthRepository
 import dev.yakushevhk.healthcanvas.data.LoadResult
 import dev.yakushevhk.healthcanvas.data.LocaleOption
 import dev.yakushevhk.healthcanvas.data.RangeDays
+import dev.yakushevhk.healthcanvas.data.SelectionStore
 import dev.yakushevhk.healthcanvas.data.SettingsStore
 import dev.yakushevhk.healthcanvas.data.SyntheticFixtureRepository
 import dev.yakushevhk.healthcanvas.data.ThemeMode
@@ -24,6 +25,7 @@ import dev.yakushevhk.healthcanvas.data.rangeDays
 import dev.yakushevhk.healthcanvas.data.selectedDay
 import dev.yakushevhk.healthcanvas.data.shiftedDateWithinFixture
 import java.time.LocalDate
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +40,7 @@ data class FixtureLoadState(
     val loading: Boolean = true,
     val fixture: DemoFixture? = null,
     val error: String? = null,
+    val mode: FixtureMode = FixtureMode.NORMAL,
 )
 
 data class HealthCanvasUiState(
@@ -60,21 +63,26 @@ data class HealthCanvasUiState(
 class HealthCanvasViewModel @JvmOverloads constructor(
     application: Application,
     private val repository: HealthRepository = SyntheticFixtureRepository({ application.assets.open("synthetic-demo.json") }),
-    private val settingsStore: SettingsStore = SettingsStore(application),
+    private val settingsStore: SelectionStore = SettingsStore(application),
 ) : AndroidViewModel(application) {
     private val selectionState = MutableStateFlow(UserSelection())
     private val fixtureLoadState = MutableStateFlow(FixtureLoadState())
     private val settingsErrorState = MutableStateFlow<String?>(null)
     private val selectionWriteMutex = Mutex()
     private var appliedLocale: LocaleOption? = null
-    private var loadedFixtureMode: FixtureMode? = null
+    private var requestedFixtureMode: FixtureMode? = null
+    private var settingsInitialized = false
+    private var selectionEditVersion = 0L
+    private var settingsWriteVersion = 0L
+    private var loadGeneration = 0L
+    private var reloadJob: Job? = null
 
     val uiState: StateFlow<HealthCanvasUiState> = combine(
         selectionState,
         fixtureLoadState,
         settingsErrorState,
     ) { selection, load, settingsError ->
-        val fixture = load.fixture
+        val fixture = load.fixture.takeIf { load.mode == selection.fixtureMode }
         val minDate = fixture?.let(::fixtureStartDate)
         val maxDate = fixture?.let(::fixtureEndDate)
         val fallbackDate = fixture?.baseDate ?: LocalDate.now().toString()
@@ -110,11 +118,30 @@ class HealthCanvasViewModel @JvmOverloads constructor(
                     settingsErrorState.value = error.message ?: "settings read failure"
                     emit(UserSelection())
                 }
-                .collect { selection ->
-                    val modeChanged = selection.fixtureMode != loadedFixtureMode
-                    selectionState.value = selection
-                    applyLocale(selection.locale)
-                    if (modeChanged || fixtureLoadState.value.fixture == null) reload(selection.fixtureMode)
+                .collect { persisted ->
+                    val firstEmission = !settingsInitialized
+                    if (firstEmission) {
+                        settingsInitialized = true
+                        if (selectionEditVersion == 0L) {
+                            selectionState.value = persisted
+                            applyLocale(persisted.locale)
+                        } else {
+                            applyLocale(selectionState.value.locale)
+                            persistSelection()
+                        }
+                    } else if (persisted == selectionState.value || selectionEditVersion == 0L) {
+                        // Current acknowledgements are no-ops. Before any local edit, a later
+                        // emission is still authoritative for a freshly recreated process.
+                        if (selectionEditVersion == 0L) {
+                            selectionState.value = persisted
+                            applyLocale(persisted.locale)
+                        }
+                    }
+                    // Differing post-edit emissions are acknowledgements of older writes.
+                    // They must not erase newer optimistic user intent.
+
+                    val effective = selectionState.value
+                    if (requestedFixtureMode != effective.fixtureMode) reload(effective.fixtureMode)
                 }
         }
     }
@@ -131,20 +158,30 @@ class HealthCanvasViewModel @JvmOverloads constructor(
     }
 
     fun reload(mode: FixtureMode = selectionState.value.fixtureMode) {
-        viewModelScope.launch {
-            loadedFixtureMode = mode
-            fixtureLoadState.value = fixtureLoadState.value.copy(loading = true, error = null)
+        requestedFixtureMode = mode
+        val generation = ++loadGeneration
+        reloadJob?.cancel()
+        reloadJob = viewModelScope.launch {
+            fixtureLoadState.value = FixtureLoadState(loading = true, fixture = null, error = null, mode = mode)
             when (val result = repository.load(mode)) {
                 is LoadResult.Success -> {
+                    if (generation != loadGeneration || selectionState.value.fixtureMode != mode) return@launch
                     if (selectionState.value.date == null) {
+                        selectionEditVersion++
                         selectionState.value = selectionState.value.copy(date = result.fixture.baseDate)
-                        persistSelection { current ->
-                            if (current.date == null) current.copy(date = result.fixture.baseDate) else current
-                        }
+                        persistSelection()
                     }
-                    fixtureLoadState.value = FixtureLoadState(false, result.fixture, null)
+                    fixtureLoadState.value = FixtureLoadState(
+                        loading = false,
+                        fixture = result.fixture,
+                        error = null,
+                        mode = mode,
+                    )
                 }
-                is LoadResult.Failure -> fixtureLoadState.value = FixtureLoadState(false, null, result.message)
+                is LoadResult.Failure -> {
+                    if (generation != loadGeneration || selectionState.value.fixtureMode != mode) return@launch
+                    fixtureLoadState.value = FixtureLoadState(loading = false, fixture = null, error = result.message, mode = mode)
+                }
                 LoadResult.Stale -> Unit
             }
         }
@@ -165,21 +202,38 @@ class HealthCanvasViewModel @JvmOverloads constructor(
 
     fun selectRange(range: RangeDays) = update { it.copy(range = range) }
     fun selectTheme(theme: ThemeMode) = update { it.copy(theme = theme) }
-    fun selectLocale(locale: LocaleOption) = update { it.copy(locale = locale) }
+    fun selectLocale(locale: LocaleOption) {
+        update { it.copy(locale = locale) }
+        applyLocale(locale)
+    }
     fun selectUnits(units: UnitSystem) = update { it.copy(units = units) }
-    fun selectFixtureMode(mode: FixtureMode) = update { it.copy(fixtureMode = mode) }
-
-    private fun update(transform: (UserSelection) -> UserSelection) {
-        selectionState.value = transform(selectionState.value)
-        persistSelection(transform)
+    fun selectFixtureMode(mode: FixtureMode) {
+        update { it.copy(fixtureMode = mode) }
+        reload(mode)
     }
 
-    private fun persistSelection(transform: (UserSelection) -> UserSelection) {
+    private fun update(transform: (UserSelection) -> UserSelection) {
+        selectionEditVersion++
+        selectionState.value = transform(selectionState.value)
+        persistSelection()
+    }
+
+    private fun persistSelection() {
+        val writeVersion = ++settingsWriteVersion
         viewModelScope.launch {
             selectionWriteMutex.withLock {
-                runCatching { settingsStore.update(transform) }
-                    .onFailure { settingsErrorState.value = it.message ?: "settings write failure" }
-                    .onSuccess { settingsErrorState.value = null }
+                // Write the latest complete optimistic snapshot at execution time. Even if
+                // two writes acquire the mutex out of launch order, neither can resurrect
+                // only one field from an older partial mutation.
+                runCatching { settingsStore.update { selectionState.value } }
+                    .onFailure {
+                        if (writeVersion == settingsWriteVersion) {
+                            settingsErrorState.value = it.message ?: "settings write failure"
+                        }
+                    }
+                    .onSuccess {
+                        if (writeVersion == settingsWriteVersion) settingsErrorState.value = null
+                    }
             }
         }
     }

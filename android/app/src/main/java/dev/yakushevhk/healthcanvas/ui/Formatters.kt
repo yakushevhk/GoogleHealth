@@ -11,6 +11,9 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import kotlin.math.floor
+import kotlin.math.log10
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 fun locale(): Locale = Locale.getDefault()
@@ -21,6 +24,31 @@ fun numberText(value: Number?, digits: Int = 0): String {
     format.maximumFractionDigits = digits
     format.minimumFractionDigits = digits
     return format.format(value)
+}
+
+fun compactNumberText(value: Number, digits: Int = 0): String {
+    val number = value.toDouble()
+    if (!number.isFinite()) return numberText(number, digits)
+    val absValue = kotlin.math.abs(number)
+    val format = NumberFormat.getNumberInstance(locale()) as DecimalFormat
+    if (absValue >= 1_000_000_000_000.0) {
+        val exponent = floor(log10(absValue)).toInt()
+        val mantissa = number / 10.0.pow(exponent)
+        format.maximumFractionDigits = 1
+        format.minimumFractionDigits = 1
+        return format.format(mantissa) + "e" + exponent
+    }
+    val (divisor, suffix) = when {
+        absValue >= 1_000_000_000.0 -> 1_000_000_000.0 to "B"
+        absValue >= 1_000_000.0 -> 1_000_000.0 to "M"
+        absValue >= 100_000.0 -> 1_000.0 to "K"
+        else -> return numberText(number, digits)
+    }
+    val scaled = number / divisor
+    val fractionDigits = if (kotlin.math.abs(scaled) < 10.0) 1 else 0
+    format.maximumFractionDigits = fractionDigits
+    format.minimumFractionDigits = 0
+    return format.format(scaled) + suffix
 }
 
 fun dateText(date: String, style: FormatStyle = FormatStyle.MEDIUM): String = runCatching {

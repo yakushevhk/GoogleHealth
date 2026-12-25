@@ -1,5 +1,7 @@
 package dev.yakushevhk.healthcanvas
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -11,7 +13,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollToNode
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -27,6 +32,10 @@ class AppNavigationTest {
 
     private fun isDisabled(tag: String): Boolean =
         composeRule.onNodeWithTag(tag).fetchSemanticsNode().config.contains(SemanticsProperties.Disabled)
+
+
+    private fun textOf(tag: String): String =
+        composeRule.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
 
     private fun moveToLatestDate() {
         repeat(30) {
@@ -124,6 +133,67 @@ class AppNavigationTest {
         composeRule.onNodeWithTag("retryButton").performClick()
         waitTag("activityHero")
     }
+
+    @Test
+    fun chartTapScrubSelectsVisibleNearestCivilDay() {
+        waitTag("activityHero")
+        moveToLatestDate()
+        waitTag("trendChart")
+        val chartNode = composeRule.onNodeWithTag("trendChart").fetchSemanticsNode()
+        val compactDescription = chartNode.config[SemanticsProperties.ContentDescription].joinToString(" ")
+        assertTrue(compactDescription.length < 240)
+        assertTrue(chartNode.config.contains(SemanticsActions.CustomActions))
+        val before = textOf("trendSelectedValue")
+        composeRule.onNodeWithTag("trendChart").performTouchInput {
+            down(Offset(width * 0.04f, height * 0.5f))
+            up()
+        }
+        val after = textOf("trendSelectedValue")
+        assertNotEquals(before, after)
+        composeRule.onNodeWithTag("toggleExactValues").performClick()
+        waitTag("trendExactTable")
+        composeRule.onNodeWithTag("trendExactTable").assertIsDisplayed()
+    }
+
+    @Test
+    fun rapidFixtureModeSwitchesResolveToLatestNormalState() {
+        waitTag("activityHero")
+        composeRule.onNodeWithTag("settingsButton").performClick()
+        waitTag("settingsScreen")
+        composeRule.onNodeWithTag("choiceEMPTY").performClick()
+        composeRule.onNodeWithTag("choiceERROR").performClick()
+        composeRule.onNodeWithTag("choiceNORMAL").performClick()
+        composeRule.onNodeWithTag("tabTODAY").performClick()
+        waitTag("activityHero")
+        composeRule.onNodeWithTag("activityHero").assertIsDisplayed()
+    }
+
+
+    @Test
+    fun unitChangesUpdateExactChartValues() {
+        waitTag("activityHero")
+        composeRule.onNodeWithTag("settingsButton").performClick()
+        waitTag("settingsScreen")
+        composeRule.onNodeWithTag("choiceIMPERIAL").performClick()
+
+        composeRule.onNodeWithTag("tabHEALTH").performClick()
+        waitTag("healthScreen")
+        composeRule.onNodeWithTag("vitalWeight").performClick()
+        composeRule.onNodeWithTag("healthScreen").performScrollToNode(hasTestTag("metricDetail"))
+        waitTag("metricDetail")
+        assertTrue(textOf("trendSelectedValue").contains(" lb"))
+
+        composeRule.onNodeWithTag("settingsButton").performClick()
+        waitTag("settingsScreen")
+        composeRule.onNodeWithTag("choiceMETRIC").performClick()
+        composeRule.onNodeWithTag("tabHEALTH").performClick()
+        waitTag("healthScreen")
+        composeRule.onNodeWithTag("vitalWeight").performClick()
+        composeRule.onNodeWithTag("healthScreen").performScrollToNode(hasTestTag("metricDetail"))
+        waitTag("metricDetail")
+        assertTrue(textOf("trendSelectedValue").contains(" kg"))
+    }
+
     @Test
     fun russianExactValuesAndAccessibleErrorCopyRemainLocalized() {
         waitTag("activityHero")

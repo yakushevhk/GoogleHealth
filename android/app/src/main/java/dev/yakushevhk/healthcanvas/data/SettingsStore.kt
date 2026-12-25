@@ -18,8 +18,13 @@ data class UserSelection(
     val fixtureMode: FixtureMode = FixtureMode.NORMAL,
 )
 
+interface SelectionStore {
+    val selection: Flow<UserSelection>
+    suspend fun update(transform: (UserSelection) -> UserSelection)
+}
+
 /** Stores only user interface selections. Measurements are never persisted here. */
-class SettingsStore(private val context: Context) {
+class SettingsStore(private val context: Context) : SelectionStore {
     private object Keys {
         val date = stringPreferencesKey("date")
         val range = stringPreferencesKey("range")
@@ -29,7 +34,7 @@ class SettingsStore(private val context: Context) {
         val fixtureMode = stringPreferencesKey("fixtureMode")
     }
 
-    val selection: Flow<UserSelection> = context.selectionStore.data.map { prefs ->
+    override val selection: Flow<UserSelection> = context.selectionStore.data.map { prefs ->
         UserSelection(
             date = prefs[Keys.date],
             range = prefs[Keys.range].enumOrDefault(RangeDays.WEEK),
@@ -40,7 +45,7 @@ class SettingsStore(private val context: Context) {
         )
     }
 
-    suspend fun update(transform: (UserSelection) -> UserSelection) {
+    override suspend fun update(transform: (UserSelection) -> UserSelection) {
         context.selectionStore.edit { prefs ->
             val current = UserSelection(
                 date = prefs[Keys.date],

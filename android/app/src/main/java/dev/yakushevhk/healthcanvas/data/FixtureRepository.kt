@@ -274,9 +274,9 @@ class SyntheticFixtureRepository(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: FixtureValidationException) {
-                LoadResult.Failure(error.message ?: "invalid synthetic fixture")
+                if (token != generation.get()) LoadResult.Stale else LoadResult.Failure(error.message ?: "invalid synthetic fixture")
             } catch (_: Exception) {
-                LoadResult.Failure("synthetic fixture load failure")
+                if (token != generation.get()) LoadResult.Stale else LoadResult.Failure("synthetic fixture load failure")
             }
         }
     }

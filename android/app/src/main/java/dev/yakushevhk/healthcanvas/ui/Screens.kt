@@ -166,7 +166,7 @@ private fun ActivityHero(modifier: Modifier, state: HealthCanvasUiState, points:
             fontSize = 12.sp,
         )
         Spacer(Modifier.height(8.dp))
-        TrendChart(points, domain.onActivity, stringResource(R.string.steps).lowercase())
+        TrendChart(points, domain.onActivity, stringResource(R.string.steps).lowercase(), preferredSelectedDate = state.selectedDate)
     }
 }
 
@@ -267,7 +267,7 @@ fun FitnessScreen(state: HealthCanvasUiState, onRange: (RangeDays) -> Unit) {
         item(key = "stepsTrend") {
             CanvasCard {
                 SectionTitle(stringResource(R.string.steps))
-                TrendChart(stepsSeries(state.rangedDays), domain.onFitness, stringResource(R.string.steps).lowercase())
+                TrendChart(stepsSeries(state.rangedDays), domain.onFitness, stringResource(R.string.steps).lowercase(), preferredSelectedDate = state.selectedDate)
             }
         }
     }
@@ -314,7 +314,7 @@ fun SleepScreen(state: HealthCanvasUiState, onRange: (RangeDays) -> Unit) {
         item(key = "durationTrend") {
             CanvasCard {
                 SectionTitle(stringResource(R.string.duration_by_night))
-                TrendChart(sleepDurationSeries(state.rangedDays), domain.onSleep, stringResource(R.string.unit_min))
+                TrendChart(sleepDurationSeries(state.rangedDays), domain.onSleep, stringResource(R.string.unit_min), preferredSelectedDate = state.selectedDate)
             }
         }
     }
@@ -361,7 +361,7 @@ fun HealthScreen(state: HealthCanvasUiState, onRange: (RangeDays) -> Unit) {
                 }
                 Text(vitalLabel(metric), fontWeight = FontWeight.SemiBold)
                 Text(stringResource(R.string.trend), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                TrendChart(displayPoints, domain.onVitals, unit, digits = if (metric == VitalMetric.WEIGHT || metric == VitalMetric.SPO2) 1 else 0)
+                TrendChart(displayPoints, domain.onVitals, unit, digits = if (metric == VitalMetric.WEIGHT || metric == VitalMetric.SPO2) 1 else 0, preferredSelectedDate = state.selectedDate)
                 Spacer(Modifier.height(8.dp))
                 HorizontalDivider()
                 Spacer(Modifier.height(8.dp))
