@@ -29,9 +29,21 @@ export function esc(s: unknown): string {
  * Errors are never cached — a failed fetch is retried on the next call.
  */
 const GET_CACHE_TTL_MS = 6_000;
+const GET_CACHE_MAX_ENTRIES = 100;
 type Cached = { value: unknown; expires: number };
 const getCache = new Map<string, Cached>();
 const inflight = new Map<string, Promise<unknown>>();
+
+function pruneGetCache(now = Date.now()): void {
+  for (const [key, entry] of getCache) {
+    if (entry.expires <= now) getCache.delete(key);
+  }
+  while (getCache.size > GET_CACHE_MAX_ENTRIES) {
+    const oldest = getCache.keys().next().value;
+    if (oldest === undefined) break;
+    getCache.delete(oldest);
+  }
+}
 
 export interface FetchOpts {
   /** Disable memoization for this call (skip cache + single-flight). Default false. */
@@ -66,8 +78,11 @@ export async function fetchJson<T>(url: string, opts: FetchOpts = {}): Promise<T
     throw new Error('Google OAuth is not configured');
   }
   if (!opts.bypassCache) {
+    const now = Date.now();
     const hit = getCache.get(url);
-    if (hit && Date.now() < hit.expires) return hit.value as T;
+    if (hit && now < hit.expires) return hit.value as T;
+    if (hit) getCache.delete(url);
+    pruneGetCache(now);
 
     const pending = inflight.get(url);
     if (pending) return pending as Promise<T>;
@@ -75,6 +90,7 @@ export async function fetchJson<T>(url: string, opts: FetchOpts = {}): Promise<T
     const promise: Promise<T> = doFetch<T>(url).then(
       (value: T) => {
         getCache.set(url, { value, expires: Date.now() + GET_CACHE_TTL_MS });
+        pruneGetCache();
         inflight.delete(url);
         return value;
       },
@@ -98,8 +114,14 @@ async function doFetch<T>(url: string): Promise<T> {
   const timer = setTimeout(() => ctrl.abort(), 60_000);
   try {
     const resp = await fetch(url, { signal: ctrl.signal });
-    const body = (await resp.json().catch(() => ({}))) as T & { error?: string };
-    if (!resp.ok) throw new Error(body.error ?? `HTTP ${resp.status}`);
+    let body: T & { error?: string };
+    try {
+      body = (await resp.json()) as T & { error?: string };
+    } catch {
+      throw new Error(resp.ok ? 'Invalid JSON response' : `HTTP ${resp.status}`);
+    }
+    if (!resp.ok) throw new Error(body?.error ?? `HTTP ${resp.status}`);
+    if (body === null || typeof body !== 'object') throw new Error('Invalid structured response');
     return body;
   } finally {
     clearTimeout(timer);

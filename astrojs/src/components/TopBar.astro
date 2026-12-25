@@ -90,7 +90,7 @@ const navItems = [
     <div class="topbar-right">
       <button id="gh-lang-btn" class="tb-btn ghost-btn lang-btn" type="button" aria-label="Switch language: EN" title="Language">EN</button>
       <button id="gh-settings-btn" class="tb-btn ghost-btn settings-btn" type="button" aria-label="Dashboard settings" aria-expanded="false" title="Dashboard settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14 3h-4l-.6 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2L10 21h4l.6-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z"/></svg></button>
-      <button id="quick-add-btn" class="quick-add-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="top.entry">Entry</span></button>
+      <button id="quick-add-btn" class="quick-add-btn" type="button" aria-label="Entry" data-i18n-aria="top.entry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="top.entry">Entry</span></button>
       <button id="gh-refresh-btn" class="tb-btn ghost-btn" type="button" title="Refresh data" aria-label="Refresh data" hidden={!usesDateControls}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M19.4 12a7.5 7.5 0 0 0-13-5.2L4 9"/><path d="M4.6 12a7.5 7.5 0 0 0 13 5.2L20 15"/></svg></button>
       <span class="conn-error" id="gh-conn-error" hidden={oauthConfigured}>{oauthConfigured ? 'No connection to Google Health' : 'Setup'}</span>
       <label class="autorefresh" title="Auto-refresh" hidden={!usesDateControls}>
@@ -149,12 +149,14 @@ const navItems = [
   const LANG_KEY = 'gh:lang';
   // Localize all elements tagged with data-i18n (and the auto-refresh label).
   function applyI18n(lang: 'en' | 'ru'): void {
-    document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
-      if (el.id === 'gh-conn-error') return; // renderStatus owns setup/no-connection state
-      const key = el.dataset.i18n!;
-      const sec = el.dataset.i18nSec;
-      const mapParams: Record<string, string | number> | undefined = sec != null ? { sec } : undefined;
-      el.textContent = t(key, lang, mapParams);
+    document.querySelectorAll<HTMLElement>('[data-i18n],[data-i18n-aria]').forEach((el) => {
+      if (el.dataset.i18n && el.id !== 'gh-conn-error') {
+        const key = el.dataset.i18n;
+        const sec = el.dataset.i18nSec;
+        const mapParams: Record<string, string | number> | undefined = sec != null ? { sec } : undefined;
+        el.textContent = t(key, lang, mapParams);
+      }
+      if (el.dataset.i18nAria) el.setAttribute('aria-label', t(el.dataset.i18nAria, lang));
     });
     const autoLabel = $('#gh-auto-label');
     if (autoLabel) {

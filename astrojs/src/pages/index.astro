@@ -54,6 +54,7 @@ import ApiError from '@components/canvas/ApiError.astro';
             <span class="metric-unit" data-i18n="unit.steps">steps</span>
           </div>
           <p class="glance-meta" data-hero-distance>Distance unavailable</p>
+          <button type="button" class="card-retry" data-step-history-retry data-i18n="error.retry" hidden>Retry</button>
           <div class="sparkline" id="today-step-sparkline" role="group" aria-label="Seven day steps sparkline"></div>
           <output class="chart-exact-value compact-exact" aria-live="polite" data-i18n="chart.hover_steps">Hover or focus a point for exact steps.</output>
         </article>

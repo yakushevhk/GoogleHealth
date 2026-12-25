@@ -1,0 +1,747 @@
+{
+  "passed": 11,
+  "total": 11,
+  "results": [
+    {
+      "file": "resilience-partial-health-320-light-en.png",
+      "scenario": "partial-health",
+      "width": 320,
+      "theme": "light",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": {
+        "cards": [
+          {
+            "id": "resting-hr",
+            "value": "Error",
+            "meta": "Request failed",
+            "retryVisible": true
+          },
+          {
+            "id": "hrv",
+            "value": "Error",
+            "meta": "Request failed",
+            "retryVisible": true
+          },
+          {
+            "id": "spo2",
+            "value": "0.0",
+            "meta": "Dec 25 · 1/7 measured · 6 missing",
+            "retryVisible": false
+          },
+          {
+            "id": "weight",
+            "value": "79.0",
+            "meta": "Dec 25 · 7/7 measured · 0 missing",
+            "retryVisible": false
+          }
+        ],
+        "detailStatus": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\ncoverage unavailable because the metric request failed\nStatus\nRequest failed\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
+        "detailChartText": "Unavailable\nMeasurements are unavailable because this metric request failed; valid neighboring cards were preserved",
+        "detailChartAria": "0 measurements, 7 unavailable, unit bpm",
+        "detailRows": [
+          "Dec 19Metric request failed",
+          "Dec 20Metric request failed",
+          "Dec 21Metric request failed",
+          "Dec 22Metric request failed",
+          "Dec 23Metric request failed",
+          "Dec 24Metric request failed",
+          "Dec 25Metric request failed"
+        ],
+        "stepSparkline": "",
+        "stepPointCount": 0,
+        "stepSparklineAria": "",
+        "stepRetryVisible": false,
+        "todayRecap": "",
+        "motionTransition": "0.15s",
+        "healthRecap": "Range2026-12-25 backwards 7 daysMetrics with data2 of 4Metrics unavailable2 requests failedSourceGoogle Health API · synced 8 min agoPrivacyVitals remain in this dashboard deployment; demo evidence uses synthetic data.",
+        "errorVisible": false,
+        "errorText": "",
+        "syncText": "Watch OS 5 · synced 8 min ago",
+        "syncWhiteSpace": "normal",
+        "syncOverflow": "visible",
+        "before": null,
+        "raceNewDate": ""
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "resilience-partial-health-390-dark-ru.png",
+      "scenario": "partial-health",
+      "width": 390,
+      "theme": "dark",
+      "lang": "ru",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": {
+        "cards": [
+          {
+            "id": "resting-hr",
+            "value": "Ошибка",
+            "meta": "Запрос не выполнен",
+            "retryVisible": true
+          },
+          {
+            "id": "hrv",
+            "value": "Ошибка",
+            "meta": "Запрос не выполнен",
+            "retryVisible": true
+          },
+          {
+            "id": "spo2",
+            "value": "0,0",
+            "meta": "25 дек. · 1/7 измерено · 6 отсутствует",
+            "retryVisible": false
+          },
+          {
+            "id": "weight",
+            "value": "79,0",
+            "meta": "25 дек. · 7/7 измерено · 0 отсутствует",
+            "retryVisible": false
+          }
+        ],
+        "detailStatus": "Показатель\nПульс покоя\nПоследнее значение\nНет данных\nПоследняя дата\nНет данных\nПокрытие\nпокрытие недоступно: запрос показателя не выполнен\nСтатус\nЗапрос не выполнен\nИнтерпретация\nТолько серия измерений; дашборд не оценивает и не диагностирует здоровье.",
+        "detailChartText": "Недоступно\nИзмерения недоступны: запрос показателя не выполнен; соседние карточки сохранены",
+        "detailChartAria": "0 измерений, недоступно: 7, единица bpm",
+        "detailRows": [
+          "19 дек.Запрос показателя не удался",
+          "20 дек.Запрос показателя не удался",
+          "21 дек.Запрос показателя не удался",
+          "22 дек.Запрос показателя не удался",
+          "23 дек.Запрос показателя не удался",
+          "24 дек.Запрос показателя не удался",
+          "25 дек.Запрос показателя не удался"
+        ],
+        "stepSparkline": "",
+        "stepPointCount": 0,
+        "stepSparklineAria": "",
+        "stepRetryVisible": false,
+        "todayRecap": "",
+        "motionTransition": "0.15s",
+        "healthRecap": "Диапазон2026-12-25 backwards 7 daysПоказатели с данными2 of 4Показатели недоступны2 запросов не выполненоИсточникGoogle Health API · синхронизировано 8 мин назадКонфиденциальностьПоказатели остаются в этом развёртывании; демонстрационные данные синтетические.",
+        "errorVisible": false,
+        "errorText": "",
+        "syncText": "Watch OS 5 · синхронизировано 8 мин назад",
+        "syncWhiteSpace": "normal",
+        "syncOverflow": "visible",
+        "before": null,
+        "raceNewDate": ""
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "resilience-partial-health-768-light-ru.png",
+      "scenario": "partial-health",
+      "width": 768,
+      "theme": "light",
+      "lang": "ru",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": {
+        "cards": [
+          {
+            "id": "resting-hr",
+            "value": "Ошибка",
+            "meta": "Запрос не выполнен",
+            "retryVisible": true
+          },
+          {
+            "id": "hrv",
+            "value": "Ошибка",
+            "meta": "Запрос не выполнен",
+            "retryVisible": true
+          },
+          {
+            "id": "spo2",
+            "value": "0,0",
+            "meta": "25 дек. · 1/7 измерено · 6 отсутствует",
+            "retryVisible": false
+          },
+          {
+            "id": "weight",
+            "value": "79,0",
+            "meta": "25 дек. · 7/7 измерено · 0 отсутствует",
+            "retryVisible": false
+          }
+        ],
+        "detailStatus": "Показатель\nПульс покоя\nПоследнее значение\nНет данных\nПоследняя дата\nНет данных\nПокрытие\nпокрытие недоступно: запрос показателя не выполнен\nСтатус\nЗапрос не выполнен\nИнтерпретация\nТолько серия измерений; дашборд не оценивает и не диагностирует здоровье.",
+        "detailChartText": "Недоступно\nИзмерения недоступны: запрос показателя не выполнен; соседние карточки сохранены",
+        "detailChartAria": "0 измерений, недоступно: 7, единица bpm",
+        "detailRows": [
+          "19 дек.Запрос показателя не удался",
+          "20 дек.Запрос показателя не удался",
+          "21 дек.Запрос показателя не удался",
+          "22 дек.Запрос показателя не удался",
+          "23 дек.Запрос показателя не удался",
+          "24 дек.Запрос показателя не удался",
+          "25 дек.Запрос показателя не удался"
+        ],
+        "stepSparkline": "",
+        "stepPointCount": 0,
+        "stepSparklineAria": "",
+        "stepRetryVisible": false,
+        "todayRecap": "",
+        "motionTransition": "0.15s",
+        "healthRecap": "Диапазон2026-12-25 backwards 7 daysПоказатели с данными2 of 4Показатели недоступны2 запросов не выполненоИсточникGoogle Health API · синхронизировано 8 мин назадКонфиденциальностьПоказатели остаются в этом развёртывании; демонстрационные данные синтетические.",
+        "errorVisible": false,
+        "errorText": "",
+        "syncText": "Watch OS 5 · синхронизировано 8 мин назад",
+        "syncWhiteSpace": "normal",
+        "syncOverflow": "visible",
+        "before": null,
+        "raceNewDate": ""
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "resilience-partial-health-1440-dark-en.png",
+      "scenario": "partial-health",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": {
+        "cards": [
+          {
+            "id": "resting-hr",
+            "value": "Error",
+            "meta": "Request failed",
+            "retryVisible": true
+          },
+          {
+            "id": "hrv",
+            "value": "Error",
+            "meta": "Request failed",
+            "retryVisible": true
+          },
+          {
+            "id": "spo2",
+            "value": "0.0",
+            "meta": "Dec 25 · 1/7 measured · 6 missing",
+            "retryVisible": false
+          },
+          {
+            "id": "weight",
+            "value": "79.0",
+            "meta": "Dec 25 · 7/7 measured · 0 missing",
+            "retryVisible": false
+          }
+        ],
+        "detailStatus": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\ncoverage unavailable because the metric request failed\nStatus\nRequest failed\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
+        "detailChartText": "Unavailable\nMeasurements are unavailable because this metric request failed; valid neighboring cards were preserved",
+        "detailChartAria": "0 measurements, 7 unavailable, unit bpm",
+        "detailRows": [
+          "Dec 19Metric request failed",
+          "Dec 20Metric request failed",
+          "Dec 21Metric request failed",
+          "Dec 22Metric request failed",
+          "Dec 23Metric request failed",
+          "Dec 24Metric request failed",
+          "Dec 25Metric request failed"
+        ],
+        "stepSparkline": "",
+        "stepPointCount": 0,
+        "stepSparklineAria": "",
+        "stepRetryVisible": false,
+        "todayRecap": "",
+        "motionTransition": "0.15s",
+        "healthRecap": "Range2026-12-25 backwards 7 daysMetrics with data2 of 4Metrics unavailable2 requests failedSourceGoogle Health API · synced 8 min agoPrivacyVitals remain in this dashboard deployment; demo evidence uses synthetic data.",
+        "errorVisible": false,
+        "errorText": "",
+        "syncText": "Watch OS 5 · synced 8 min ago",
+        "syncWhiteSpace": "nowrap",
+        "syncOverflow": "hidden",
+        "before": null,
+        "raceNewDate": ""
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "resilience-partial-today-320-light-en.png",
+      "scenario": "partial-today",
+      "width": 320,
+      "theme": "light",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": {
+        "cards": [
+          {
+            "id": "activity",
+            "value": "Error",
+            "meta": "Selected-day summary request failed; retry is available",
+            "retryVisible": true
+          },
+          {
+            "id": "heart",
+            "value": "Error",
+            "meta": "Selected-day summary request failed; retry is available",
+            "retryVisible": true
+          },
+          {
+            "id": "distance",
+            "value": "Error",
+            "meta": "Selected-day summary request failed; retry is available",
+            "retryVisible": true
+          },
+          {
+            "id": "workouts",
+            "value": "Error",
+            "meta": "Selected-day summary request failed; retry is available",
+            "retryVisible": true
+          }
+        ],
+        "detailStatus": "",
+        "detailChartText": "",
+        "detailChartAria": "",
+        "detailRows": [],
+        "stepSparkline": "",
+        "stepPointCount": 7,
+        "stepSparklineAria": "7 measurements, unit steps. Use arrow keys, Home and End to inspect exact values.",
+        "stepRetryVisible": false,
+        "todayRecap": "DateDec 25 (2026-12-25)Selected-day summarySelected-day summary request failed; retry is availableStep historyrequest completedStepsNo dataDistanceNo dataSleepNo dataWorkoutsSelected-day summary request failed; retry is availableData freshnessDevice sync status unavailableTime zoneTimes are shown in the browser local time zone; source UTC offsets remain visible in raw data.PrivacyDashboard data stays in this local deployment; demo screenshots use synthetic data.",
+        "motionTransition": "0.15s",
+        "healthRecap": "",
+        "errorVisible": false,
+        "errorText": "",
+        "syncText": "Sync status unavailable",
+        "syncWhiteSpace": "normal",
+        "syncOverflow": "visible",
+        "before": null,
+        "raceNewDate": ""
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "resilience-partial-today-390-dark-ru.png",
+      "scenario": "partial-today",
+      "width": 390,
+      "theme": "dark",
+      "lang": "ru",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": {
+        "cards": [
+          {
+            "id": "activity",
+            "value": "Ошибка",
+            "meta": "Запрос сводки выбранного дня не удался; доступен повтор",
+            "retryVisible": true
+          },
+          {
+            "id": "heart",
+            "value": "Ошибка",
+            "meta": "Запрос сводки выбранного дня не удался; доступен повтор",
+            "retryVisible": true
+          },
+          {
+            "id": "distance",
+            "value": "Ошибка",
+            "meta": "Запрос сводки выбранного дня не удался; доступен повтор",
+            "retryVisible": true
+          },
+          {
+            "id": "workouts",
+            "value": "Ошибка",
+            "meta": "Запрос сводки выбранного дня не удался; доступен повтор",
+            "retryVisible": true
+          }
+        ],
+        "detailStatus": "",
+        "detailChartText": "",
+        "detailChartAria": "",
+        "detailRows": [],
+        "stepSparkline": "",
+        "stepPointCount": 7,
+        "stepSparklineAria": "7 измерений, единица шагов. Используйте стрелки, Home и End для просмотра точных значений.",
+        "stepRetryVisible": false,
+        "todayRecap": "Дата25 дек. (2026-12-25)Сводка выбранного дняЗапрос сводки выбранного дня не удался; доступен повторИстория шаговзапрос выполненШагиНет данныхДистанцияНет данныхСонНет данныхТренировкиЗапрос сводки выбранного дня не удался; доступен повторСвежесть данныхСтатус синхронизации устройства недоступенЧасовой поясВремя показано в локальном часовом поясе браузера; исходные UTC-смещения видны в raw-данных.КонфиденциальностьДанные остаются в этом локальном развёртывании; демонстрационные снимки используют синтетические данные.",
+        "motionTransition": "0.15s",
+        "healthRecap": "",
+        "errorVisible": false,
+        "errorText": "",
+        "syncText": "Статус синхронизации недоступен",
+        "syncWhiteSpace": "normal",
+        "syncOverflow": "visible",
+        "before": null,
+        "raceNewDate": ""
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "resilience-retry-zero-390-light-en.png",
+      "scenario": "retry-zero",
+      "width": 390,
+      "theme": "light",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": {
+        "cards": [
+          {
+            "id": "activity",
+            "value": "0",
+            "meta": "Total 2,384 kcal",
+            "retryVisible": false
+          },
+          {
+            "id": "heart",
+            "value": "67",
+            "meta": "Average · HRV 58 ms",
+            "retryVisible": false
+          },
+          {
+            "id": "distance",
+            "value": "0.00",
+            "meta": "Recorded distance",
+            "retryVisible": false
+          },
+          {
+            "id": "workouts",
+            "value": "0",
+            "meta": "Recorded exercise list: zero entries",
+            "retryVisible": false
+          }
+        ],
+        "detailStatus": "",
+        "detailChartText": "",
+        "detailChartAria": "",
+        "detailRows": [],
+        "stepSparkline": "",
+        "stepPointCount": 7,
+        "stepSparklineAria": "7 measurements, unit steps. Use arrow keys, Home and End to inspect exact values.",
+        "stepRetryVisible": false,
+        "todayRecap": "DateDec 25 (2026-12-25)Selected-day summaryrequest completedStep historyrequest completedSteps0 stepsDistance0.00 kmSleepNo dataWorkoutsZero recorded workoutsData freshnessGoogle Health API · synced 8 min agoTime zoneTimes are shown in the browser local time zone; source UTC offsets remain visible in raw data.PrivacyDashboard data stays in this local deployment; demo screenshots use synthetic data.",
+        "motionTransition": "0.15s",
+        "healthRecap": "",
+        "errorVisible": false,
+        "errorText": "",
+        "syncText": "Watch OS 5 · synced 8 min ago",
+        "syncWhiteSpace": "normal",
+        "syncOverflow": "visible",
+        "before": {
+          "cards": [
+            {
+              "id": "activity",
+              "value": "Error",
+              "meta": "Selected-day summary request failed; retry is available",
+              "retryVisible": true
+            },
+            {
+              "id": "heart",
+              "value": "Error",
+              "meta": "Selected-day summary request failed; retry is available",
+              "retryVisible": true
+            },
+            {
+              "id": "distance",
+              "value": "Error",
+              "meta": "Selected-day summary request failed; retry is available",
+              "retryVisible": true
+            },
+            {
+              "id": "workouts",
+              "value": "Error",
+              "meta": "Selected-day summary request failed; retry is available",
+              "retryVisible": true
+            }
+          ],
+          "todayRecap": "DateDec 25 (2026-12-25)Selected-day summarySelected-day summary request failed; retry is availableStep historyrequest completedStepsNo dataDistanceNo dataSleepNo dataWorkoutsSelected-day summary request failed; retry is availableData freshnessGoogle Health API · synced 8 min agoTime zoneTimes are shown in the browser local time zone; source UTC offsets remain visible in raw data.PrivacyDashboard data stays in this local deployment; demo screenshots use synthetic data.",
+          "healthRecap": ""
+        },
+        "raceNewDate": ""
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "resilience-retry-health-390-dark-ru.png",
+      "scenario": "retry-health",
+      "width": 390,
+      "theme": "dark",
+      "lang": "ru",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": {
+        "cards": [
+          {
+            "id": "resting-hr",
+            "value": "0",
+            "meta": "25 дек. · 1/7 измерено · 6 отсутствует",
+            "retryVisible": false
+          },
+          {
+            "id": "hrv",
+            "value": "50",
+            "meta": "25 дек. · 7/7 измерено · 0 отсутствует",
+            "retryVisible": false
+          },
+          {
+            "id": "spo2",
+            "value": "96,5",
+            "meta": "25 дек. · 7/7 измерено · 0 отсутствует",
+            "retryVisible": false
+          },
+          {
+            "id": "weight",
+            "value": "79,0",
+            "meta": "25 дек. · 7/7 измерено · 0 отсутствует",
+            "retryVisible": false
+          }
+        ],
+        "detailStatus": "Показатель\nПульс покоя\nПоследнее значение\n0 bpm\nПоследняя дата\n25 дек.\nПокрытие\n1/7 измерено · 6 отсутствует\nСтатус\nЗапрос показателя выполнен\nИнтерпретация\nТолько серия измерений; дашборд не оценивает и не диагностирует здоровье.",
+        "detailChartText": "2\n1\n0\n19 дек.\n25 дек.",
+        "detailChartAria": "1 измерение, отсутствует: 6, единица bpm. Используйте стрелки, Home и End для просмотра точных значений.",
+        "detailRows": [
+          "19 дек.Нет данных",
+          "20 дек.Нет данных",
+          "21 дек.Нет данных",
+          "22 дек.Нет данных",
+          "23 дек.Нет данных",
+          "24 дек.Нет данных",
+          "25 дек.0"
+        ],
+        "stepSparkline": "",
+        "stepPointCount": 0,
+        "stepSparklineAria": "",
+        "stepRetryVisible": false,
+        "todayRecap": "",
+        "motionTransition": "1e-06s",
+        "healthRecap": "Диапазон2026-12-25 backwards 7 daysПоказатели с данными4 of 4Показатели недоступныНетИсточникGoogle Health API · синхронизировано 8 мин назадКонфиденциальностьПоказатели остаются в этом развёртывании; демонстрационные данные синтетические.",
+        "errorVisible": false,
+        "errorText": "",
+        "syncText": "Watch OS 5 · синхронизировано 8 мин назад",
+        "syncWhiteSpace": "normal",
+        "syncOverflow": "visible",
+        "before": {
+          "cards": [
+            {
+              "id": "resting-hr",
+              "value": "Ошибка",
+              "meta": "Запрос не выполнен",
+              "retryVisible": true
+            },
+            {
+              "id": "hrv",
+              "value": "50",
+              "meta": "25 дек. · 7/7 измерено · 0 отсутствует",
+              "retryVisible": false
+            },
+            {
+              "id": "spo2",
+              "value": "96,5",
+              "meta": "25 дек. · 7/7 измерено · 0 отсутствует",
+              "retryVisible": false
+            },
+            {
+              "id": "weight",
+              "value": "79,0",
+              "meta": "25 дек. · 7/7 измерено · 0 отсутствует",
+              "retryVisible": false
+            }
+          ],
+          "todayRecap": "",
+          "healthRecap": "Диапазон2026-12-25 backwards 7 daysПоказатели с данными3 of 4Показатели недоступны1 запрос не выполненИсточникGoogle Health API · синхронизировано 8 мин назадКонфиденциальностьПоказатели остаются в этом развёртывании; демонстрационные данные синтетические."
+        },
+        "raceNewDate": ""
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "resilience-stale-race-768-light-en.png",
+      "scenario": "stale-race",
+      "width": 768,
+      "theme": "light",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": {
+        "cards": [
+          {
+            "id": "activity",
+            "value": "643",
+            "meta": "Total 2,384 kcal",
+            "retryVisible": false
+          },
+          {
+            "id": "heart",
+            "value": "67",
+            "meta": "Average · HRV 58 ms",
+            "retryVisible": false
+          },
+          {
+            "id": "distance",
+            "value": "8.25",
+            "meta": "Recorded distance",
+            "retryVisible": false
+          },
+          {
+            "id": "workouts",
+            "value": "1",
+            "meta": "1 h 59 min · 1/1 durations measured",
+            "retryVisible": false
+          }
+        ],
+        "detailStatus": "",
+        "detailChartText": "",
+        "detailChartAria": "",
+        "detailRows": [],
+        "stepSparkline": "",
+        "stepPointCount": 7,
+        "stepSparklineAria": "7 measurements, unit steps. Use arrow keys, Home and End to inspect exact values.",
+        "stepRetryVisible": false,
+        "todayRecap": "DateDec 25 (2026-12-25)Selected-day summaryrequest completedStep historyrequest completedSteps10,579 stepsDistance8.25 kmSleepNo dataWorkouts1 · 1 h 59 min · 1/1 durations measuredData freshnessGoogle Health API · synced 8 min agoTime zoneTimes are shown in the browser local time zone; source UTC offsets remain visible in raw data.PrivacyDashboard data stays in this local deployment; demo screenshots use synthetic data.",
+        "motionTransition": "0.15s",
+        "healthRecap": "",
+        "errorVisible": false,
+        "errorText": "",
+        "syncText": "Watch OS 5 · synced 8 min ago",
+        "syncWhiteSpace": "normal",
+        "syncOverflow": "visible",
+        "before": null,
+        "raceNewDate": "2026-12-25"
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "resilience-rate-limited-1440-dark-en.png",
+      "scenario": "rate-limited",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": {
+        "cards": [
+          {
+            "id": "resting-hr",
+            "value": "Error",
+            "meta": "Request failed",
+            "retryVisible": true
+          },
+          {
+            "id": "hrv",
+            "value": "50",
+            "meta": "Dec 25 · 7/7 measured · 0 missing",
+            "retryVisible": false
+          },
+          {
+            "id": "spo2",
+            "value": "96.5",
+            "meta": "Dec 25 · 7/7 measured · 0 missing",
+            "retryVisible": false
+          },
+          {
+            "id": "weight",
+            "value": "79.0",
+            "meta": "Dec 25 · 7/7 measured · 0 missing",
+            "retryVisible": false
+          }
+        ],
+        "detailStatus": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\ncoverage unavailable because the metric request failed\nStatus\nRequest failed\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
+        "detailChartText": "Unavailable\nMeasurements are unavailable because this metric request failed; valid neighboring cards were preserved",
+        "detailChartAria": "0 measurements, 7 unavailable, unit bpm",
+        "detailRows": [
+          "Dec 19Metric request failed",
+          "Dec 20Metric request failed",
+          "Dec 21Metric request failed",
+          "Dec 22Metric request failed",
+          "Dec 23Metric request failed",
+          "Dec 24Metric request failed",
+          "Dec 25Metric request failed"
+        ],
+        "stepSparkline": "",
+        "stepPointCount": 0,
+        "stepSparklineAria": "",
+        "stepRetryVisible": false,
+        "todayRecap": "",
+        "motionTransition": "0.15s",
+        "healthRecap": "Range2026-12-25 backwards 7 daysMetrics with data3 of 4Metrics unavailable1 request failedSourceGoogle Health API · synced 8 min agoPrivacyVitals remain in this dashboard deployment; demo evidence uses synthetic data.",
+        "errorVisible": false,
+        "errorText": "",
+        "syncText": "Watch OS 5 · synced 8 min ago",
+        "syncWhiteSpace": "nowrap",
+        "syncOverflow": "hidden",
+        "before": null,
+        "raceNewDate": ""
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "resilience-zoom200-1440-light-en.png",
+      "scenario": "partial-health",
+      "width": 1440,
+      "theme": "light",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": {
+        "cards": [
+          {
+            "id": "resting-hr",
+            "value": "Error",
+            "meta": "Request failed",
+            "retryVisible": true
+          },
+          {
+            "id": "hrv",
+            "value": "Error",
+            "meta": "Request failed",
+            "retryVisible": true
+          },
+          {
+            "id": "spo2",
+            "value": "0.0",
+            "meta": "Dec 25 · 1/7 measured · 6 missing",
+            "retryVisible": false
+          },
+          {
+            "id": "weight",
+            "value": "79.0",
+            "meta": "Dec 25 · 7/7 measured · 0 missing",
+            "retryVisible": false
+          }
+        ],
+        "detailStatus": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\ncoverage unavailable because the metric request failed\nStatus\nRequest failed\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
+        "detailChartText": "Unavailable\nMeasurements are unavailable because this metric request failed; valid neighboring cards were preserved",
+        "detailChartAria": "0 measurements, 7 unavailable, unit bpm",
+        "detailRows": [
+          "Dec 19Metric request failed",
+          "Dec 20Metric request failed",
+          "Dec 21Metric request failed",
+          "Dec 22Metric request failed",
+          "Dec 23Metric request failed",
+          "Dec 24Metric request failed",
+          "Dec 25Metric request failed"
+        ],
+        "stepSparkline": "",
+        "stepPointCount": 0,
+        "stepSparklineAria": "",
+        "stepRetryVisible": false,
+        "todayRecap": "",
+        "motionTransition": "0.15s",
+        "healthRecap": "Range2026-12-25 backwards 7 daysMetrics with data2 of 4Metrics unavailable2 requests failedSourceGoogle Health API · synced 8 min agoPrivacyVitals remain in this dashboard deployment; demo evidence uses synthetic data.",
+        "errorVisible": false,
+        "errorText": "",
+        "syncText": "Watch OS 5 · synced 8 min ago",
+        "syncWhiteSpace": "normal",
+        "syncOverflow": "visible",
+        "before": null,
+        "raceNewDate": ""
+      },
+      "axeViolations": [],
+      "failures": []
+    }
+  ]
+}
