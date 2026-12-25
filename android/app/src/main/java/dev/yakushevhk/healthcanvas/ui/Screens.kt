@@ -38,10 +38,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.yakushevhk.healthcanvas.R
 import dev.yakushevhk.healthcanvas.data.AppTab
+import dev.yakushevhk.healthcanvas.data.ComparisonMetric
 import dev.yakushevhk.healthcanvas.data.FixtureMode
 import dev.yakushevhk.healthcanvas.data.LocaleOption
 import dev.yakushevhk.healthcanvas.data.RangeDays
@@ -53,6 +55,7 @@ import dev.yakushevhk.healthcanvas.data.coverageCounts
 import dev.yakushevhk.healthcanvas.data.exerciseCaloriesAggregate
 import dev.yakushevhk.healthcanvas.data.exerciseDistanceAggregate
 import dev.yakushevhk.healthcanvas.data.exerciseMinutesAggregate
+import dev.yakushevhk.healthcanvas.data.metricComparisons
 import dev.yakushevhk.healthcanvas.data.exercisesInRange
 import dev.yakushevhk.healthcanvas.data.sleepDurationSeries
 import dev.yakushevhk.healthcanvas.data.sleepSessionsInRange
@@ -133,6 +136,9 @@ fun TodayScreen(state: HealthCanvasUiState, listState: LazyListState) {
                 { modifier -> MetricTile(stringResource(R.string.workouts), day?.exercise?.size?.let(::numberText) ?: stringResource(R.string.no_data), null, day?.exercise?.firstOrNull()?.durationMinutes?.let(::minutesText) ?: stringResource(R.string.no_recorded_workout), modifier) },
             ))
         }
+        item(key = "rangeComparison") {
+            RangeComparisonSection(state)
+        }
         item(key = "sleepStages") {
             CanvasCard {
                 SectionTitle(stringResource(R.string.latest_sleep_stages))
@@ -143,6 +149,93 @@ fun TodayScreen(state: HealthCanvasUiState, listState: LazyListState) {
                     HypnogramTable(sleep)
                     Text(stringResource(R.string.source_time_note), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RangeComparisonSection(state: HealthCanvasUiState) {
+    val fixture = state.fixture ?: return
+    val source = fixture.source.label
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column {
+            SectionTitle(stringResource(R.string.comparison_title))
+            Text(stringResource(R.string.comparison_subtitle), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        }
+        ComparisonMetricCard(
+            tag = "comparisonSTEPS",
+            label = stringResource(R.string.steps),
+            metric = ComparisonMetric.STEPS,
+            state = state,
+            source = source,
+        )
+        ComparisonMetricCard(
+            tag = "comparisonSLEEP_DURATION",
+            label = stringResource(R.string.sleep),
+            metric = ComparisonMetric.SLEEP_DURATION,
+            state = state,
+            source = source,
+        )
+        ComparisonMetricCard(
+            tag = "comparisonRESTING_HR",
+            label = stringResource(R.string.resting_hr),
+            metric = ComparisonMetric.RESTING_HR,
+            state = state,
+            source = source,
+        )
+    }
+}
+
+@Composable
+private fun ComparisonMetricCard(
+    tag: String,
+    label: String,
+    metric: ComparisonMetric,
+    state: HealthCanvasUiState,
+    source: String,
+) {
+    val fixture = state.fixture ?: return
+    val comparisons = remember(fixture, state.selectedDate, metric) {
+        metricComparisons(fixture, state.selectedDate, metric)
+    }
+    CanvasCard(Modifier.fillMaxWidth().testTag(tag)) {
+        Text(label, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        Text(stringResource(R.string.comparison_source_named, source), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+        comparisons.forEach { comparison ->
+            val windowLabel = when (comparison.windowDays) {
+                2 -> stringResource(R.string.comparison_two_days)
+                7 -> stringResource(R.string.day_count_week)
+                30 -> stringResource(R.string.day_count_month)
+                else -> stringResource(R.string.day_count_day)
+            }
+            val value = comparison.average?.let { average ->
+                when (metric) {
+                    ComparisonMetric.STEPS -> "${numberText(average, 0)} ${stringResource(R.string.steps_unit)}"
+                    ComparisonMetric.SLEEP_DURATION -> minutesText(average)
+                    ComparisonMetric.RESTING_HR -> "${numberText(average, 0)} ${stringResource(R.string.bpm)}"
+                }
+            } ?: stringResource(R.string.comparison_no_measured_value)
+            val coverage = stringResource(
+                R.string.comparison_coverage_exact,
+                comparison.measuredCount,
+                comparison.totalDayCount,
+                comparison.missingValueCount,
+                comparison.missingDayCount,
+                comparison.outsideCoverageCount,
+                comparison.invalidCount,
+            )
+            Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                if (LocalConfiguration.current.fontScale >= 1.5f) {
+                    Text(windowLabel, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(value, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                } else {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(windowLabel, Modifier.weight(0.38f), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(value, Modifier.weight(0.62f), fontWeight = FontWeight.SemiBold, fontSize = 15.sp, textAlign = TextAlign.End)
+                    }
+                }
+                Text(coverage, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
         }
     }

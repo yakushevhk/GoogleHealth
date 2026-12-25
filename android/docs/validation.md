@@ -5,7 +5,7 @@ Validation date: 2026-12-25 (Australia/Sydney). Evidence is synthetic and emulat
 ## Build integrity
 
 - Debug APK: `app-debug.apk`, 12 MiB class artifact, local/demo only
-- Final SHA256: `c0b6774712753ce6cfe395367234a693db529b13f487db6f9aeadc37a01ccca6`
+- Final SHA256: `a8c997e64d2aedacbc1b43ed034cb92937c0a8aac5002fb5a475d076992d3d37`
 - Reproducible local build command: `cd android && ./gradlew --no-daemon testDebugUnitTest assembleDebug compileDebugAndroidTestKotlin`
 - Final local verification command: `cd android && ./gradlew --no-daemon testDebugUnitTest assembleDebug connectedDebugAndroidTest`
 - Merged manifest contains no `android.permission.INTERNET`; `allowBackup=false`, `fullBackupContent=false`, and cleartext traffic is disabled
@@ -16,15 +16,15 @@ Validation date: 2026-12-25 (Australia/Sydney). Evidence is synthetic and emulat
 | Check | Result |
 |---|---|
 | Fixture contract | PASS — 30 days, 4 exercises, 7 sleep sessions |
-| Unit tests | PASS — 39 tests, 0 failures, 0 errors, 0 skipped |
-| Compose instrumented tests | PASS — 14 tests, 0 failures, 0 skipped |
+| Unit tests | PASS — 45 tests, 0 failures, 0 errors, 0 skipped |
+| Compose instrumented tests | PASS — 15 tests, 0 failures, 0 skipped |
 | Debug assemble | PASS |
 | Manifest network audit | PASS — no `INTERNET` permission |
 | Synthetic fixture generator contract | PASS |
 
-Unit coverage includes deterministic fixture shape, bounded input reads, supported schema/synthetic enforcement, malformed JSON rejection, unique valid civil-date validation, duplicate/out-of-range/mismatched exercise-date rejection, negative structural scalar rejection, unknown-field tolerance, null versus numeric zero, inclusive civil ranges, explicit missing and outside-coverage placeholders, invalid date-bound rejection, zero-preserving exercise counts, partial exercise aggregates, overflow/malformed/negative/sub-minute-precision exercise duration handling, exact timed sleep-stage lengths, timezone-independent civil/instant calculations, source UTC offsets, midnight/DST/missing/invalid time inputs, malformed explicit offsets without device-zone inference, oversized numeric-offset rejection, null/mixed/zero/overflowing sleep-stage awake aggregation, repository stale success/failure rejection, deterministic latest-request ViewModel concurrency, optimistic settings-write acknowledgement ordering, settings failure visibility, empty mode, and non-synthetic fixture rejection.
+Unit coverage includes deterministic fixture shape, bounded input reads, supported schema/synthetic enforcement, malformed JSON rejection, unique valid civil-date validation, duplicate/out-of-range/mismatched exercise-date rejection, negative structural scalar rejection, unknown-field tolerance, null versus numeric zero, inclusive civil ranges, explicit missing and outside-coverage placeholders, invalid date-bound rejection, zero-preserving exercise counts, partial exercise aggregates, overflow/malformed/negative/sub-minute-precision exercise duration handling, exact timed sleep-stage lengths, timezone-independent civil/instant calculations, source UTC offsets, midnight/DST/missing/invalid time inputs, malformed explicit offsets without device-zone inference, oversized numeric-offset rejection, null/mixed/zero/overflowing sleep-stage awake aggregation, repository stale success/failure rejection, deterministic latest-request ViewModel concurrency, optimistic settings-write acknowledgement ordering, settings failure visibility, empty mode, strict UTF-8/malformed-byte rejection, predecode duplicate-key/depth/token-budget rejection, exact 1,000,000-byte boundary input, blank source identity rejection, explicit current-generation stale handling, settings retry persistence, comparison-window zero/missing/gap/outside/invalid accounting, and non-synthetic fixture rejection.
 
-Compose coverage includes bottom navigation across Today/Fitness/Sleep/Health, boundary-disabled date controls, exact rapid-tap date landing (`Dec 27, 2025` after six previous taps from the fixture end), range controls, expandable exact chart values, Russian localized exact-value controls/error copy, per-tab scroll restoration, rotation/recreation with a valid restored date, settings fixture-mode selection, rapid fixture-mode state resolution, tap-driven chart point selection, compact chart semantics/custom accessibility actions, unit conversion in exact chart values, lazy keyed month-workout scrolling, compact hypnogram semantics/custom actions, keyboard stage movement, dense edge-stage and invalid overlap fixture states, error state, and retry recovery.
+Compose coverage includes bottom navigation across Today/Fitness/Sleep/Health, boundary-disabled date controls, exact rapid-tap date landing (`Dec 27, 2025` after six previous taps from the fixture end), range controls, expandable exact chart values, Russian localized exact-value controls/error copy, per-tab scroll restoration, rotation/recreation with a valid restored date, settings fixture-mode selection, rapid fixture-mode state resolution, tap-driven chart point selection, compact chart semantics/custom accessibility actions, unit conversion in exact chart values, lazy keyed month-workout scrolling, compact hypnogram semantics/custom actions, keyboard stage movement, dense edge-stage and invalid overlap fixture states, comparison cards with exact coverage and zero-versus-missing rendering, error state, and retry recovery.
 
 ## Correctness changes validated in this pass
 
@@ -92,6 +92,20 @@ This pass deliberately preserved the existing Material information architecture 
 
 Focused regression coverage includes cross-offset instant ordering, midnight/DST-style offset cases, negative/huge/null/zero aggregation inputs, long/double overflow exclusion, 48-entry dense hypnograms, unknown/out-of-bed canonical grouping, gap and missing-bound preservation, positive-overlap/outside-session rejection with zero-length entries preserved rather than treated as overlaps, duplicate-key stability at 720 synthetic rows, compact sleep semantics/actions, keyboard movement, edge-stage mode content, and overlap error visibility.
 
+## Resilient fixture ingestion, state retry, and comparison pass
+
+This scoped pass keeps the app offline and synthetic-only while tightening failure semantics:
+
+- Fixture bytes are bounded before decoding at exactly 1,000,000 bytes; the limit is measured in bytes rather than characters. UTF-8 decoding uses strict malformed-input reporting, so invalid bytes fail as `invalid synthetic fixture encoding` instead of becoming replacement characters.
+- Before model deserialization, a deterministic structural JSON scanner enforces a 20,000-token budget, depth 12, object entry limit 32, array item limit 128, string limit 512, JSON grammar shape and duplicate-object-key rejection. Duplicate keys are compared after escape decoding, so equivalent escaped spellings cannot bypass the check. These are parser-contract limits, not clinical judgments.
+- The documented unknown-field policy is forward-compatible ignore: unknown fields may remain in structurally valid schema-version-1 synthetic fixtures, but they do not change semantics and cannot bypass UTF-8, duplicate-key, size, depth, list, string or token budgets. Strict `schemaVersion == 1` and `synthetic == true` remain mandatory; source identity fields must be non-blank and source sync timestamps must parse when present.
+- Malformed bytes, duplicate keys, 1000+ nested input, token-budget exhaustion, exact 1,000,000-byte boundary input, blank source identity and malformed schema input are deterministic regression cases. Errors are category-only and never echo payload text. A successfully cached valid fixture is not overwritten by later malformed bytes.
+- ViewModel stale handling is explicit: a stale sentinel belonging to the current generation becomes a bounded `stale synthetic fixture response` error rather than leaving the UI loading forever, while obsolete stale results remain ignored. Arbitrary future repository failure text is sanitized at the UI boundary to known fixture categories or `invalid synthetic fixture`; overlap/contract categories remain exact because they are part of the local validation contract.
+- Settings read/write failures are fixed categories rather than raw storage exception messages. The visible settings error now has an explicit retry action that rewrites the latest complete local selection; success clears the error, while failure preserves the user's optimistic selection and keeps the error visible. No measurements are written.
+- Today includes offline comparison cards for steps, sleep duration and resting heart rate across inclusive 2-day, 7-day and 30-day windows ending at the selected civil date. Cards identify metric/unit/source, use average per measured day, keep numeric zero distinct from absent values, and expose exact measured/total, absent-value, gap-day, outside-coverage and invalid counts. They make no diagnostic or health-quality claim.
+
+`tools/verify_comparison_matrix.py` validated the current debug APK across all eight 320/390dp × English/Russian × light/dark combinations at font scale 2.0. Each case loaded real content, scrolled until the comparison title/source and at least three exact coverage rows had been observed, visited Fitness/Sleep/Health/Today, confirmed comparison state remained after the navigation round-trip, captured a screenshot, scanned portrait and rotated landscape for horizontal overflow, and restored portrait. `tools/verify_process_rotation_restore.py` separately force-stopped the process after selecting January 1, relaunched, verified that valid date restoration, rotated to real landscape, verified the same Today content, and restored portrait.
+
 ## Emulator interaction evidence
 
 Device context: Android 14 `google_apis/x86_64` emulator on the development VM, SwiftShader software rendering, debug APK.
@@ -109,16 +123,17 @@ Device context: Android 14 `google_apis/x86_64` emulator on the development VM, 
 | Font scale 2.0 | PASS — compact semantic icon navigation, compact provenance disclosure, no broken visual labels in reviewed 320/390 EN/RU light/dark captures; content scrolls |
 | Final contract responsive smoke | PASS — correct dp-equivalent 320 portrait, 390 portrait light/dark, tablet landscape, and 390 dark font 2.0; all four tabs loaded with zero horizontal-overflow nodes |
 | Chart/state responsive matrix | PASS — 6/6 representative combinations crossing 320/390 portrait and tablet landscape, EN/RU, light/dark, font scale 1.0/2.0; all four tabs + settings visited, chart tap changed the exact selected civil day, vertical scroll moved the chart, exact values expanded, date boundary roundtrip passed, zero horizontal-overflow nodes |
-| Final sleep/fitness font-2 matrix | PASS — 8/8 combinations (320/390dp × EN/RU × light/dark); four month workout time ranges, eight exact sleep time-value nodes and all four normal stage labels reached, compact hypnogram semantics present, source-time note reached, real landscape rotation kept Sleep selected, zero portrait/landscape overflow nodes |
+| Retained sleep/fitness font-2 matrix | PASS — 8/8 combinations (320/390dp × EN/RU × light/dark); four month workout time ranges, eight exact sleep time-value nodes and all four normal stage labels reached, compact hypnogram semantics present, source-time note reached, real landscape rotation kept Sleep selected, zero portrait/landscape overflow nodes |
+| Focused comparison font-2 matrix | PASS — 8/8 combinations (320/390dp × EN/RU × light/dark); comparison title/source and at least three exact coverage rows reached, four-tab navigation round-trip preserved comparison scroll state, real landscape rotation kept Today selected, zero portrait/landscape overflow nodes |
 | Rotation/resume | PASS — landscape layout rendered without process crash |
-| Process recreation | PASS — manually selected valid date restored after force-stop/relaunch |
+| Process recreation | PASS — manually selected valid `Jan 1, 2026` restored after force-stop/relaunch; real landscape rotation preserved the same Today content and portrait restoration succeeded |
 | Rapid navigation | PASS — exact boundary landing verified; no crash during repeated bottom-tab switching/scrolling |
 | Per-tab scroll restoration | PASS — Health detail scroll position restored after Today round-trip |
 | Range across tabs | PASS — Month remained visually selected after tab switches |
-| Empty/error/zero/partial/sparse/offset/edge/overlap states | PASS — deterministic fixture-state captures; overlap is a sanitized validation error; retry/normal restoration verified |
+| Empty/error/zero/partial/sparse/offset/edge/overlap states | PASS — 8/8 deterministic fixture-state captures; zero/sparse/offset comparison evidence passed; overlap is a sanitized validation error; retry/normal restoration verified |
 | Reduced motion | PASS — no custom whole-screen transition is used; only system component micro-motion remains |
 
-In the final font-2 matrix, usable content viewport before scrolling measured 462.7dp/64.3% of screen height at 320dp and 591.2dp/69.0% at 390dp; bottom navigation minimum target measured 74dp and header/date controls at least 48dp. Dense edge content is covered by the instrumented 48-entry test, which verifies compact `45 of 48` semantics plus distinct out-of-bed and raw unknown-type rows. The final fixture-state contact-sheet scan passed 8/8 expected visible states.
+In the retained comprehensive font-2 matrix, usable content viewport before scrolling measured 462.7dp/64.3% of screen height at 320dp and 591.2dp/69.0% at 390dp; bottom navigation minimum target measured 74dp and header/date controls at least 48dp. Dense edge content is covered by the instrumented 48-entry test, which verifies compact `45 of 48` semantics plus distinct out-of-bed and raw unknown-type rows. The current fixture-state scan passed 8/8 expected visible states, including comparison captures for zero/sparse/offset modes.
 
 ## TalkBack and semantics evidence
 
@@ -135,6 +150,8 @@ This is not a substitute for a full human TalkBack audit on physical hardware.
 - [Font-scale 2.0 before/after navigation and header](assets/large-font-before-after.png)
 - [Sleep/fitness font-scale 1.0 before/after](assets/sleep-fitness-font1.0-before-after.png)
 - [Sleep/fitness font-scale 2.0 before/after](assets/sleep-fitness-font2.0-before-after.png)
+- [Comparison cards at font scale 2.0](assets/comparison-accessibility.png)
+- [Comparison coverage across fixture states](assets/comparison-fixture-states.png)
 
 Visual critique-fix loops were performed on actual emulator captures:
 
@@ -147,7 +164,7 @@ A silent emulator walkthrough is captured separately as session/PR evidence and 
 
 ## Emulator-only performance measurements
 
-These numbers are not universal performance claims. They were measured with the final committed `tools/measure_performance.py` on the same Android 14 software-rendered emulator, same display script, debug APKs, three cold starts, three warm starts, and three separated navigation/scroll runs. Injected `adb` input and SwiftShader materially affect frame timings. The compared “before” APK was the previous PR head `a0e32ac`; its content was shorter because the corrective exact-values/coverage UI did not yet exist.
+These numbers are not universal performance claims. They were measured during the earlier chart/state pass, before the comparison-card feature, with the committed `tools/measure_performance.py` on the same Android 14 software-rendered emulator, same display script, debug APKs, three cold starts, three warm starts, and three separated navigation/scroll runs. Injected `adb` input and SwiftShader materially affect frame timings. The compared “before” APK was the previous PR head `a0e32ac`; its content was shorter because the corrective exact-values/coverage UI did not yet exist.
 
 The scroll target is the Health tab because it remains scrollable throughout the gesture sequence. An earlier Today-target draft mostly measured overscroll idle time and was not used for the final comparison.
 
@@ -174,8 +191,8 @@ Interpretation: startup measurements vary substantially on this host, so no univ
 - No live mode, OAuth, Google credentials, patient data, Health Connect reads, background sync, analytics, tracking, or remote production connection.
 - The local debug APK excludes optional Compose tooling/test-manifest activities; the remaining AndroidX ProfileInstaller receiver is protected by the system `DUMP` permission. This is still not a release artifact.
 - Emulator accessibility evidence is not a substitute for a full human TalkBack audit on physical hardware.
-- Emulator frame measurements are strongly affected by SwiftShader, host load, and injected input; they document the tested environment rather than device quality.
+- Emulator frame measurements are strongly affected by SwiftShader, host load, and injected input; they document the tested environment rather than device quality. The paired performance comparison predates the comparison-card feature and is historical context, not a measurement of the newest APK.
 - The normal bundled 30-day fixture is contiguous. Missing-day gaps are directly visible in the deterministic sparse development mode and are also covered by unit/semantic logic.
-- The chart/state matrix is a representative axis-crossing set, not every Cartesian permutation; the separate large-font matrix exhaustively covers 320/390dp × EN/RU × light/dark at font scale 2.0.
+- The chart/state matrix is a representative axis-crossing set, not every Cartesian permutation. The retained comprehensive large-font matrix exhaustively covers 320/390dp × EN/RU × light/dark at font scale 2.0 for the unchanged sleep/fitness surfaces; the newest comparison-card surface has its own exhaustive 8/8 focused matrix on the current APK.
 - The compact Android preview intentionally exposes fewer advanced/power-user diagnostics than the adaptive web dashboard.
 - Health Connect integration and the authenticated TLS tenant-bound read-only gateway remain future blockers for any live mode.

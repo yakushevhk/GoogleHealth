@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -59,12 +60,20 @@ class AppNavigationTest {
     }
 
     private fun scrollNodeIntoView(scrollTag: String, targetTag: String) {
+        if (runCatching { composeRule.onNodeWithTag(targetTag).assertIsDisplayed() }.isSuccess) return
         val scrollNode = composeRule.onNodeWithTag(scrollTag)
         runCatching { scrollNode.performScrollToNode(hasTestTag(targetTag)) }
-        repeat(16) {
+        repeat(12) {
             if (runCatching { composeRule.onNodeWithTag(targetTag).assertIsDisplayed() }.isSuccess) return
             scrollNode.performTouchInput {
                 swipeUp(startY = height * 0.78f, endY = height * 0.42f, durationMillis = 250)
+            }
+            composeRule.waitForIdle()
+        }
+        repeat(12) {
+            if (runCatching { composeRule.onNodeWithTag(targetTag).assertIsDisplayed() }.isSuccess) return
+            scrollNode.performTouchInput {
+                swipeDown(startY = height * 0.42f, endY = height * 0.78f, durationMillis = 250)
             }
             composeRule.waitForIdle()
         }
@@ -310,6 +319,37 @@ class AppNavigationTest {
         composeRule.onNodeWithTag("choiceNORMAL").performClick()
         composeRule.onNodeWithTag("tabTODAY").performClick()
         waitTag("activityHero")
+    }
+
+    @Test
+    fun comparisonCardsExposeExactCoverageAndKeepZeroDistinctFromMissing() {
+        waitTag("activityHero")
+        composeRule.onNodeWithTag("settingsButton").performClick()
+        waitTag("settingsScreen")
+        scrollSettingsToChoice("choiceZERO")
+        composeRule.onNodeWithTag("choiceZERO").performClick()
+        composeRule.onNodeWithTag("tabTODAY").performClick()
+        waitTag("todayScreen")
+
+        scrollNodeIntoView("todayScreen", "comparisonSTEPS")
+        composeRule.onNodeWithTag("comparisonSTEPS").assertIsDisplayed()
+        scrollNodeIntoView("todayScreen", "comparisonSLEEP_DURATION")
+        composeRule.onNodeWithTag("comparisonSLEEP_DURATION").assertIsDisplayed()
+        scrollNodeIntoView("todayScreen", "comparisonRESTING_HR")
+        composeRule.onNodeWithTag("comparisonRESTING_HR").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithText("0 steps", substring = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(composeRule.onAllNodesWithText("2/2 measured · 0 absent values · 0 gap days · 0 outside · 0 invalid", substring = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(composeRule.onAllNodesWithText("No measured value", substring = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(composeRule.onAllNodesWithText("Source:", substring = true).fetchSemanticsNodes().isNotEmpty())
+
+        composeRule.onNodeWithTag("settingsButton").performClick()
+        waitTag("settingsScreen")
+        scrollSettingsToChoice("choiceNORMAL")
+        composeRule.onNodeWithTag("choiceNORMAL").performClick()
+        composeRule.onNodeWithTag("tabTODAY").performClick()
+        waitTag("todayScreen")
+        scrollNodeIntoView("todayScreen", "activityHero")
+        composeRule.onNodeWithTag("activityHero").assertIsDisplayed()
     }
 
     @Test

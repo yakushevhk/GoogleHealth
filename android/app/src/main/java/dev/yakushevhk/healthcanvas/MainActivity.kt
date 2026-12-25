@@ -108,12 +108,23 @@ fun HealthCanvasApp(viewModel: HealthCanvasViewModel = viewModel()) {
                         )
                     }
                     state.settingsError?.let {
-                        Text(
-                            stringResource(R.string.settings_error),
-                            color = MaterialTheme.colorScheme.error,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                stringResource(R.string.settings_error),
+                                color = MaterialTheme.colorScheme.error,
+                                fontSize = 11.sp,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                onClick = viewModel::retrySettingsPersistence,
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("settingsRetryButton"),
+                            ) {
+                                Text(stringResource(R.string.settings_retry), fontSize = 11.sp)
+                            }
+                        }
                     }
                     val content: @Composable (AppTab) -> Unit = { targetTab ->
                         when {

@@ -115,6 +115,27 @@ def capture(outdir, name):
     return shot.name if shot.exists() and shot.stat().st_size > 0 else None
 
 
+
+
+def capture_comparison_evidence(outdir, name):
+    if not tap_desc("Today"):
+        return {"pass": False, "error": "today tab not selectable"}
+    for _ in range(8):
+        scroll_down()
+    coverage_xml = ""
+    for _ in range(12):
+        coverage_xml = dump_xml()
+        if "absent values" in coverage_xml:
+            break
+        scroll()
+    shot = capture(outdir, f"{name}-comparison")
+    found = "absent values" in coverage_xml
+    if name == "zero":
+        found = found and "No measured value" in coverage_xml and "0 steps" in coverage_xml
+    if name == "sparse":
+        found = found and re.search(r"[1-9][0-9]* gap days", coverage_xml) is not None
+    return {"pass": bool(found and shot), "screenshot": shot}
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True)
@@ -161,6 +182,10 @@ def main():
             found = found or wait_text("0", timeout=3)
         shot = capture(outdir, name)
         results[name] = {"pass": bool(found and shot), "expected": expected, "screenshot": shot}
+        if name in {"zero", "sparse", "offset"}:
+            comparison = capture_comparison_evidence(outdir, name)
+            results[name]["comparison"] = comparison
+            results[name]["pass"] = bool(results[name]["pass"] and comparison["pass"])
 
     if select_mode("Edge stages"):
         time.sleep(1.0)

@@ -151,4 +151,11 @@
     <string name="missing_day">Missing day</string>
     <string name="source_time_note">Times use a valid recorded source UTC offset; missing offsets use the device time zone. Malformed offsets are never used for inference.</string>
     <string name="settings_error">Settings could not be saved locally; the visible selection may not persist.</string>
+    <string name="settings_retry">Retry saving settings</string>
+    <string name="comparison_title">2/7/30-day comparison</string>
+    <string name="comparison_subtitle">Average per measured day. Missing values and gaps are not zero; no health interpretation.</string>
+    <string name="comparison_two_days">2 days</string>
+    <string name="comparison_source_named">Source: %1$s</string>
+    <string name="comparison_coverage_exact">%1$d/%2$d measured · %3$d absent values · %4$d gap days · %5$d outside · %6$d invalid</string>
+    <string name="comparison_no_measured_value">No measured value</string>
 </resources>

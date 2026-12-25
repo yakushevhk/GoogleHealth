@@ -82,7 +82,7 @@ fun timeText(
 
 fun minutesText(minutes: Number?): String {
     if (minutes == null) return "—"
-    val rounded = minutes.toInt()
+    val rounded = minutes.toDouble().roundToInt()
     val hours = rounded / 60
     val mins = rounded % 60
     return if (locale().language == "ru") {

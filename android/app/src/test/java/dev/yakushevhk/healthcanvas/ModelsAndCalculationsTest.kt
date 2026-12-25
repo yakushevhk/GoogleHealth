@@ -1,6 +1,8 @@
 package dev.yakushevhk.healthcanvas
 
+import dev.yakushevhk.healthcanvas.data.ComparisonMetric
 import dev.yakushevhk.healthcanvas.data.DayPresence
+import dev.yakushevhk.healthcanvas.data.DemoFixture
 import dev.yakushevhk.healthcanvas.data.DemoDay
 import dev.yakushevhk.healthcanvas.data.ExerciseSession
 import dev.yakushevhk.healthcanvas.data.FixtureValidationException
@@ -8,6 +10,7 @@ import dev.yakushevhk.healthcanvas.data.FixtureCodec
 import dev.yakushevhk.healthcanvas.data.RangeDays
 import dev.yakushevhk.healthcanvas.data.SleepSession
 import dev.yakushevhk.healthcanvas.data.SleepStage
+import dev.yakushevhk.healthcanvas.data.SourceInfo
 import dev.yakushevhk.healthcanvas.data.VitalMetric
 import dev.yakushevhk.healthcanvas.data.FixtureMode
 import dev.yakushevhk.healthcanvas.data.exerciseCaloriesAggregate
@@ -15,6 +18,7 @@ import dev.yakushevhk.healthcanvas.data.exerciseDistanceAggregate
 import dev.yakushevhk.healthcanvas.data.exerciseMinutesAggregate
 import dev.yakushevhk.healthcanvas.data.exercisesInRange
 import dev.yakushevhk.healthcanvas.data.isDateWithinFixtureBounds
+import dev.yakushevhk.healthcanvas.data.metricComparisons
 import dev.yakushevhk.healthcanvas.data.missingCount
 import dev.yakushevhk.healthcanvas.data.parseDateTimeMillis
 import dev.yakushevhk.healthcanvas.data.parseInstantMillis
@@ -596,6 +600,97 @@ class ModelsAndCalculationsTest {
         FixtureCodec.validateTransformed(zeroLengthInside)
     }
 
+    @Test
+    fun predecodeScannerRejectsDuplicateKeysDeepNestingTokenBudgetAndInvalidUtf8() {
+        val duplicate = minimalFixture().replaceFirst("\"schemaVersion\":1", "\"schemaVersion\":1,\"schemaVersion\":1")
+        val duplicateError = runCatching { FixtureCodec.parse(duplicate) }.exceptionOrNull()
+        assertTrue(duplicateError is FixtureValidationException)
+        assertEquals("duplicate JSON object key", duplicateError?.message)
+        val escapedDuplicate = minimalFixture().replaceFirst("\"schemaVersion\":1", "\"schemaVersion\":1,\"\\u0073chemaVersion\":1")
+        val escapedDuplicateError = runCatching { FixtureCodec.parse(escapedDuplicate) }.exceptionOrNull()
+        assertTrue(escapedDuplicateError is FixtureValidationException)
+        assertEquals("duplicate JSON object key", escapedDuplicateError?.message)
+
+        val deep = "[".repeat(1_000) + "0" + "]".repeat(1_000)
+        val deepError = runCatching { FixtureCodec.parse(deep) }.exceptionOrNull()
+        assertTrue(deepError is FixtureValidationException)
+        assertEquals("synthetic fixture exceeds nesting limit", deepError?.message)
+
+        val leaf = "[" + List(128) { "0" }.joinToString(",") + "]"
+        val item = """{"v":$leaf}"""
+        val packedArray = "[" + List(128) { item }.joinToString(",") + "]"
+        val packedRoot = "{" + (0 until 16).joinToString(",") { index -> "\"k$index\":$packedArray" } + "}"
+        assertTrue(packedRoot.toByteArray(Charsets.UTF_8).size < 1_000_000)
+        val tokenError = runCatching { FixtureCodec.parse(packedRoot) }.exceptionOrNull()
+        assertTrue(tokenError is FixtureValidationException)
+        assertEquals("synthetic fixture exceeds token budget", tokenError?.message)
+
+        val validBytes = minimalFixture().toByteArray(Charsets.UTF_8)
+        val replacementIndex = validBytes.indexOf('s'.code.toByte())
+        val malformedBytes = validBytes.copyOf()
+        malformedBytes[replacementIndex] = 0xFF.toByte()
+        val encodingError = runCatching { FixtureCodec.parse(malformedBytes) }.exceptionOrNull()
+        assertTrue(encodingError is FixtureValidationException)
+        assertEquals("invalid synthetic fixture encoding", encodingError?.message)
+    }
+
+    @Test
+    fun byteBoundedInputAcceptsExactLimitAndRejectsBlankSourceIdentity() {
+        val validAtExactLimit = minimalFixture().padStart(1_000_000, ' ')
+        assertEquals(1_000_000, validAtExactLimit.toByteArray(Charsets.UTF_8).size)
+        assertEquals(1, FixtureCodec.parse(validAtExactLimit).schemaVersion)
+        assertEquals(1_000_000, FixtureCodec.readBounded(validAtExactLimit.byteInputStream()).size)
+        assertFixtureRejected(" $validAtExactLimit")
+        assertEquals(1, FixtureCodec.parse(validAtExactLimit.toByteArray(Charsets.UTF_8)).schemaVersion)
+        assertFixtureRejected(minimalFixture(sourceLabel = ""))
+        assertFixtureRejected(minimalFixture(generatedFrom = ""))
+        assertFixtureRejected(minimalFixture(attributionNotice = ""))
+    }
+
+    @Test
+    fun rangeComparisonsRespectSelectedDateAndDistinguishZeroMissingGapsOutsideAndInvalid() {
+        val fixture = DemoFixture(
+            schemaVersion = 1,
+            synthetic = true,
+            generatedFrom = "test",
+            baseDate = "2026-01-03",
+            source = SourceInfo(label = "synthetic", attributionNotice = "notice"),
+            days = listOf(
+                DemoDay(date = "2026-01-01", steps = 0, restingHeartRateBpm = 60),
+                DemoDay(date = "2026-01-03", steps = 300, restingHeartRateBpm = 0),
+            ),
+        )
+        val seven = metricComparisons(fixture, "2026-01-03", ComparisonMetric.STEPS).single { it.windowDays == 7 }
+        assertEquals(150.0, seven.average!!, 0.0)
+        assertEquals(2, seven.measuredCount)
+        assertEquals(0, seven.missingValueCount)
+        assertEquals(1, seven.missingDayCount)
+        assertEquals(4, seven.outsideCoverageCount)
+        assertEquals(0, seven.invalidCount)
+
+        val two = metricComparisons(fixture, "2026-01-03", ComparisonMetric.STEPS).single { it.windowDays == 2 }
+        assertEquals(300.0, two.average!!, 0.0)
+        assertEquals(1, two.measuredCount)
+        assertEquals(1, two.missingDayCount)
+        val restingZero = metricComparisons(fixture, "2026-01-03", ComparisonMetric.RESTING_HR).single { it.windowDays == 2 }
+        assertEquals(0.0, restingZero.average!!, 0.0)
+        assertEquals(1, restingZero.measuredCount)
+
+        val invalidFixture = fixture.copy(
+            baseDate = "2026-01-04",
+            days = fixture.days + DemoDay(date = "2026-01-04", steps = -1),
+        )
+        val invalid = metricComparisons(invalidFixture, "2026-01-04", ComparisonMetric.STEPS).single { it.windowDays == 2 }
+        assertEquals(300.0, invalid.average!!, 0.0)
+        assertEquals(1, invalid.measuredCount)
+        assertEquals(1, invalid.invalidCount)
+
+        val nullValueFixture = invalidFixture.copy(days = invalidFixture.days.dropLast(1) + DemoDay(date = "2026-01-04"))
+        val missingValue = metricComparisons(nullValueFixture, "2026-01-04", ComparisonMetric.STEPS).single { it.windowDays == 2 }
+        assertEquals(1, missingValue.missingValueCount)
+        assertEquals(0, missingValue.missingDayCount)
+    }
+
     private fun assertFixtureRejected(json: String) {
         val error = runCatching { FixtureCodec.parse(json) }.exceptionOrNull()
         assertTrue(error is FixtureValidationException)
@@ -606,7 +701,9 @@ class ModelsAndCalculationsTest {
         synthetic: Boolean = true,
         baseDate: String = "2026-01-02",
         sourceLabel: String = "synthetic",
+        generatedFrom: String = "test",
+        attributionNotice: String = "notice",
         days: String = """[{"date":"2026-01-02"}]""",
-    ): String = """{"schemaVersion":$schemaVersion,"synthetic":$synthetic,"generatedFrom":"test","baseDate":"$baseDate","source":{"label":"$sourceLabel","attributionNotice":"notice"},"days":$days}"""
+    ): String = """{"schemaVersion":$schemaVersion,"synthetic":$synthetic,"generatedFrom":"$generatedFrom","baseDate":"$baseDate","source":{"label":"$sourceLabel","attributionNotice":"$attributionNotice"},"days":$days}"""
 
 }
