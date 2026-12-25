@@ -116,6 +116,13 @@
   stroke-width: 2.5;
   filter: none;
 }
+.trend-chart:focus-visible,
+.sparkline:focus-visible,
+.sleep-hypnogram:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
 .chart-point:focus-visible {
   stroke: var(--ink);
   stroke-width: 3.5;
@@ -145,6 +152,33 @@
 }
 .metric-compact .metric-icon svg { width: 18px; height: 18px; }
 .metric-compact .metric-value { font-size: 29px; }
+.metric-status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.metric-status-row .metric-meta {
+  flex: 1;
+  min-width: 0;
+}
+.card-retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--primary) 48%, var(--outline));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--primary);
+  cursor: pointer;
+}
+.card-retry svg { width: 19px; height: 19px; }
+.card-retry:hover { background: color-mix(in srgb, var(--primary) 10%, transparent); }
+.card-retry:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .metric-compact .metric-value[data-state="missing"] {
   color: var(--muted);
   font-size: 20px;
@@ -351,12 +385,13 @@
   .greeting-block { gap: 1px; }
   .greeting { font-size: 14px; line-height: 1.2; }
   .sync-status {
-    max-width: 42vw;
-    overflow: hidden;
+    max-width: none;
+    overflow: visible;
+    overflow-wrap: anywhere;
     font-size: 10px;
-    line-height: 1.2;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.25;
+    text-overflow: clip;
+    white-space: normal;
   }
   .date-nav {
     width: min(100%, 330px);
@@ -476,7 +511,7 @@
   .glance-value { font-size: 29px; }
   .quick-add-btn { padding-inline: 10px; }
   .quick-add-btn span { display: none; }
-  .sync-status { max-width: 36vw; }
+  .sync-status { max-width: none; }
 }
 
 /* Critique pass 1: shared sync provenance belongs in the top bar, not on

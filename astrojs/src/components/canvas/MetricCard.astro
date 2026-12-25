@@ -47,6 +47,11 @@ const icons: Record<string, string> = {
     <span class="metric-value" data-value data-state="loading" aria-live="polite">Loading</span>
     {unit && <span class="metric-unit">{unit}</span>}
   </div>
-  <p class="metric-meta" data-meta>No data yet</p>
+  <div class="metric-status-row">
+    <p class="metric-meta" data-meta>No data yet</p>
+    <button type="button" class="card-retry" data-card-retry aria-label="Retry" data-i18n-aria="error.retry" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M19.4 12a7.5 7.5 0 0 0-13-5.2L4 9"/><path d="M4.6 12a7.5 7.5 0 0 0 13 5.2L20 15"/></svg>
+    </button>
+  </div>
   <div class="metric-extra"><slot /></div>
 </article>

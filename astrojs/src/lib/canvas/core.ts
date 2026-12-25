@@ -83,10 +83,10 @@ export function longDateText(date: string): string {
 }
 
 export function timeText(iso: string | null | undefined): string {
-  if (!iso) return '—';
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return '—';
-  return new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' }).format(parsed);
+  if (iso === null || iso === undefined || iso === '') return '—';
+  const epoch = parseQualifiedInstant(iso);
+  if (epoch === null) return uiText('time unavailable: unknown or missing timezone', 'время недоступно: неизвестный или отсутствующий часовой пояс');
+  return new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' }).format(new Date(epoch));
 }
 
 export function minutesText(minutes: number | null | undefined): string {
@@ -205,37 +205,52 @@ export function firstNumber(record: Record<string, unknown> | undefined, keys: s
   return null;
 }
 
+function invalidResponse(label: string): Error {
+  return new Error(`Invalid structured ${label} response`);
+}
+
 export async function history(type: string, days: number, endDate = getDate()): Promise<HistoryResponse> {
-  return fetchJson<HistoryResponse>(`/api/history?type=${encodeURIComponent(type)}&days=${days}&date=${encodeURIComponent(endDate)}`);
+  const body = await fetchJson<HistoryResponse>(`/api/history?type=${encodeURIComponent(type)}&days=${days}&date=${encodeURIComponent(endDate)}`);
+  const sessionType = type === 'sleep' || type === 'exercise';
+  if (sessionType ? !Array.isArray(body.sessions) : !Array.isArray(body.points)) throw invalidResponse('history');
+  return body;
 }
 
 export async function samples(type: string, days: number, endDate = getDate()): Promise<SampleResponse> {
-  return fetchJson<SampleResponse>(`/api/samples?type=${encodeURIComponent(type)}&days=${days}&date=${encodeURIComponent(endDate)}`);
+  const body = await fetchJson<SampleResponse>(`/api/samples?type=${encodeURIComponent(type)}&days=${days}&date=${encodeURIComponent(endDate)}`);
+  if (!Array.isArray(body.points)) throw invalidResponse('samples');
+  return body;
 }
 
 export async function summary(date = getDate()): Promise<DaySummary> {
-  return fetchJson<DaySummary>(`/api/summary?date=${encodeURIComponent(date)}`, { bypassCache: true });
+  const body = await fetchJson<DaySummary>(`/api/summary?date=${encodeURIComponent(date)}`, { bypassCache: true });
+  if (!body || typeof body.date !== 'string') throw invalidResponse('summary');
+  return body;
 }
 
 export async function devices(): Promise<PairedDevice[]> {
   const body = await fetchJson<{ pairedDevices?: PairedDevice[] }>('/api/devices');
-  return body.pairedDevices ?? [];
+  if (!Array.isArray(body.pairedDevices)) throw invalidResponse('devices');
+  return body.pairedDevices;
 }
 
 export function freshness(device?: PairedDevice): string {
   const iso = device?.lastSyncTime;
-  if (!iso) return 'sync time unavailable';
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return 'sync time unavailable';
-  const diffMinutes = Math.max(0, Math.round((Date.now() - parsed.getTime()) / 60_000));
-  if (diffMinutes < 1) return 'synced just now';
-  if (diffMinutes < 60) return `synced ${diffMinutes} min ago`;
+  if (!iso) return uiText('sync time unavailable', 'время синхронизации недоступно');
+  const epoch = parseQualifiedInstant(iso);
+  if (epoch === null) return uiText('sync time unavailable: unknown or missing timezone', 'время синхронизации недоступно: неизвестный или отсутствующий часовой пояс');
+  const diffMs = Date.now() - epoch;
+  if (diffMs < 0) return uiText('sync time is in the future', 'время синхронизации в будущем');
+  const diffMinutes = Math.floor(diffMs / 60_000);
+  if (diffMinutes < 1) return uiText('synced just now', 'синхронизировано только что');
+  if (diffMinutes < 60) return uiText(`synced ${diffMinutes} min ago`, `синхронизировано ${diffMinutes} мин назад`);
   const hours = Math.floor(diffMinutes / 60);
-  if (hours < 24) return `synced ${hours} h ago`;
+  if (hours < 24) return uiText(`synced ${hours} h ago`, `синхронизировано ${hours} ч назад`);
   const days = Math.floor(hours / 24);
-  if (days < 7) return `synced ${days} d ago`;
-  const stamp = new Intl.DateTimeFormat(locale(), { month: 'short', day: 'numeric' }).format(parsed);
-  return `synced ${stamp}`;
+  const stalePrefix = uiText('stale · ', 'устарело · ');
+  if (days < 7) return `${stalePrefix}${uiText(`synced ${days} d ago`, `синхронизировано ${days} дн назад`)}`;
+  const stamp = new Intl.DateTimeFormat(locale(), { month: 'short', day: 'numeric' }).format(new Date(epoch));
+  return `${stalePrefix}${uiText(`synced ${stamp}`, `синхронизировано ${stamp}`)}`;
 }
 
 export function sourceName(device?: PairedDevice): string {
@@ -248,7 +263,7 @@ export function sourceName(device?: PairedDevice): string {
  * that an individual measurement came from that device, so phrase it as API
  * data plus latest paired-device sync rather than per-metric attribution. */
 export function connectionSource(device?: PairedDevice): string {
-  if (!device) return 'Google Health API · sync time unavailable';
+  if (!device) return uiText('Google Health API · sync time unavailable', 'Google Health API · время синхронизации недоступно');
   return `Google Health API · ${freshness(device)}`;
 }
 
@@ -271,6 +286,21 @@ export function setMetric(id: string, value: string | number | null, meta: strin
   }
 }
 
+export function setInlineRetry(selector: string, retry?: () => void): void {
+  const button = document.querySelector<HTMLButtonElement>(selector);
+  if (!button) return;
+  button.hidden = !retry;
+  button.onclick = retry ?? null;
+}
+
+export function setMetricRetry(id: string, retry?: () => void): void {
+  const card = document.querySelector<HTMLElement>(`[data-metric-card="${id}"]`);
+  const button = card?.querySelector<HTMLButtonElement>('[data-card-retry]');
+  if (!button) return;
+  button.hidden = !retry;
+  button.onclick = retry ?? null;
+}
+
 export function renderSummaryList(id: string, rows: [string, string][]): void {
   const host = document.getElementById(id);
   if (!host) return;
@@ -279,8 +309,11 @@ export function renderSummaryList(id: string, rows: [string, string][]): void {
     : `<div><dt>${esc(uiText('No data', 'Нет данных'))}</dt><dd>${esc(uiText('No measurements in this range', 'Нет измерений в этом диапазоне'))}</dd></div>`;
 }
 
-export function chartEmpty(message = uiText('No measurements in this range', 'Нет измерений в этом диапазоне')): string {
-  return `<div class="chart-empty" role="status"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 17h16M6 14l4-5 3 3 5-8"/><path d="M4 5v14h16"/></svg><strong>${esc(uiText('No data', 'Нет данных'))}</strong><span>${esc(message)}</span></div>`;
+export function chartEmpty(
+  message = uiText('No measurements in this range', 'Нет измерений в этом диапазоне'),
+  title = uiText('No data', 'Нет данных'),
+): string {
+  return `<div class="chart-empty" role="status"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 17h16M6 14l4-5 3 3 5-8"/><path d="M4 5v14h16"/></svg><strong>${esc(title)}</strong><span>${esc(message)}</span></div>`;
 }
 
 export interface ChartRow {
@@ -314,7 +347,55 @@ export function trendScale(values: number[]): { min: number; max: number } {
   return { min, max };
 }
 
+function chartFocusItems(host: HTMLElement): SVGElement[] {
+  return [...host.querySelectorAll<SVGElement>('[data-chart-point]')];
+}
+
+function chartKeyboardHint(): string {
+  return uiText('Use arrow keys, Home and End to inspect exact values.', 'Используйте стрелки, Home и End для просмотра точных значений.');
+}
+
+function setInteractiveChartAria(host: HTMLElement, base: string): void {
+  host.dataset.chartBaseAria = base;
+  host.setAttribute('aria-label', `${base}. ${chartKeyboardHint()}`);
+}
+
+function installChartKeyboardNavigation(host: HTMLElement): void {
+  if (!host.dataset.chartKeyboard) {
+    host.dataset.chartKeyboard = 'true';
+    host.addEventListener('keydown', (event) => {
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+      const items = chartFocusItems(host);
+      if (!items.length) return;
+      event.preventDefault();
+      const active = document.activeElement instanceof SVGElement ? document.activeElement : null;
+      let index = active ? items.indexOf(active) : -1;
+      if (index < 0) index = Number(host.dataset.chartActiveIndex ?? -1);
+      if (index >= items.length) index = items.length - 1;
+      const next = event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? items.length - 1
+          : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+            ? Math.max(0, (index < 0 ? 0 : index) - 1)
+            : Math.min(items.length - 1, (index < 0 ? -1 : index) + 1);
+      host.dataset.chartActiveIndex = String(next);
+      items[next].focus();
+      const output = host.closest('section, article')?.querySelector<HTMLOutputElement>('.chart-exact-value');
+      const exact = items[next].getAttribute('aria-label');
+      if (output && exact) output.textContent = exact;
+    });
+  }
+  host.setAttribute('tabindex', '0');
+}
+
+function disableChartKeyboardNavigation(host: HTMLElement): void {
+  host.removeAttribute('tabindex');
+  delete host.dataset.chartActiveIndex;
+}
+
 function bindExactChartValues(host: HTMLElement): void {
+
   const scope = host.closest('section, article');
   const output = scope?.querySelector<HTMLOutputElement>('.chart-exact-value');
   if (!output) return;
@@ -325,12 +406,17 @@ function bindExactChartValues(host: HTMLElement): void {
     const show = (): void => { output.textContent = exact; };
     const clear = (): void => { output.textContent = idle; };
     point.addEventListener('mouseenter', show);
+    point.addEventListener('pointerdown', () => {
+      show();
+      point.focus();
+    });
     point.addEventListener('focus', show);
     point.addEventListener('focusin', show);
     point.addEventListener('mouseleave', clear);
     point.addEventListener('blur', clear);
     point.addEventListener('focusout', clear);
   }
+  installChartKeyboardNavigation(host);
 }
 
 function renderSleepStageTable(id: string, rows: { stage: string; start: string; end: string; minutes: number | null }[]): void {
@@ -390,7 +476,8 @@ export function renderTrendChart(id: string, rows: ChartRow[], options: { unit: 
   const hasValue = (row: ChartRow): row is ChartRow & { value: number } => row.value !== null && row.value !== undefined && Number.isFinite(row.value);
   const valid = rows.filter(hasValue);
   if (!valid.length) {
-    host.innerHTML = chartEmpty(options.emptyMessage);
+    disableChartKeyboardNavigation(host);
+    host.innerHTML = chartEmpty(options.emptyMessage, options.emptyMessage ? uiText('Unavailable', 'Недоступно') : undefined);
     host.setAttribute('aria-label', rows.length
       ? chartAria(rows, 0, options.unit, hasValue)
       : uiText(`No chart data, unit ${options.unit}`, `Нет данных для графика, единица ${options.unit}`));
@@ -431,7 +518,7 @@ export function renderTrendChart(id: string, rows: ChartRow[], options: { unit: 
   const circles = rows.map((row, index) => {
     if (!hasValue(row)) return '';
     const exact = `${row.label}: ${numberText(row.value, options.digits ?? 0)} ${options.unit}${row.partial ? ` · ${uiText('partial coverage', 'частичное покрытие')}` : ''}`;
-    return `<circle cx="${x(index)}" cy="${y(row.value)}" r="4.5" class="chart-point" tabindex="0" role="img" aria-label="${esc(exact)}"><title>${esc(exact)}</title></circle>`;
+    return `<circle cx="${x(index)}" cy="${y(row.value)}" r="4.5" class="chart-point" tabindex="-1" data-chart-point role="img" aria-label="${esc(exact)}"><title>${esc(exact)}</title></circle>`;
   }).join('');
   const first = esc(rows[0]?.label ?? '');
   const last = esc(rows[rows.length - 1]?.label ?? '');
@@ -440,7 +527,7 @@ export function renderTrendChart(id: string, rows: ChartRow[], options: { unit: 
     : `<text x="${left}" y="${height - 10}" class="chart-axis-label">${first}</text><text x="${width - right}" y="${height - 10}" text-anchor="end" class="chart-axis-label">${last}</text>`;
   host.innerHTML = `<svg class="trend-svg" viewBox="0 0 ${width} ${height}" style="--chart-color:${esc(options.color)}">${grid}<path d="${path}" class="chart-line"/>${circles}${xLabels}</svg>`;
   bindExactChartValues(host);
-  host.setAttribute('aria-label', chartAria(rows, valid.length, options.unit, hasValue));
+  setInteractiveChartAria(host, chartAria(rows, valid.length, options.unit, hasValue));
   renderTrendTable(details, rows, options, hasValue);
 }
 
@@ -453,7 +540,9 @@ export function renderSparkline(id: string, rows: ChartRow[], options: { unit: s
   const hasValue = (row: ChartRow): row is ChartRow & { value: number } => row.value !== null && row.value !== undefined && Number.isFinite(row.value);
   const valid = rows.filter(hasValue);
   if (!valid.length) {
-    host.innerHTML = `<span class="sparkline-empty">${esc(uiText('No measurements', 'Нет измерений'))}</span>`;
+    disableChartKeyboardNavigation(host);
+    const emptyReason = rows.find((row) => !hasValue(row) && row.status)?.status ?? uiText('No measurements', 'Нет измерений');
+    host.innerHTML = `<span class="sparkline-empty">${esc(emptyReason)}</span>`;
     host.setAttribute('aria-label', rows.length ? chartAria(rows, 0, options.unit, hasValue) : uiText(`No ${options.unit} measurements`, `Нет измерений в единице ${options.unit}`));
     return;
   }
@@ -486,11 +575,11 @@ export function renderSparkline(id: string, rows: ChartRow[], options: { unit: s
   const points = rows.map((row, index) => {
     if (!hasValue(row)) return '';
     const exact = `${row.label}: ${numberText(row.value, options.digits ?? 0)} ${options.unit}${row.partial ? ` · ${uiText('partial coverage', 'частичное покрытие')}` : ''}`;
-    return `<circle cx="${x(index)}" cy="${y(row.value)}" r="4" class="chart-point" tabindex="0" role="img" aria-label="${esc(exact)}"><title>${esc(exact)}</title></circle>`;
+    return `<circle cx="${x(index)}" cy="${y(row.value)}" r="4" class="chart-point" tabindex="-1" data-chart-point role="img" aria-label="${esc(exact)}"><title>${esc(exact)}</title></circle>`;
   }).join('');
   host.innerHTML = `<svg class="sparkline-svg" viewBox="0 0 ${width} ${height}" style="--chart-color:${esc(options.color)}"><path d="${path}" class="chart-line"/>${points}</svg>`;
   bindExactChartValues(host);
-  host.setAttribute('aria-label', chartAria(rows, valid.length, options.unit, hasValue));
+  setInteractiveChartAria(host, chartAria(rows, valid.length, options.unit, hasValue));
 }
 
 function measuredSvgTextWidth(labels: string[]): number {
@@ -507,12 +596,12 @@ function measuredSvgTextWidth(labels: string[]): number {
   }
 }
 
-export function renderSleepStages(id: string, session: SleepHistorySession | null | undefined): void {
+export function renderSleepStages(id: string, session: SleepHistorySession | null | undefined, emptyMessage?: string): void {
   const host = document.getElementById(id);
   const summaryHost = document.getElementById(`${id}-summary`);
   if (!host) return;
   if (!session) {
-    host.innerHTML = chartEmpty(uiText('No sleep session in this range', 'Нет записи сна в этом диапазоне'));
+    host.innerHTML = chartEmpty(emptyMessage ?? uiText('No sleep session in this range', 'Нет записи сна в этом диапазоне'), emptyMessage ? uiText('Unavailable', 'Недоступно') : undefined);
     renderSleepStageTable(id, []);
     if (summaryHost) summaryHost.innerHTML = '';
     return;
@@ -616,7 +705,7 @@ export function renderSleepStages(id: string, session: SleepHistorySession | nul
     const x2 = Math.max(left, Math.min(width - right, x(drawEnd)));
     const rectWidth = Math.max(0.75, x2 - x1);
     const clampedX = Math.min(x1, width - right - rectWidth);
-    return `<rect x="${clampedX.toFixed(1)}" y="${y}" width="${rectWidth.toFixed(1)}" height="22" rx="5" class="hypno-segment hypno-${cls}" tabindex="0" role="img" aria-label="${esc(exact)}"><title>${esc(exact)}</title></rect>`;
+    return `<rect x="${clampedX.toFixed(1)}" y="${y}" width="${rectWidth.toFixed(1)}" height="22" rx="5" class="hypno-segment hypno-${cls}" tabindex="-1" data-chart-point role="img" aria-label="${esc(exact)}"><title>${esc(exact)}</title></rect>`;
   }).join('');
   const labels = stageTypes.map((type, index) => {
     const label = stageText(type);
@@ -631,6 +720,7 @@ export function renderSleepStages(id: string, session: SleepHistorySession | nul
   })));
   host.innerHTML = `<svg class="hypnogram-svg" viewBox="0 0 ${width} ${height}">${labels}${segments}${times}</svg>`;
   bindExactChartValues(host);
+  setInteractiveChartAria(host, uiText('Sleep stages through the night', 'Стадии сна в течение ночи'));
 }
 
 export function installRadioArrowKeys(host: HTMLElement): void {
@@ -713,11 +803,11 @@ export function updateSyncStatus(targetSelector = '#sync-status'): void {
     const target = document.querySelector<HTMLElement>(targetSelector);
     if (!target) return;
     const device = list[0];
-    target.textContent = device ? `${sourceName(device)} · ${freshness(device)}` : 'Google Health API · sync time unavailable';
-    target.title = device?.lastSyncTime ? `Last sync: ${device.lastSyncTime}` : 'No device sync timestamp available';
+    target.textContent = device ? `${sourceName(device)} · ${freshness(device)}` : uiText('Google Health API · sync time unavailable', 'Google Health API · время синхронизации недоступно');
+    target.title = device?.lastSyncTime ? uiText(`Last sync: ${device.lastSyncTime}`, `Последняя синхронизация: ${device.lastSyncTime}`) : uiText('No device sync timestamp available', 'Время синхронизации устройства недоступно');
   }).catch(() => {
     const target = document.querySelector<HTMLElement>(targetSelector);
-    if (target) target.textContent = 'Sync status unavailable';
+    if (target) target.textContent = uiText('Sync status unavailable', 'Статус синхронизации недоступен');
   });
 }
 

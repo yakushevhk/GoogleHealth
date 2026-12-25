@@ -17,7 +17,7 @@
  *   SCREENSHOT_DIR=docs/assets           output directory
  */
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const dashboardUrl = process.env.DASHBOARD_URL ?? 'http://127.0.0.1:4321';
@@ -501,10 +501,71 @@ function readinessResponse() {
   };
 }
 
-function mockApi(rawUrl, scenario = 'normal') {
+function headerValue(headers, name) {
+  const wanted = name.toLowerCase();
+  for (const [key, value] of Object.entries(headers ?? {})) {
+    if (key.toLowerCase() === wanted) return String(value);
+  }
+  return '';
+}
+
+const fixtureCounts = new Map();
+function fixtureCount(fixture, key) {
+  const id = `${fixture}:${key}`;
+  const count = fixtureCounts.get(id) ?? 0;
+  fixtureCounts.set(id, count + 1);
+  return count;
+}
+
+function syntheticHttpFailure(status) {
+  return { __status: status, __body: { error: `synthetic HTTP ${status}` } };
+}
+
+function malformedJson200() {
+  return { __status: 200, __rawBody: '{ malformed-json' };
+}
+
+function delayedBody(body, delayMs) {
+  return { ...body, __delayMs: delayMs };
+}
+
+function mockApi(rawUrl, scenario = 'normal', headers = {}) {
+
   const url = new URL(rawUrl);
   const pathName = url.pathname;
   const day = url.searchParams.get('endDate') ?? url.searchParams.get('date') ?? today();
+  const fixture = headerValue(headers, 'x-fixture-id') || 'default';
+  const historyType = url.searchParams.get('type') ?? '';
+  if (pathName === '/api/history' && scenario === 'partial-health') {
+    if (historyType === 'daily-resting-heart-rate') return syntheticHttpFailure(503);
+    if (historyType === 'daily-heart-rate-variability') return malformedJson200();
+    if (historyType === 'daily-oxygen-saturation') {
+      const days = dateRange(day, Number(url.searchParams.get('days') ?? 7) || 7);
+      return { type: historyType, days: days.length, startDate: days[0], endDate: day, points: days.map((date, index) => index === days.length - 1 ? { date, avg: 0 } : { date, avg: null }) };
+    }
+  }
+  if (scenario === 'partial-today') {
+    if (pathName === '/api/summary') return syntheticHttpFailure(503);
+    if (pathName === '/api/devices') return malformedJson200();
+  }
+  if (scenario === 'retry-zero' && pathName === '/api/summary') {
+    const count = fixtureCount(fixture, 'summary');
+    if (count < 2) return syntheticHttpFailure(503);
+    const body = summaryResponse(day);
+    return { ...body, steps: { countSum: '0' }, active_calories: { kcalSum: 0 }, distance: { millimetersSum: '0' }, exercise: [], sleep: [] };
+  }
+  if (scenario === 'retry-health' && pathName === '/api/history' && historyType === 'daily-resting-heart-rate') {
+    const count = fixtureCount(fixture, 'resting-hr');
+    if (count === 0) return syntheticHttpFailure(503);
+    const days = dateRange(day, Number(url.searchParams.get('days') ?? 7) || 7);
+    return { type: historyType, days: days.length, startDate: days[0], endDate: day, points: days.map((date, index) => index === days.length - 1 ? { date, avg: 0 } : { date, avg: null }) };
+  }
+  if (scenario === 'stale-race' && pathName === '/api/summary') {
+    const count = fixtureCount(fixture, 'stale-summary');
+    const body = summaryResponse(day);
+    return count === 0 ? delayedBody(body, 3200) : body;
+  }
+  if (scenario === 'rate-limited' && pathName === '/api/history' && historyType === 'daily-resting-heart-rate') return syntheticHttpFailure(429);
   if (pathName === '/api/history') return historyResponse(url, scenario);
   if (pathName === '/api/intraday') return intradayResponse(url);
   if (pathName === '/api/samples') {
@@ -626,7 +687,7 @@ async function capture(page, file, viewport, actions = '') {
   });
   cdp.on('Network.responseReceived', (params) => {
     const status = params.response?.status ?? 0;
-    if (status >= 400) browserIssues.push(`HTTP ${status}: ${params.response?.url ?? ''}`);
+    if (status >= 400 && !viewport.expectHttpErrors) browserIssues.push(`HTTP ${status}: ${params.response?.url ?? ''}`);
   });
   cdp.on('Fetch.requestPaused', async (params) => {
     try {
@@ -634,15 +695,22 @@ async function capture(page, file, viewport, actions = '') {
         await cdp.send('Fetch.continueRequest', { requestId: params.requestId });
         return;
       }
-      const body = mockApi(params.request.url, viewport.scenario);
+      const body = mockApi(params.request.url, viewport.scenario, params.request.headers);
+      if (body?.__delayMs) await new Promise((resolve) => setTimeout(resolve, body.__delayMs));
+      const status = body?.__status ?? 200;
+      const rawBody = body?.__rawBody ?? JSON.stringify((() => {
+        if (!body || typeof body !== 'object') return body;
+        const { __status, __rawBody, __delayMs, ...clean } = body;
+        return clean;
+      })());
       await cdp.send('Fetch.fulfillRequest', {
         requestId: params.requestId,
-        responseCode: 200,
+        responseCode: status,
         responseHeaders: [
           { name: 'content-type', value: 'application/json; charset=utf-8' },
           { name: 'cache-control', value: 'no-store' },
         ],
-        body: Buffer.from(JSON.stringify(body), 'utf8').toString('base64'),
+        body: Buffer.from(rawBody, 'utf8').toString('base64'),
       });
     } catch {
       // The target may already be closing; screenshot failure is handled below.
@@ -651,38 +719,43 @@ async function capture(page, file, viewport, actions = '') {
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
   await cdp.send('Network.enable');
+  await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   await cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*://*/api/*' }] });
   // The production UI intentionally skips Google-backed fetches when OAuth is
   // absent. Screenshot fixtures need those fetches so they can be intercepted,
   // therefore this capture-only patch makes the browser OAuth guard report
   // configured. It never changes the server or real user behavior.
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
-    source: `try{window.localStorage.setItem('gh:lang',${JSON.stringify(viewport.lang ?? 'en')});window.__ghCls=0;new PerformanceObserver((list)=>{for(const entry of list.getEntries()){if(!entry.hadRecentInput)window.__ghCls+=entry.value}}).observe({type:'layout-shift',buffered:true});const originalGetAttribute=Element.prototype.getAttribute;Element.prototype.getAttribute=function(name){if(name==='data-oauth-configured'&&this.classList?.contains('topbar'))return 'true';return originalGetAttribute.call(this,name)}}catch{}`,
+    source: `try{window.localStorage.setItem('gh:lang',${JSON.stringify(viewport.lang ?? 'en')});const originalGetItem=Storage.prototype.getItem;Storage.prototype.getItem=function(key){if(key==='gh:lang')return ${JSON.stringify(viewport.lang ?? 'en')};return originalGetItem.call(this,key)};window.__ghCls=0;window.__ghClsSources=[];${viewport.largeText ? "document.documentElement.style.fontSize='20px';" : ''}const originalFetch=window.fetch.bind(window);window.fetch=(input,init={})=>{const headers=new Headers(input?.headers??init?.headers??{});headers.set('x-fixture-id',${JSON.stringify(file)});return originalFetch(input,{...init,headers})};${viewport.scenario === 'stale-race' ? "const fmtRace=(d)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const nowRace=new Date();const oldRace=new Date(nowRace.getTime()-2*86400000);window.__raceNewDate=fmtRace(nowRace);setTimeout(()=>{document.documentElement.dataset.ghDate=window.__raceNewDate;window.dispatchEvent(new CustomEvent('gh:date',{detail:{date:window.__raceNewDate}}))},500);" : ''}new PerformanceObserver((list)=>{for(const entry of list.getEntries()){if(entry.hadRecentInput)continue;window.__ghCls+=entry.value;if(window.__ghClsSources.length<12)window.__ghClsSources.push({value:entry.value,sources:(entry.sources??[]).map((source)=>{const node=source.node;if(!(node instanceof Element))return 'unknown';const cls=typeof node.className==='string'?node.className.trim().split(/\s+/).filter(Boolean).slice(0,3).join('.'):'';return node.tagName.toLowerCase()+(node.id?'#'+node.id:'')+(cls?'.'+cls:'')})})}}).observe({type:'layout-shift',buffered:true});const originalGetAttribute=Element.prototype.getAttribute;Element.prototype.getAttribute=function(name){if(name==='data-oauth-configured'&&this.classList?.contains('topbar'))return 'true';return originalGetAttribute.call(this,name)}}catch{}`,
   });
+  const zoom = viewport.zoom ?? 1;
   await cdp.send('Emulation.setDeviceMetricsOverride', {
-    width: viewport.width,
+    width: Math.max(1, Math.round(viewport.width / zoom)),
     height: viewport.height,
     deviceScaleFactor: 1,
     mobile: viewport.mobile,
   });
   await cdp.send('Emulation.setEmulatedMedia', {
-    features: [{ name: 'prefers-color-scheme', value: viewport.theme ?? 'light' }],
+    features: [
+      { name: 'prefers-color-scheme', value: viewport.theme ?? 'light' },
+      ...(viewport.reducedMotion ? [{ name: 'prefers-reduced-motion', value: 'reduce' }] : []),
+    ],
   });
   await cdp.send('Page.navigate', { url: `${dashboardUrl}${page}` });
   await new Promise((resolve) => setTimeout(resolve, 5200));
   if (actions) {
     await cdp.send('Runtime.evaluate', { expression: actions, awaitPromise: true });
-    await new Promise((resolve) => setTimeout(resolve, 1800));
+    await new Promise((resolve) => setTimeout(resolve, Number(process.env.CAPTURE_ACTION_WAIT_MS ?? 1800) || 1800));
   }
   const layout = await cdp.send('Runtime.evaluate', {
-    expression: "JSON.stringify({ready:document.readyState,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+2,text:document.body.innerText.length,cls:window.__ghCls??0})",
+    expression: "JSON.stringify({ready:document.readyState,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+2,scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth,wideElements:[...document.querySelectorAll('body *')].filter((el)=>el.getBoundingClientRect().right>document.documentElement.clientWidth+2||el.getBoundingClientRect().left<-2).slice(0,10).map((el)=>{const r=el.getBoundingClientRect();const cls=typeof el.className==='string'?el.className.trim().split(/\s+/).slice(0,2).join('.'):'';return `${el.tagName.toLowerCase()}${el.id?`#${el.id}`:''}${cls?`.${cls}`:''}:${Math.round(r.left)}..${Math.round(r.right)}`}),text:document.body.innerText.length,cls:window.__ghCls??0,shiftSources:window.__ghClsSources??[]})",
     returnByValue: true,
   });
   const layoutState = JSON.parse(layout.result?.value ?? '{}');
   if (layoutState.ready !== 'complete') browserIssues.push(`document not complete: ${layoutState.ready}`);
-  if (layoutState.overflow) browserIssues.push('horizontal overflow');
+  if (layoutState.overflow) browserIssues.push(`horizontal overflow: scroll ${layoutState.scrollWidth} client ${layoutState.clientWidth} wide ${JSON.stringify(layoutState.wideElements ?? [])}`);
   if ((layoutState.text ?? 0) < 100) browserIssues.push('page rendered without meaningful text');
-  if ((layoutState.cls ?? 0) > 0.1) browserIssues.push(`layout shift too high: ${Number(layoutState.cls).toFixed(3)}`);
+  if ((layoutState.cls ?? 0) > 0.1) browserIssues.push(`layout shift too high: ${Number(layoutState.cls).toFixed(3)} ${JSON.stringify(layoutState.shiftSources ?? [])}`);
   const visibleText = await cdp.send('Runtime.evaluate', {
     expression: 'document.body.innerText.toLowerCase()',
     returnByValue: true,
@@ -708,6 +781,22 @@ async function capture(page, file, viewport, actions = '') {
   if ((accessibilityState.unlabeled ?? []).length > 0) browserIssues.push(`unlabeled controls: ${accessibilityState.unlabeled.join(', ')}`);
   if ((accessibilityState.badTabIndex ?? 0) > 0) browserIssues.push(`positive tabindex count: ${accessibilityState.badTabIndex}`);
 
+  let axeViolations = [];
+  if (viewport.axeAudit) {
+    try {
+      const axeSource = readFileSync(new URL('../astrojs/node_modules/axe-core/axe.min.js', import.meta.url), 'utf8');
+      await cdp.send('Runtime.evaluate', { expression: axeSource, returnByValue: true });
+      const axeRun = await cdp.send('Runtime.evaluate', {
+        expression: `axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }).then((result) => result.violations.map((violation) => ({ id: violation.id, impact: violation.impact ?? '', nodes: violation.nodes.length, summary: violation.help ?? '' })))`,
+        awaitPromise: true,
+        returnByValue: true,
+      });
+      axeViolations = Array.isArray(axeRun.result?.value) ? axeRun.result.value : [{ id: 'axe-run', impact: 'critical', nodes: 0, summary: 'axe did not return violations' }];
+    } catch (error) {
+      axeViolations = [{ id: 'axe-run', impact: 'critical', nodes: 0, summary: error instanceof Error ? error.message : String(error) }];
+    }
+  }
+
   let uxAudit = null;
   if (viewport.uxAudit) {
     const auditExpression = `JSON.stringify((() => {
@@ -719,8 +808,10 @@ async function capture(page, file, viewport, actions = '') {
       const tableRows = [...(details?.querySelectorAll('tbody tr') ?? [])].map((row) => row.innerText);
       return {
         chartAria: chart?.getAttribute('aria-label') ?? '',
+        chartTabIndex: chart?.getAttribute('tabindex') ?? '',
         emptyText: chart?.querySelector('.chart-empty')?.innerText ?? '',
         pointCount: points.length,
+        pointTabIndexes: points.map((point) => point.getAttribute('tabindex') ?? ''),
         pointLabels: points.map((point) => point.getAttribute('aria-label') ?? ''),
         pointCx: points.map((point) => Number(point.getAttribute('cx'))),
         pathSegments: (path?.getAttribute('d')?.match(/M/g) ?? []).length,
@@ -742,17 +833,29 @@ async function capture(page, file, viewport, actions = '') {
     uxAudit.focusStroke = '';
     uxAudit.surfaceColor = '';
     uxAudit.focusAria = '';
+    uxAudit.hostFocusOutlineWidth = 0;
     uxAudit.hoverExactOutput = '';
+    uxAudit.pointerExactOutput = '';
     if ((uxAudit.pointCount ?? 0) > 0) {
       const hover = await cdp.send('Runtime.evaluate', {
         expression: `(() => { const point = document.querySelector('#chart-health-detail-chart .chart-point'); point?.dispatchEvent(new MouseEvent('mouseenter', { cancelable: true, view: window })); return document.querySelector('.chart-exact-value')?.textContent ?? ''; })()`,
         returnByValue: true,
       });
       uxAudit.hoverExactOutput = hover.result?.value ?? '';
+      const pointer = await cdp.send('Runtime.evaluate', {
+        expression: `(() => { const point = document.querySelector('#chart-health-detail-chart .chart-point'); point?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, view: window })); return document.querySelector('.chart-exact-value')?.textContent ?? ''; })()`,
+        returnByValue: true,
+      });
+      uxAudit.pointerExactOutput = pointer.result?.value ?? '';
       for (let attempt = 0; attempt < 90 && !uxAudit.keyboardFocusPoint; attempt += 1) {
         await pressTab(cdp);
         const focus = await cdp.send('Runtime.evaluate', {
           expression: `JSON.stringify((() => {
+            const initialActive = document.activeElement;
+            const hostStyle = initialActive?.id === 'chart-health-detail-chart' ? getComputedStyle(initialActive) : null;
+            if (initialActive?.id === 'chart-health-detail-chart') {
+              initialActive.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+            }
             const active = document.activeElement;
             const isPoint = active?.classList?.contains('chart-point') ?? false;
             const style = isPoint ? getComputedStyle(active) : null;
@@ -770,6 +873,7 @@ async function capture(page, file, viewport, actions = '') {
                 return color;
               })(),
               aria: isPoint ? active.getAttribute('aria-label') ?? '' : '',
+              hostOutlineWidth: hostStyle ? Number.parseFloat(hostStyle.outlineWidth) || 0 : 0,
             };
           })())`,
           returnByValue: true,
@@ -782,9 +886,68 @@ async function capture(page, file, viewport, actions = '') {
           uxAudit.focusStroke = focusState.stroke ?? '';
           uxAudit.surfaceColor = focusState.surface ?? '';
           uxAudit.focusAria = focusState.aria ?? '';
+          uxAudit.hostFocusOutlineWidth = Math.max(uxAudit.hostFocusOutlineWidth ?? 0, focusState.hostOutlineWidth ?? 0);
         }
       }
+      if (uxAudit.keyboardFocusPoint && (uxAudit.pointCount ?? 0) > 1) {
+        const arrow = await cdp.send('Runtime.evaluate', {
+          expression: `JSON.stringify((() => {
+            const chart = document.getElementById('chart-health-detail-chart');
+            const points = [...chart.querySelectorAll('.chart-point')];
+            const before = points.indexOf(document.activeElement);
+            document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+            const after = points.indexOf(document.activeElement);
+            document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
+            const end = points.indexOf(document.activeElement);
+            document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+            const home = points.indexOf(document.activeElement);
+            return { before, after, end, home, exact: document.querySelector('.chart-exact-value')?.textContent ?? '' };
+          })())`,
+          returnByValue: true,
+        });
+        uxAudit.arrowNavigation = JSON.parse(arrow.result?.value ?? '{}');
+      }
     }
+  }
+
+  let resilienceAudit = null;
+  if (viewport.resilienceAudit) {
+    const auditExpression = `JSON.stringify((() => {
+      const cards = [...document.querySelectorAll('[data-metric-card]')].map((card) => ({
+        id: card.getAttribute('data-metric-card') ?? '',
+        value: card.querySelector('.metric-value')?.textContent?.trim() ?? '',
+        meta: card.querySelector('.metric-meta')?.textContent?.trim() ?? '',
+        retryVisible: !!(card.querySelector('[data-card-retry]') && !card.querySelector('[data-card-retry]').hidden),
+      }));
+      const detailChart = document.getElementById('chart-health-detail-chart');
+      const detailData = document.getElementById('chart-data-health-detail-chart');
+      if (detailData && !detailData.hidden) detailData.open = true;
+      const sync = document.querySelector('.sync-status');
+      const syncStyle = sync ? getComputedStyle(sync) : null;
+      return {
+        cards,
+        detailStatus: document.getElementById('health-detail-list')?.innerText ?? '',
+        detailChartText: detailChart?.innerText ?? '',
+        detailChartAria: detailChart?.getAttribute('aria-label') ?? '',
+        detailRows: [...(detailData?.querySelectorAll('tbody tr') ?? [])].map((row) => row.textContent?.trim() ?? ''),
+        stepSparkline: document.getElementById('today-step-sparkline')?.innerText ?? '',
+        stepPointCount: document.getElementById('today-step-sparkline')?.querySelectorAll('.chart-point').length ?? 0,
+        stepSparklineAria: document.getElementById('today-step-sparkline')?.getAttribute('aria-label') ?? '',
+        stepRetryVisible: !!(document.querySelector('[data-step-history-retry]') && !document.querySelector('[data-step-history-retry]').hidden),
+        todayRecap: document.getElementById('today-recap')?.textContent ?? '',
+        motionTransition: getComputedStyle(document.querySelector('.quick-add-btn') ?? document.body).transitionDuration,
+        healthRecap: document.getElementById('health-recap')?.textContent ?? '',
+        errorVisible: !!document.getElementById('canvas-error') && !document.getElementById('canvas-error').hidden,
+        errorText: document.getElementById('canvas-error-text')?.textContent ?? '',
+        syncText: sync?.textContent?.trim() ?? '',
+        syncWhiteSpace: syncStyle?.whiteSpace ?? '',
+        syncOverflow: syncStyle?.overflow ?? '',
+        before: window.__resilienceBefore ?? null,
+        raceNewDate: window.__raceNewDate ?? '',
+      };
+    })())`;
+    const audit = await cdp.send('Runtime.evaluate', { expression: auditExpression, returnByValue: true });
+    resilienceAudit = JSON.parse(audit.result?.value ?? '{}');
   }
 
   let normAudit = null;
@@ -817,11 +980,35 @@ async function capture(page, file, viewport, actions = '') {
         sleepRecap: document.getElementById('sleep-recap')?.textContent ?? '',
         sleepNights: document.querySelector('[data-sleep-nights]')?.textContent ?? '',
         hypnogramSegmentCount: document.querySelectorAll('.hypno-segment').length,
+        hypnogramHostTabIndex: document.getElementById('sleep-stage-detail')?.getAttribute('tabindex') ?? '',
+        hypnogramSegmentTabIndexes: [...document.querySelectorAll('.hypno-segment')].map((segment) => segment.getAttribute('tabindex') ?? ''),
         hypnogramText: [...document.querySelectorAll('.hypnogram-svg text')].map((node) => node.textContent ?? '').join(' '),
       };
     })())`;
     const audit = await cdp.send('Runtime.evaluate', { expression: auditExpression, returnByValue: true });
     normAudit = JSON.parse(audit.result?.value ?? '{}');
+    if ((normAudit.hypnogramSegmentCount ?? 0) > 1) {
+      const keyboard = await cdp.send('Runtime.evaluate', {
+        expression: `JSON.stringify((() => {
+          const host = document.getElementById('sleep-stage-detail');
+          const segments = [...host.querySelectorAll('.hypno-segment')];
+          host.focus();
+          host.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+          const first = segments.indexOf(document.activeElement);
+          const firstExact = host.closest('section')?.querySelector('.chart-exact-value')?.textContent ?? '';
+          document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
+          const end = segments.indexOf(document.activeElement);
+          document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+          const home = segments.indexOf(document.activeElement);
+          const probeOut = host.closest('section')?.querySelector('.chart-exact-value');
+          segments[0]?.dispatchEvent(new FocusEvent('focus', { bubbles: false, cancelable: true }));
+          const directEventExact = probeOut?.textContent ?? '';
+          return { first, firstExact, directEventExact, end, home, activeIsSegment: document.activeElement?.classList?.contains('hypno-segment') ?? false };
+        })())`,
+        returnByValue: true,
+      });
+      normAudit.hypnogramKeyboard = JSON.parse(keyboard.result?.value ?? '{}');
+    }
   }
 
   const shot = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
@@ -832,7 +1019,7 @@ async function capture(page, file, viewport, actions = '') {
     throw new Error(`${file}: browser smoke failed\n${browserIssues.join('\n')}`);
   }
   console.log(`captured ${file}`);
-  return { file, scenario: viewport.scenario ?? 'normal', width: viewport.width, theme: viewport.theme ?? 'light', uxAudit, normAudit };
+  return { file, scenario: viewport.scenario ?? 'normal', width: viewport.width, theme: viewport.theme ?? 'light', lang: viewport.lang ?? 'en', uxAudit, normAudit, resilienceAudit, axeViolations };
 }
 
 mkdirSync(outDir, { recursive: true });
@@ -868,6 +1055,7 @@ if (process.env.CANVAS_CORRECTNESS) {
   const widths = [
     ['320', { width: 320, height: 900, mobile: true }],
     ['390', { width: 390, height: 1000, mobile: true }],
+    ['768', { width: 768, height: 1000, mobile: false }],
     ['1440', { width: 1440, height: 1100, mobile: false }],
   ];
   for (const [page, pageName] of pages) {
@@ -913,7 +1101,7 @@ if (process.env.CANVAS_NORMALIZATION) {
 
 if (process.env.CANVAS_UX_MATRIX) {
   captures = [];
-  const scenarios = ['empty', 'conflict', 'zero-missing', 'one-point', 'sparse-multi'];
+  const scenarios = (process.env.CANVAS_UX_SCENARIOS ?? 'empty,conflict,zero-missing,one-point,sparse-multi').split(',').map((value) => value.trim()).filter(Boolean);
   const widths = [
     ['320', { width: 320, height: 900, mobile: true }],
     ['360', { width: 360, height: 940, mobile: true }],
@@ -936,6 +1124,43 @@ if (process.env.CANVAS_UX_MATRIX) {
       }
     }
   }
+}
+
+function daysAgoCivil(count) {
+  const date = new Date();
+  date.setDate(date.getDate() - count);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+if (process.env.CANVAS_RESILIENCE) {
+  captures = [];
+  const retryAction = (selector) => `window.__resilienceBefore={cards:[...document.querySelectorAll('[data-metric-card]')].map((card)=>({id:card.getAttribute('data-metric-card')||'',value:card.querySelector('.metric-value')?.textContent?.trim()||'',meta:card.querySelector('.metric-meta')?.textContent?.trim()||'',retryVisible:!!(card.querySelector('[data-card-retry]')&&!card.querySelector('[data-card-retry]').hidden)})),todayRecap:document.getElementById('today-recap')?.textContent||'',healthRecap:document.getElementById('health-recap')?.textContent||''};document.querySelector(${JSON.stringify(selector)})?.click()`;
+  const sizes = [
+    ['320', { width: 320, height: 900, mobile: true }],
+    ['390', { width: 390, height: 1000, mobile: true }],
+    ['768', { width: 768, height: 1000, mobile: false }],
+    ['1440', { width: 1440, height: 1100, mobile: false }],
+  ];
+  const combos = [
+    ['320', 'light', 'en'],
+    ['390', 'dark', 'ru'],
+    ['768', 'light', 'ru'],
+    ['1440', 'dark', 'en'],
+  ];
+  const sizeMap = new Map(sizes);
+  for (const [widthName, theme, lang] of combos) {
+    captures.push(['/health', `resilience-partial-health-${widthName}-${theme}-${lang}.png`, { ...sizeMap.get(widthName), theme, lang, scenario: 'partial-health', resilienceAudit: true, expectHttpErrors: true }, '']);
+  }
+  captures.push(
+    ['/', 'resilience-partial-today-320-light-en.png', { width: 320, height: 900, mobile: true, theme: 'light', lang: 'en', scenario: 'partial-today', resilienceAudit: true, expectHttpErrors: true }, ''],
+    ['/', 'resilience-partial-today-390-dark-ru.png', { width: 390, height: 1000, mobile: true, theme: 'dark', lang: 'ru', scenario: 'partial-today', resilienceAudit: true, expectHttpErrors: true }, ''],
+    ['/', 'resilience-retry-zero-390-light-en.png', { width: 390, height: 1000, mobile: true, theme: 'light', lang: 'en', scenario: 'retry-zero', resilienceAudit: true, expectHttpErrors: true }, retryAction('[data-metric-card="activity"] [data-card-retry]')],
+    ['/health', 'resilience-retry-health-390-dark-ru.png', { width: 390, height: 1000, mobile: true, theme: 'dark', lang: 'ru', scenario: 'retry-health', resilienceAudit: true, expectHttpErrors: true, reducedMotion: true }, retryAction('[data-metric-card="resting-hr"] [data-card-retry]')],
+    [`/?date=${daysAgoCivil(2)}`, 'resilience-stale-race-768-light-en.png', { width: 768, height: 1000, mobile: false, theme: 'light', lang: 'en', scenario: 'stale-race', resilienceAudit: true }, ''],
+    ['/health', 'resilience-rate-limited-1440-dark-en.png', { width: 1440, height: 1100, mobile: false, theme: 'dark', lang: 'en', scenario: 'rate-limited', resilienceAudit: true, expectHttpErrors: true }, ''],
+    ['/health', 'resilience-zoom200-1440-light-en.png', { width: 1440, height: 1000, mobile: false, theme: 'light', lang: 'en', scenario: 'partial-health', resilienceAudit: true, expectHttpErrors: true, zoom: 2 }, ''],
+  );
+  captures = captures.map(([page, file, viewport, actions]) => [page, file, { ...viewport, axeAudit: true }, actions]);
 }
 
 function evaluateNormalizationResult(result) {
@@ -991,6 +1216,12 @@ function evaluateNormalizationResult(result) {
     if (!recap.includes('multi-session days aggregated')) failures.push('sleep recap omits documented multi-session aggregation');
     if (!recap.includes('partial') || !recap.includes('invalid')) failures.push('sleep recap omits partial/invalid coverage');
     if ((audit.hypnogramSegmentCount ?? 0) < 6) failures.push('sleep hypnogram did not render valid neighboring and unknown/out-of-bed stages');
+    if (audit.hypnogramHostTabIndex !== '0') failures.push('sleep hypnogram container is not the single keyboard entry stop');
+    if ((audit.hypnogramSegmentTabIndexes ?? []).some((value) => value !== '-1')) failures.push('sleep hypnogram segments remain individual tab stops');
+    const hypnoNav = audit.hypnogramKeyboard ?? {};
+    if (hypnoNav.first !== 0 || hypnoNav.end !== (audit.hypnogramSegmentCount ?? 0) - 1 || hypnoNav.home !== 0 || !hypnoNav.activeIsSegment) failures.push('sleep hypnogram Arrow/Home/End navigation failed');
+    const hypnoExact = String(hypnoNav.firstExact ?? '');
+    if (!hypnoExact.includes('·') || hypnoExact.includes('Hover or focus')) failures.push('sleep hypnogram keyboard focus lacks exact announcement');
     if (!String(audit.hypnogramText ?? '').toLowerCase().includes('out of bed') || !String(audit.hypnogramText ?? '').toLowerCase().includes('unknown')) failures.push('sleep hypnogram omits explicit out-of-bed or unknown rows');
   }
   return failures;
@@ -1006,12 +1237,21 @@ function evaluateUxResult(result) {
   if (audit.unitChip !== 'bpm') failures.push('unit chip is not bpm');
   if (!String(audit.chartAria ?? '').includes('bpm')) failures.push('chart aria does not include unit');
   if ((audit.pointCount ?? 0) > 0) {
+    if (audit.chartTabIndex !== '0') failures.push('chart container is not the single keyboard entry stop');
+    if ((audit.pointTabIndexes ?? []).some((value) => value !== '-1')) failures.push('chart points remain individual tab stops');
     if (!audit.keyboardFocusPoint) failures.push('keyboard focus did not reach a chart point');
     if (!exact.includes('bpm') || !exact.includes(':')) failures.push('focused exact value lacks date/unit');
     if ((audit.focusStrokeWidth ?? 0) < 2 || audit.focusStroke === audit.surfaceColor) failures.push('keyboard focus ring is not visible');
+    if ((audit.hostFocusOutlineWidth ?? 0) < 2) failures.push('chart container keyboard focus outline is not visible');
     if (!(audit.hoverExactOutput ?? '').includes(audit.unitChip ?? '\u0000')) failures.push('hover exact value lacks unit');
+    if ((audit.pointerExactOutput ?? '') !== (audit.hoverExactOutput ?? '')) failures.push('pointer exact value differs from hover parity output');
     if ((audit.firstPointTitle ?? '') !== (audit.hoverExactOutput ?? '')) failures.push('hover tooltip title differs from exact output');
     if ((audit.focusAria ?? '') !== (audit.focusExactOutput ?? '')) failures.push('point accessible name differs from exact output');
+    if ((audit.pointCount ?? 0) > 1) {
+      const nav = audit.arrowNavigation ?? {};
+      if (!((nav.before ?? -1) === 0 && (nav.after ?? -1) === 1)) failures.push('ArrowRight does not move chart focus to the next point');
+      if ((nav.end ?? -1) !== (audit.pointCount - 1) || (nav.home ?? -1) !== 0) failures.push('Home/End do not move chart focus to boundary points');
+    }
   }
   if (result.scenario === 'empty') {
     if (audit.pointCount !== 0) failures.push('empty scenario rendered points');
@@ -1053,10 +1293,75 @@ function evaluateUxResult(result) {
   return failures;
 }
 
+function evaluateResilienceResult(result) {
+  const audit = result.resilienceAudit ?? {};
+  const failures = [];
+  const cards = new Map((audit.cards ?? []).map((card) => [card.id, card]));
+  const lower = (value) => String(value ?? '').toLowerCase();
+  const hasFailureLanguage = (value) => /request failed|failed|запрос|не удался|недоступ/.test(lower(value));
+  const axeViolations = result.axeViolations ?? [];
+  if (axeViolations.length) failures.push(`axe violations: ${axeViolations.map((violation) => `${violation.id}(${violation.impact}:${violation.nodes})`).join(', ')}`);
+  const validNumber = (value) => /^[\d\s,.]+/.test(String(value ?? '').trim()) && !String(value ?? '').includes('—');
+  if (result.width <= 820) {
+    if (audit.syncWhiteSpace !== 'normal') failures.push('mobile sync status still truncates instead of wrapping');
+  }
+  if (result.scenario === 'partial-health' || result.scenario === 'rate-limited') {
+    const resting = cards.get('resting-hr') ?? {};
+    const hrv = cards.get('hrv') ?? {};
+    const spo2 = cards.get('spo2') ?? {};
+    const weight = cards.get('weight') ?? {};
+    if (!resting.retryVisible) failures.push('failed resting-heart card lacks visible retry');
+    if (!hasFailureLanguage(resting.meta)) failures.push('failed resting-heart card lacks explicit error state');
+    if (weight.retryVisible || !validNumber(weight.value)) failures.push('valid neighboring weight card was not preserved');
+    if (!validNumber(spo2.value)) failures.push('valid neighboring oxygen card was not preserved');
+    if ((audit.detailRows ?? []).length !== 7) failures.push('failed detail chart does not expose all civil-day rows');
+    if (!hasFailureLanguage(audit.detailStatus)) failures.push('detail status does not distinguish request failure from missing data');
+    if (!hasFailureLanguage(audit.detailChartText)) failures.push('detail chart empty state is ordinary no-data rather than request failure');
+    if (result.scenario === 'partial-health' && !hrv.retryVisible) failures.push('malformed-200 HRV card lacks visible retry');
+  }
+  if (result.scenario === 'partial-today') {
+    for (const id of ['activity', 'heart', 'distance', 'workouts']) {
+      if (!cards.get(id)?.retryVisible) failures.push(`summary failure did not expose retry on ${id}`);
+    }
+    if ((audit.stepPointCount ?? 0) < 1) failures.push('valid step-history neighbor was not preserved during summary failure');
+    if (audit.errorVisible) failures.push('partial failure incorrectly replaced the whole page with global error state');
+    if (!/step history|история шагов/.test(lower(audit.todayRecap))) failures.push('today recap omits independent step-history status');
+    if (!/summary|дн/.test(lower(audit.todayRecap))) failures.push('today recap omits selected-day summary status');
+  }
+  if (result.scenario === 'retry-zero') {
+    const before = new Map((audit.before?.cards ?? []).map((card) => [card.id, card]));
+    const activity = cards.get('activity') ?? {};
+    if (!before.get('activity')?.retryVisible) failures.push('initial summary failure did not expose activity retry');
+    if (activity.retryVisible) failures.push('successful retry leaves retry visible');
+    if (String(activity.value).trim() !== '0') failures.push('successful retry does not preserve known zero as zero');
+    if ((audit.stepPointCount ?? 0) < 1) failures.push('retry-zero scenario lost valid step history');
+  }
+  if (result.scenario === 'retry-health') {
+    const before = new Map((audit.before?.cards ?? []).map((card) => [card.id, card]));
+    const resting = cards.get('resting-hr') ?? {};
+    if (!before.get('resting-hr')?.retryVisible) failures.push('initial metric failure did not expose card retry');
+    if (resting.retryVisible) failures.push('successful metric retry leaves retry visible');
+    if (String(resting.value).trim() !== '0') failures.push('successful metric retry does not preserve known zero as zero');
+    if ((audit.detailRows ?? []).length !== 7) failures.push('successful metric retry lacks exact civil-day table');
+    const motionText = String(audit.motionTransition ?? '');
+    const motionSeconds = motionText.endsWith('ms') ? Number.parseFloat(motionText) / 1000 : Number.parseFloat(motionText);
+    if (motionText !== 'none' && !(Number.isFinite(motionSeconds) && motionSeconds <= 0.001001)) failures.push(`reduced motion transition is not suppressed: ${audit.motionTransition}`);
+  }
+  if (result.scenario === 'stale-race') {
+    if (!audit.raceNewDate) failures.push('stale-race fixture did not record the newer date');
+    if (!String(audit.todayRecap ?? '').includes(audit.raceNewDate ?? '\u0000')) failures.push('delayed stale summary overwrote the newer selected date');
+    if (audit.errorVisible) failures.push('stale-race valid newer state incorrectly shows global error');
+  }
+  return failures;
+}
+
+const captureOnly = process.env.CAPTURE_ONLY;
+const selectedCaptures = captureOnly ? captures.filter((capture) => capture[1].includes(captureOnly)) : captures;
+if (!selectedCaptures.length) throw new Error(`CAPTURE_ONLY matched no captures: ${captureOnly}`);
 const concurrency = Math.max(1, Number(process.env.CAPTURE_CONCURRENCY ?? 1) || 1);
 const results = [];
-for (let index = 0; index < captures.length; index += concurrency) {
-  results.push(...await Promise.all(captures.slice(index, index + concurrency).map(([page, file, viewport, actions]) => capture(page, file, viewport, actions))));
+for (let index = 0; index < selectedCaptures.length; index += concurrency) {
+  results.push(...await Promise.all(selectedCaptures.slice(index, index + concurrency).map(([page, file, viewport, actions]) => capture(page, file, viewport, actions))));
 }
 
 if (process.env.CANVAS_NORMALIZATION) {
@@ -1077,6 +1382,19 @@ if (process.env.CANVAS_UX_MATRIX) {
   const passed = matrix.filter((result) => result.failures.length === 0).length;
   writeFileSync(path.join(outDir, 'ux-matrix.json'), `${JSON.stringify({ passed, total: matrix.length, results: matrix }, null, 2)}\n`);
   console.log(`UX matrix ${passed}/${matrix.length} passed`);
+  if (passed !== matrix.length) {
+    for (const result of matrix.filter((entry) => entry.failures.length > 0).slice(0, 12)) {
+      console.log(`${result.file}: ${result.failures.join('; ')}`);
+    }
+    process.exitCode = 1;
+  }
+}
+
+if (process.env.CANVAS_RESILIENCE) {
+  const matrix = results.map((result) => ({ ...result, failures: evaluateResilienceResult(result) }));
+  const passed = matrix.filter((result) => result.failures.length === 0).length;
+  writeFileSync(path.join(outDir, 'resilience-matrix.json'), `${JSON.stringify({ passed, total: matrix.length, results: matrix }, null, 2)}\n`);
+  console.log(`Resilience matrix ${passed}/${matrix.length} passed`);
   if (passed !== matrix.length) {
     for (const result of matrix.filter((entry) => entry.failures.length > 0).slice(0, 12)) {
       console.log(`${result.file}: ${result.failures.join('; ')}`);

@@ -165,6 +165,38 @@ The post-final review found one narrow aggregate-selection regression in mixed `
 | `python3 scripts/check-docs.py` | PASS — required files, links/assets/env/golden validation |
 | Normalization matrix | PASS — **12/12** captures; the steps fixture intentionally contains both `avg` and `sum`, and exact-table assertions require the summed totals `1,000`, `1,411`, and `1,822` rather than the averages |
 
+## Resilience/accessibility checkpoint
+
+This bounded checkpoint validates partial backend failures, sensitive-cache correctness, freshness parsing, chart keyboard access, compact sync provenance, synthetic retries and stale-response fencing. It does not reopen metric aggregation, Android, backend behavior, OAuth, live data, deployment or visual redesign.
+
+| Checkpoint validation | Result |
+|---|---|
+| Focused resilience unit tests | PASS — 9/9 deterministic malformed-JSON, invalid-structure, single-flight concurrency, TTL eviction, cache bound, wrapper-shape, timezone/future/stale freshness, offset parsing and malformed calendar tests |
+| `npm run check` | PASS — 0 errors, 0 warnings, 0 hints across 110 files |
+| `npm test` | PASS — 22 files passed, 1 skipped; **404 tests passed, 10 pre-existing skipped**; no new skips |
+| `npm run build` | PASS — production server build completed and the evidence server was restarted from that exact build |
+| `python3 scripts/check-docs.py` | PASS — required files, links/assets/env/golden validation |
+| Resilience matrix | PASS — **11/11** captures: HTTP 429/503, malformed HTTP-200 JSON, partial Today/Health failures, valid-neighbor preservation, generation-fenced retry success with known zero, delayed-older response rejected after a newer date, no stale substitution, axe-core scan, reduced-motion emulation, and Chromium 200%-zoom layout equivalence |
+| Normalization matrix | PASS — **12/12** captures on the final build: one tab stop per chart, arrow/Home/End point navigation, exact announcements, visible focus, pointer parity, exact civil-date tables, sparse totals and multi-session sleep states |
+| UX matrix | PASS — **40/40** captures on the final build: empty/conflict/zero+missing/one-point/sparse states × 320/360/390/1440 × light/dark |
+| Correctness capture matrix | PASS — **48/48** captures on the final build: Today/Sleep/Health × 320/390/768/1440 × light/dark × English/Russian |
+| Lighthouse final checkpoint | PASS — Health mobile performance 99/accessibility 100/best-practices 96/SEO 100; Today desktop performance 79/accessibility 100/best-practices 96/SEO 100 |
+| Browser availability | Chromium PASS; Firefox and WebKit BLOCKED because neither executable nor a Playwright browser cache is installed on this validation VM |
+| Live network/upstream/credentials | Not used |
+
+The resilience harness is reproducible against a production build with:
+
+```bash
+CANVAS_RESILIENCE=1 \
+DASHBOARD_URL=http://127.0.0.1:4333 \
+CHROME_CDP=http://127.0.0.1:29229 \
+SCREENSHOT_DIR=/tmp/googlehealth-resilience \
+CAPTURE_CONCURRENCY=5 \
+node scripts/capture-dashboard-screenshots.mjs
+```
+
+The 200% check uses Chromium layout-equivalent emulation (`1440px` at zoom 2 represented as a `720 CSS px` layout viewport); it verifies responsive wrapping, horizontal-overflow absence, touch-sized retry controls and low layout shift rather than claiming pixel-identical browser-chrome zoom. Machine-readable assertions are in `docs/assets/dashboard-resilience-matrix.json`; selected captures are listed below. Axe-core 4.11.1 was injected into each resilience capture and reported zero violations.
+
 ## Lighthouse
 
 Final valid runs used explicit matching emulation flags: mobile routes used `--form-factor=mobile --screenEmulation.mobile`; desktop used `--form-factor=desktop --screenEmulation.mobile=false`, fixing the earlier CLI emulation mismatch rather than hiding it.
@@ -188,6 +220,9 @@ The deliberate `Cache-Control: no-store` policy limits back/forward-cache eligib
 | UX matrix machine-readable evidence | `docs/assets/dashboard-ux-matrix.json` |
 | UX empty/conflict/zero states | `docs/assets/dashboard-ux-empty-320-light.png`, `docs/assets/dashboard-ux-conflict-390-light.png`, `docs/assets/dashboard-ux-zero-missing-390-light.png` |
 | UX one-point/sparse calendar states | `docs/assets/dashboard-ux-one-point-320-dark.png`, `docs/assets/dashboard-ux-sparse-multi-390-dark.png`, `docs/assets/dashboard-ux-sparse-multi-1440-light.png` |
+| Resilience matrix machine-readable evidence | `docs/assets/dashboard-resilience-matrix.json` |
+| Resilience partial-error and retry states | `docs/assets/dashboard-resilience-partial-today-320.png`, `docs/assets/dashboard-resilience-partial-health-320.png`, `docs/assets/dashboard-resilience-partial-health-390-ru-dark.png`, `docs/assets/dashboard-resilience-retry-health-390-ru-dark.png` |
+| Resilience stale-race and 200% zoom states | `docs/assets/dashboard-resilience-stale-race-768.png`, `docs/assets/dashboard-resilience-zoom200.png` |
 | Normalization matrix machine-readable evidence | `docs/assets/dashboard-normalization-matrix.json` |
 | Normalization Today/Fitness/Sleep states | `docs/assets/dashboard-normalization-today-320-light.png`, `docs/assets/dashboard-normalization-fitness-320-light.png`, `docs/assets/dashboard-normalization-sleep-1440-light.png`, `docs/assets/dashboard-normalization-sleep-320-dark.png` |
 | Silent walkthrough (27.0 s, 245 KiB) | `docs/assets/health-canvas-walkthrough.mp4` |
