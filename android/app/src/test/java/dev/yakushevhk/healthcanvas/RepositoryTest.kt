@@ -82,6 +82,18 @@ class RepositoryTest {
     }
 
     @Test
+    fun laterMalformedBytesDoNotOverwritePreviouslyValidCachedFixture() = runTest {
+        var source = raw.toByteArray(Charsets.UTF_8)
+        val repository = SyntheticFixtureRepository({ source.inputStream() }, latencyMillis = 0)
+        val first = repository.load(FixtureMode.NORMAL)
+        assertTrue(first is LoadResult.Success)
+        source = source.copyOf().also { it[10] = 0xFF.toByte() }
+        val second = repository.load(FixtureMode.NORMAL)
+        assertTrue(second is LoadResult.Success)
+        assertTrue((second as LoadResult.Success).fixture.synthetic)
+    }
+
+    @Test
     fun emptyModeReturnsEmptyDaysAsARecoverableFixtureState() = runTest {
         val result = repository().load(FixtureMode.EMPTY)
         assertTrue(result is LoadResult.Success)

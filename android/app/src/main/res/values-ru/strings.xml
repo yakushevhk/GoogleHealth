@@ -151,4 +151,11 @@
     <string name="missing_day">День отсутствует</string>
     <string name="source_time_note">Время использует корректное записанное смещение UTC источника; при его отсутствии — часовой пояс устройства. Некорректное смещение никогда не используется для вывода времени.</string>
     <string name="settings_error">Настройки не удалось сохранить локально; видимый выбор может не восстановиться.</string>
+    <string name="settings_retry">Повторить сохранение настроек</string>
+    <string name="comparison_title">Сравнение за 2/7/30 дней</string>
+    <string name="comparison_subtitle">Среднее на измеренный день. Пропуски и отсутствующие дни не считаются нулём; без интерпретации здоровья.</string>
+    <string name="comparison_two_days">2 дня</string>
+    <string name="comparison_source_named">Источник: %1$s</string>
+    <string name="comparison_coverage_exact">%1$d/%2$d измерено · значений нет: %3$d · дней-пропусков: %4$d · вне покрытия: %5$d · ошибочно: %6$d</string>
+    <string name="comparison_no_measured_value">Нет измеренного значения</string>
 </resources>

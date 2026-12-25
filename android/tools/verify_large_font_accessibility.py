@@ -25,6 +25,9 @@ LOCALES = {
         "today_ready": "Recorded data", "show_exact": "Show exact values", "month": "Month",
         "hypnogram_summary": "sleep stage entries have positive timed intervals",
         "source_note": "never used for inference",
+        "comparison_title": "2/7/30-day comparison",
+        "comparison_coverage": "absent values",
+        "comparison_source": "Source:",
         "stages": ["Light", "Deep", "REM", "Awake"],
     },
     "ru": {
@@ -34,6 +37,9 @@ LOCALES = {
         "today_ready": "Записанные данные", "show_exact": "Показать точные значения", "month": "Месяц",
         "hypnogram_summary": "этапов сна",
         "source_note": "никогда не используется",
+        "comparison_title": "Сравнение за 2/7/30 дней",
+        "comparison_coverage": "значений нет",
+        "comparison_source": "Источник:",
         "stages": ["Лёгкий", "Глубокий", "БДГ", "Бодрствование"],
     },
 }
@@ -274,6 +280,32 @@ def verify_case(width_dp, locale, theme, outdir):
     portrait = analyze_portrait(width_px, height_px, density, strings)
     result["checks"].update(portrait)
 
+    comparison_title_seen = False
+    comparison_sources = set()
+    comparison_coverage_rows = set()
+    comparison_capture_written = False
+    for scroll_index in range(12):
+        root = parse_xml()
+        if root is not None:
+            for node in app_nodes(root):
+                text = node.attrib.get("text", "")
+                if text == strings["comparison_title"]:
+                    comparison_title_seen = True
+                if text.startswith(strings["comparison_source"]):
+                    comparison_sources.add(text)
+                if strings["comparison_coverage"] in text:
+                    comparison_coverage_rows.add(text)
+        if comparison_coverage_rows and not comparison_capture_written:
+            run(f"adb exec-out screencap -p > '{outdir / (stem + '-comparison.png')}'")
+            comparison_capture_written = True
+        if comparison_title_seen and len(comparison_coverage_rows) >= 3 and comparison_sources:
+            break
+        scroll_up(width_px, height_px)
+    result["checks"]["comparison_title_seen"] = comparison_title_seen
+    result["checks"]["comparison_sources_seen"] = len(comparison_sources)
+    result["checks"]["comparison_coverage_rows_seen"] = len(comparison_coverage_rows)
+    result["checks"]["comparison_capture_written"] = comparison_capture_written
+
     info_opened = tap_desc(strings["about"])
     info_copy = wait_text(strings["details"], timeout=4) if info_opened else False
     if info_copy:
@@ -394,9 +426,13 @@ def evaluate(result):
         failures.append("portrait horizontal overflow")
     if checks.get("landscape_overflow_nodes", 99) != 0:
         failures.append("landscape horizontal overflow")
-    for key in ("compact_badge_visible", "info_disclosure", "hypnogram_compact_summary", "exact_values_expanded", "source_note_reached", "rotation_reached_landscape", "rotation_keeps_sleep", "all_tabs_landscape"):
+    for key in ("compact_badge_visible", "info_disclosure", "hypnogram_compact_summary", "exact_values_expanded", "source_note_reached", "rotation_reached_landscape", "rotation_keeps_sleep", "all_tabs_landscape", "comparison_title_seen", "comparison_capture_written"):
         if checks.get(key) is not True:
             failures.append(f"{key} false")
+    if checks.get("comparison_sources_seen", 0) < 1:
+        failures.append("comparison source missing")
+    if checks.get("comparison_coverage_rows_seen", 0) < 3:
+        failures.append(f"comparison coverage rows {checks.get('comparison_coverage_rows_seen')}/3")
     if checks.get("compact_nav_visual_text_nodes", 99) != 0:
         failures.append("compact navigation unexpectedly rendered clipped visual text labels")
     if checks.get("fitness_month_ranges_seen", 0) < 4:

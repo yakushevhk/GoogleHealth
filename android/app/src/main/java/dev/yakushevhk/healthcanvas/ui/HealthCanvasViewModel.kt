@@ -22,6 +22,7 @@ import dev.yakushevhk.healthcanvas.data.fixtureEndDate
 import dev.yakushevhk.healthcanvas.data.fixtureStartDate
 import dev.yakushevhk.healthcanvas.data.isDateWithinFixtureBounds
 import dev.yakushevhk.healthcanvas.data.rangeDays
+import dev.yakushevhk.healthcanvas.data.sanitizeFixtureErrorMessage
 import dev.yakushevhk.healthcanvas.data.selectedDay
 import dev.yakushevhk.healthcanvas.data.shiftedDateWithinFixture
 import java.time.LocalDate
@@ -115,7 +116,7 @@ class HealthCanvasViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             settingsStore.selection
                 .catch { error ->
-                    settingsErrorState.value = error.message ?: "settings read failure"
+                    settingsErrorState.value = "settings read failure"
                     emit(UserSelection())
                 }
                 .collect { persisted ->
@@ -180,9 +181,25 @@ class HealthCanvasViewModel @JvmOverloads constructor(
                 }
                 is LoadResult.Failure -> {
                     if (generation != loadGeneration || selectionState.value.fixtureMode != mode) return@launch
-                    fixtureLoadState.value = FixtureLoadState(loading = false, fixture = null, error = result.message, mode = mode)
+                    fixtureLoadState.value = FixtureLoadState(
+                        loading = false,
+                        fixture = null,
+                        error = sanitizeFixtureErrorMessage(result.message),
+                        mode = mode,
+                    )
                 }
-                LoadResult.Stale -> Unit
+                LoadResult.Stale -> {
+                    if (generation == loadGeneration && selectionState.value.fixtureMode == mode) {
+                        // A current generation must never remain in a perpetual loading state
+                        // merely because a repository returned its stale sentinel explicitly.
+                        fixtureLoadState.value = FixtureLoadState(
+                            loading = false,
+                            fixture = null,
+                            error = "stale synthetic fixture response",
+                            mode = mode,
+                        )
+                    }
+                }
             }
         }
     }
@@ -209,6 +226,12 @@ class HealthCanvasViewModel @JvmOverloads constructor(
         reload(mode)
     }
 
+    /** Explicitly retries persistence of the latest complete local selection.
+     * It does not mutate measurements or contact any network. */
+    fun retrySettingsPersistence() {
+        persistSelection()
+    }
+
     private fun update(transform: (UserSelection) -> UserSelection) {
         selectionEditVersion++
         selectionState.value = transform(selectionState.value)
@@ -225,7 +248,7 @@ class HealthCanvasViewModel @JvmOverloads constructor(
                 runCatching { settingsStore.update { selectionState.value } }
                     .onFailure {
                         if (writeVersion == settingsWriteVersion) {
-                            settingsErrorState.value = it.message ?: "settings write failure"
+                            settingsErrorState.value = "settings write failure"
                         }
                     }
                     .onSuccess {

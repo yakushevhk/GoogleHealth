@@ -4,6 +4,8 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.time.Instant
 import java.time.LocalDate
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +27,8 @@ private const val MAX_STRING_CHARS = 512
 private const val MAX_JSON_DEPTH = 4
 private const val MAX_JSON_ENTRIES = 32
 private const val MAX_JSON_ARRAY_ITEMS = 128
+private const val MAX_JSON_TOKENS = 20_000
+private const val MAX_PRE_DECODE_DEPTH = 12
 private const val MIN_SCHEMA_YEAR = 2000
 private const val MAX_SCHEMA_YEAR = 2100
 
@@ -32,15 +36,113 @@ private const val MAX_SCHEMA_YEAR = 2100
  * they never include raw fixture payloads or user data. */
 class FixtureValidationException(message: String) : IllegalArgumentException(message)
 
+private val exactSafeFixtureErrors = setOf(
+    "duplicate JSON object key",
+    "duplicate civil date in fixture",
+    "empty synthetic fixture",
+    "exercise civil date does not match containing day",
+    "exercise list exceeds limit",
+    "exercise metric value exceeds limit",
+    "exercise metrics exceed array limit",
+    "exercise metrics exceed limit",
+    "exercise metrics exceed nesting limit",
+    "exercise metrics exceed object limit",
+    "fixture base date does not match final civil date",
+    "fixture civil dates are not sorted",
+    "fixture is not synthetic",
+    "invalid civil date in fixture",
+    "invalid exercise civil date",
+    "invalid exercise duration",
+    "invalid fixture base date",
+    "invalid measurement timestamp",
+    "invalid source UTC offset",
+    "invalid source sync timestamp",
+    "invalid synthetic fixture encoding",
+    "malformed synthetic fixture JSON",
+    "malformed synthetic fixture data",
+    "negative timed measurement interval",
+    "overlapping sleep stages",
+    "sleep stage outside session bounds",
+    "sleep-stage list exceeds limit",
+    "synthetic fixture array exceeds item limit",
+    "synthetic fixture day list exceeds limit",
+    "synthetic fixture error state",
+    "synthetic fixture exceeds nesting limit",
+    "synthetic fixture exceeds size limit",
+    "synthetic fixture exceeds token budget",
+    "synthetic fixture load failure",
+    "synthetic fixture object exceeds entry limit",
+    "synthetic fixture string exceeds limit",
+    "stale synthetic fixture response",
+    "unsupported synthetic fixture schema",
+)
+
+private val fixtureValidationLabels = setOf(
+    "generated-from field",
+    "source label",
+    "paired-device label",
+    "source sync timestamp",
+    "source attribution",
+    "step count",
+    "distance",
+    "active energy",
+    "total energy",
+    "average heart rate",
+    "minimum heart rate",
+    "maximum heart rate",
+    "resting heart rate",
+    "heart-rate variability",
+    "oxygen saturation",
+    "respiratory rate",
+    "weight",
+    "sleep start timestamp",
+    "sleep end timestamp",
+    "sleep start offset",
+    "sleep end offset",
+    "sleep duration",
+    "awake duration",
+    "sleep-period duration",
+    "sleep-stage type",
+    "sleep-stage start timestamp",
+    "sleep-stage end timestamp",
+    "sleep-stage duration",
+    "exercise date",
+    "exercise type",
+    "exercise name",
+    "exercise start timestamp",
+    "exercise end timestamp",
+    "exercise start offset",
+    "exercise end offset",
+    "exercise duration",
+    "exercise metric key",
+)
+
+/** Keeps repository categories useful while making the ViewModel boundary fail
+ * closed for arbitrary future implementations whose errors might contain payloads. */
+fun sanitizeFixtureErrorMessage(message: String?): String {
+    if (message == null) return "invalid synthetic fixture"
+    if (message in exactSafeFixtureErrors) return message
+    val templated = fixtureValidationLabels.any { label ->
+        message == "invalid $label" || message == "negative $label" ||
+            message == "oversized $label" || message == "missing $label"
+    }
+    return if (templated) message else "invalid synthetic fixture"
+}
+
 object FixtureCodec {
     private val json = Json {
+        // Forward-compatible unknown-field policy: structurally valid unknown fields are
+        // ignored, while schemaVersion remains strict and duplicate keys fail closed.
         ignoreUnknownKeys = true
         explicitNulls = false
     }
 
     fun parse(raw: String): DemoFixture {
         if (raw.isBlank()) throw FixtureValidationException("empty synthetic fixture")
-        if (raw.length > MAX_FIXTURE_BYTES) throw FixtureValidationException("synthetic fixture exceeds size limit")
+        if (raw.toByteArray(Charsets.UTF_8).size > MAX_FIXTURE_BYTES) {
+            throw FixtureValidationException("synthetic fixture exceeds size limit")
+        }
+        JsonStructureScanner.scan(raw)
         val decoded = try {
             json.decodeFromString(DemoFixture.serializer(), raw)
         } catch (_: SerializationException) {
@@ -52,7 +154,24 @@ object FixtureCodec {
         return decoded
     }
 
-    fun readBounded(input: InputStream): String {
+    fun parse(bytes: ByteArray): DemoFixture {
+        if (bytes.isEmpty()) throw FixtureValidationException("empty synthetic fixture")
+        if (bytes.size > MAX_FIXTURE_BYTES) throw FixtureValidationException("synthetic fixture exceeds size limit")
+        return parse(decodeUtf8(bytes))
+    }
+
+    private fun decodeUtf8(bytes: ByteArray): String {
+        val decoder = Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+        return try {
+            decoder.decode(ByteBuffer.wrap(bytes)).toString()
+        } catch (_: Exception) {
+            throw FixtureValidationException("invalid synthetic fixture encoding")
+        }
+    }
+
+    fun readBounded(input: InputStream): ByteArray {
         input.use { stream ->
             val output = ByteArrayOutputStream()
             val buffer = ByteArray(8192)
@@ -64,7 +183,7 @@ object FixtureCodec {
                 if (total > MAX_FIXTURE_BYTES) throw FixtureValidationException("synthetic fixture exceeds size limit")
                 output.write(buffer, 0, count)
             }
-            return String(output.toByteArray(), Charsets.UTF_8)
+            return output.toByteArray()
         }
     }
 
@@ -183,11 +302,14 @@ object FixtureCodec {
     private fun validateFixture(fixture: DemoFixture) {
         if (fixture.schemaVersion != SUPPORTED_SCHEMA_VERSION) throw FixtureValidationException("unsupported synthetic fixture schema")
         if (!fixture.synthetic) throw FixtureValidationException("fixture is not synthetic")
-        validateString(fixture.generatedFrom, "generated-from field")
-        validateString(fixture.source.label, "source label")
+        validateRequiredString(fixture.generatedFrom, "generated-from field")
+        validateRequiredString(fixture.source.label, "source label")
         validateString(fixture.source.pairedDevice, "paired-device label")
         validateString(fixture.source.lastSyncTime, "source sync timestamp")
-        validateString(fixture.source.attributionNotice, "source attribution")
+        if (fixture.source.lastSyncTime != null && parseDateTimeMillis(fixture.source.lastSyncTime) == null) {
+            throw FixtureValidationException("invalid source sync timestamp")
+        }
+        validateRequiredString(fixture.source.attributionNotice, "source attribution")
         parseSchemaCivilDate(fixture.baseDate) ?: throw FixtureValidationException("invalid fixture base date")
         if (fixture.days.size > MAX_DAYS) throw FixtureValidationException("synthetic fixture day list exceeds limit")
 
@@ -334,6 +456,11 @@ object FixtureCodec {
         if ((value?.length ?: 0) > limit) throw FixtureValidationException("oversized $label")
     }
 
+    private fun validateRequiredString(value: String, label: String, limit: Int = MAX_STRING_CHARS) {
+        validateString(value, label, limit)
+        if (value.isBlank()) throw FixtureValidationException("missing $label")
+    }
+
     private fun requireNonNegative(value: Int?, label: String) {
         if (value != null && value < 0) throw FixtureValidationException("negative $label")
     }
@@ -346,6 +473,184 @@ object FixtureCodec {
         if (value != null && (value.isNaN() || value.isInfinite() || value < 0.0)) {
             throw FixtureValidationException("invalid $label")
         }
+    }
+}
+
+/** Small deterministic JSON scanner run before materializing the fixture model.
+ * It enforces byte-independent structural limits, rejects duplicate object keys
+ * and reports categories only; it never copies input payloads into errors. */
+private object JsonStructureScanner {
+    fun scan(input: String) {
+        val scanner = Scanner(input)
+        scanner.skipWhitespace()
+        scanner.readValue(1)
+        scanner.skipWhitespace()
+        if (!scanner.atEnd()) throw FixtureValidationException("malformed synthetic fixture JSON")
+    }
+
+    private class Scanner(private val input: String) {
+        private var index = 0
+        private var tokens = 0
+
+        fun atEnd(): Boolean = index >= input.length
+
+        fun skipWhitespace() {
+            while (!atEnd() && input[index] in arrayOf(' ', '\n', '\r', '\t')) index++
+        }
+
+        fun readValue(depth: Int) {
+            if (depth > MAX_PRE_DECODE_DEPTH) throw FixtureValidationException("synthetic fixture exceeds nesting limit")
+            if (atEnd()) malformed()
+            countToken()
+            when (input[index]) {
+                '{' -> readObject(depth)
+                '[' -> readArray(depth)
+                '"' -> readString()
+                't' -> readLiteral("true")
+                'f' -> readLiteral("false")
+                'n' -> readLiteral("null")
+                '-', in '0'..'9' -> readNumber()
+                else -> malformed()
+            }
+        }
+
+        private fun countToken() {
+            tokens++
+            if (tokens > MAX_JSON_TOKENS) throw FixtureValidationException("synthetic fixture exceeds token budget")
+        }
+
+        private fun readObject(depth: Int) {
+            index++
+            skipWhitespace()
+            if (!atEnd() && input[index] == '}') {
+                index++
+                return
+            }
+            val keys = mutableSetOf<String>()
+            var entries = 0
+            while (true) {
+                entries++
+                if (entries > MAX_JSON_ENTRIES) throw FixtureValidationException("synthetic fixture object exceeds entry limit")
+                if (atEnd() || input[index] != '"') malformed()
+                val key = readString()
+                countToken()
+                if (!keys.add(key)) throw FixtureValidationException("duplicate JSON object key")
+                skipWhitespace()
+                if (atEnd() || input[index] != ':') malformed()
+                index++
+                skipWhitespace()
+                readValue(depth + 1)
+                skipWhitespace()
+                if (atEnd()) malformed()
+                when (input[index]) {
+                    ',' -> {
+                        index++
+                        skipWhitespace()
+                    }
+                    '}' -> {
+                        index++
+                        return
+                    }
+                    else -> malformed()
+                }
+            }
+        }
+
+        private fun readArray(depth: Int) {
+            index++
+            skipWhitespace()
+            if (!atEnd() && input[index] == ']') {
+                index++
+                return
+            }
+            var items = 0
+            while (true) {
+                items++
+                if (items > MAX_JSON_ARRAY_ITEMS) throw FixtureValidationException("synthetic fixture array exceeds item limit")
+                readValue(depth + 1)
+                skipWhitespace()
+                if (atEnd()) malformed()
+                when (input[index]) {
+                    ',' -> {
+                        index++
+                        skipWhitespace()
+                    }
+                    ']' -> {
+                        index++
+                        return
+                    }
+                    else -> malformed()
+                }
+            }
+        }
+
+        private fun readString(): String {
+            index++
+            val value = StringBuilder()
+            while (!atEnd()) {
+                val char = input[index++]
+                when {
+                    char == '"' -> return value.toString()
+                    char == '\\' -> {
+                        if (atEnd()) malformed()
+                        val escaped = input[index++]
+                        when (escaped) {
+                            '"' -> value.append('"')
+                            '\\' -> value.append('\\')
+                            '/' -> value.append('/')
+                            'b' -> value.append('\b')
+                            'f' -> value.append('\u000C')
+                            'n' -> value.append('\n')
+                            'r' -> value.append('\r')
+                            't' -> value.append('\t')
+                            'u' -> {
+                                if (index + 4 > input.length) malformed()
+                                val hex = input.substring(index, index + 4)
+                                if (!hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) malformed()
+                                value.append(hex.toInt(16).toChar())
+                                index += 4
+                            }
+                            else -> malformed()
+                        }
+                    }
+                    char < '\u0020' -> malformed()
+                    else -> value.append(char)
+                }
+                if (value.length > MAX_STRING_CHARS) throw FixtureValidationException("synthetic fixture string exceeds limit")
+            }
+            malformed()
+        }
+
+        private fun readLiteral(literal: String) {
+            if (!input.startsWith(literal, index)) malformed()
+            index += literal.length
+        }
+
+        private fun readNumber() {
+            if (!atEnd() && input[index] == '-') index++
+            if (atEnd()) malformed()
+            when (input[index]) {
+                '0' -> index++
+                in '1'..'9' -> {
+                    index++
+                    while (!atEnd() && input[index].isDigit()) index++
+                }
+                else -> malformed()
+            }
+            if (!atEnd() && input[index] == '.') {
+                index++
+                if (atEnd() || !input[index].isDigit()) malformed()
+                while (!atEnd() && input[index].isDigit()) index++
+            }
+            if (!atEnd() && (input[index] == 'e' || input[index] == 'E')) {
+                index++
+                if (!atEnd() && (input[index] == '+' || input[index] == '-')) index++
+                if (atEnd() || !input[index].isDigit()) malformed()
+                while (!atEnd() && input[index].isDigit()) index++
+            }
+        }
+
+        private fun malformed(): Nothing = throw FixtureValidationException("malformed synthetic fixture JSON")
     }
 }
 

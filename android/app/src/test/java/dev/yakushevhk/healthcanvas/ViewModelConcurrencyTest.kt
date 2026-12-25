@@ -46,14 +46,15 @@ class ViewModelConcurrencyTest {
         val requests = mutableListOf<FixtureMode>()
         var delays = mapOf<FixtureMode, Long>()
         var failing = setOf<FixtureMode>()
+        var staleModes = setOf<FixtureMode>()
 
         override suspend fun load(mode: FixtureMode): LoadResult {
             requests += mode
             delay(delays[mode] ?: 0L)
-            return if (mode in failing) {
-                LoadResult.Failure("deterministic fake failure")
-            } else {
-                LoadResult.Success(FixtureCodec.transform(fixture, mode))
+            return when {
+                mode in staleModes -> LoadResult.Stale
+                mode in failing -> LoadResult.Failure("deterministic fake failure with synthetic payload marker")
+                else -> LoadResult.Success(FixtureCodec.transform(fixture, mode))
             }
         }
     }
@@ -173,7 +174,7 @@ class ViewModelConcurrencyTest {
             harness.repository.failing = setOf(FixtureMode.ERROR)
             harness.viewModel.selectFixtureMode(FixtureMode.ERROR)
             settle()
-            assertEquals("deterministic fake failure", harness.states.last().error)
+            assertEquals("invalid synthetic fixture", harness.states.last().error)
             assertNull(harness.states.last().fixture)
             assertTrue(!harness.states.last().loading)
 
@@ -181,6 +182,60 @@ class ViewModelConcurrencyTest {
             settle()
             assertNull(harness.states.last().error)
             assertTrue(harness.states.last().fixture?.days?.isNotEmpty() == true)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun currentStaleResponseIsExplicitErrorNotPerpetualLoadingAndCanRecover() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val harness = harness()
+            settle()
+            harness.repository.staleModes = setOf(FixtureMode.EMPTY)
+            harness.viewModel.selectFixtureMode(FixtureMode.EMPTY)
+            settle()
+
+            val stale = harness.states.last()
+            assertTrue(!stale.loading)
+            assertEquals("stale synthetic fixture response", stale.error)
+            assertNull(stale.fixture)
+
+            harness.repository.staleModes = emptySet()
+            harness.viewModel.selectFixtureMode(FixtureMode.NORMAL)
+            settle()
+            assertNull(harness.states.last().error)
+            assertTrue(harness.states.last().fixture?.days?.isNotEmpty() == true)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun explicitSettingsRetryPersistsLatestSnapshotAndClearsOnlyAfterSuccess() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val harness = harness()
+            settle()
+            harness.store.failure = IllegalStateException("deterministic write failure with local path")
+            harness.viewModel.selectTheme(ThemeMode.DARK)
+            settle()
+            assertEquals("settings write failure", harness.states.last().settingsError)
+            val writesAfterFailure = harness.store.writes.size
+
+            harness.viewModel.retrySettingsPersistence()
+            settle()
+            assertEquals("settings write failure", harness.states.last().settingsError)
+            assertTrue(harness.store.writes.size > writesAfterFailure)
+
+            harness.store.failure = null
+            harness.viewModel.retrySettingsPersistence()
+            settle()
+            assertNull(harness.states.last().settingsError)
+            assertEquals(ThemeMode.DARK, harness.store.writes.last().theme)
         } finally {
             Dispatchers.resetMain()
         }
@@ -230,7 +285,7 @@ class ViewModelConcurrencyTest {
             harness.store.failure = IllegalStateException("deterministic write failure")
             harness.viewModel.selectTheme(ThemeMode.DARK)
             settle()
-            assertEquals("deterministic write failure", harness.states.last().settingsError)
+            assertEquals("settings write failure", harness.states.last().settingsError)
             assertEquals(ThemeMode.DARK, harness.states.last().theme)
 
             harness.store.failure = null

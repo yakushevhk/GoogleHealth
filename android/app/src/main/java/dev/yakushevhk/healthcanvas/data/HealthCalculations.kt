@@ -27,6 +27,19 @@ data class DoubleAggregate(val total: Double?, val presentCount: Int, val missin
     val partial: Boolean get() = presentCount > 0 && (missingCount + invalidCount) > 0
 }
 
+enum class ComparisonMetric { STEPS, SLEEP_DURATION, RESTING_HR }
+
+data class RangeComparison(
+    val windowDays: Int,
+    val average: Double?,
+    val measuredCount: Int,
+    val missingValueCount: Int,
+    val missingDayCount: Int,
+    val outsideCoverageCount: Int,
+    val invalidCount: Int,
+    val totalDayCount: Int,
+)
+
 fun selectedDay(fixture: DemoFixture, date: String): DemoDay? = fixture.days.firstOrNull { it.date == date }
 
 fun fixtureStartDate(fixture: DemoFixture): String? = fixture.days.mapNotNull { parseCivilDateOrNull(it.date) }.minOrNull()?.toString()
@@ -53,9 +66,13 @@ fun shiftedDateWithinFixture(fixture: DemoFixture?, currentDate: String, days: L
  * Returns the full inclusive civil calendar axis. Days absent from the fixture
  * remain explicit placeholders instead of being compressed away or converted to zero.
  */
-fun rangeDays(fixture: DemoFixture, endDate: String, range: RangeDays): List<DemoDay> {
+fun rangeDays(fixture: DemoFixture, endDate: String, range: RangeDays): List<DemoDay> =
+    inclusiveCalendarDays(fixture, endDate, range.days)
+
+fun inclusiveCalendarDays(fixture: DemoFixture, endDate: String, dayCount: Int): List<DemoDay> {
+    if (dayCount <= 0) return emptyList()
     val end = parseCivilDateOrNull(endDate) ?: return emptyList()
-    val rangeStart = end.minusDays((range.days - 1).toLong())
+    val rangeStart = end.minusDays((dayCount - 1).toLong())
     val coverageStart = fixtureStartDate(fixture)?.let { parseCivilDateOrNull(it) }
     val coverageEnd = fixtureEndDate(fixture)?.let { parseCivilDateOrNull(it) }
     val byDate = fixture.days.mapNotNull { day ->
@@ -74,6 +91,55 @@ fun rangeDays(fixture: DemoFixture, endDate: String, range: RangeDays): List<Dem
             )
         }
         .toList()
+}
+
+/** Bounded average-per-measured-day comparisons ending at the selected civil date.
+ * Missing placeholders, absent values, outside coverage, invalid values and real
+ * zero measurements remain distinct; no health interpretation is attached. */
+fun metricComparisons(
+    fixture: DemoFixture,
+    endDate: String,
+    metric: ComparisonMetric,
+    windows: List<Int> = listOf(2, 7, 30),
+): List<RangeComparison> = windows.map { window ->
+    val days = inclusiveCalendarDays(fixture, endDate, window)
+    var sum = 0.0
+    var measured = 0
+    var missingValues = 0
+    var missingDays = 0
+    var outside = 0
+    var invalid = 0
+    days.forEach { day ->
+        when (day.presence) {
+            DayPresence.OUTSIDE_COVERAGE -> outside++
+            DayPresence.MISSING_DAY -> missingDays++
+            DayPresence.PRESENT -> {
+                val value = when (metric) {
+                    ComparisonMetric.STEPS -> day.steps?.toDouble()
+                    ComparisonMetric.SLEEP_DURATION -> day.sleep?.minutesAsleep?.toDouble()
+                    ComparisonMetric.RESTING_HR -> day.restingHeartRateBpm?.toDouble()
+                }
+                when {
+                    value == null -> missingValues++
+                    !value.isFinite() || value < 0.0 || !(sum + value).isFinite() -> invalid++
+                    else -> {
+                        sum += value
+                        measured++
+                    }
+                }
+            }
+        }
+    }
+    RangeComparison(
+        windowDays = window,
+        average = if (measured > 0) sum / measured else null,
+        measuredCount = measured,
+        missingValueCount = missingValues,
+        missingDayCount = missingDays,
+        outsideCoverageCount = outside,
+        invalidCount = invalid,
+        totalDayCount = days.size,
+    )
 }
 
 fun stepsSeries(days: List<DemoDay>): List<SeriesPoint> = days.map {
