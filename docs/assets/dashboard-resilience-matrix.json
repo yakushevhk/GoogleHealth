@@ -1,6 +1,6 @@
 {
-  "passed": 12,
-  "total": 12,
+  "passed": 17,
+  "total": 17,
   "results": [
     {
       "file": "resilience-partial-health-320-light-en.png",
@@ -49,6 +49,19 @@
           "Dec 25Metric request failed",
           "Dec 26Metric request failed"
         ],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "fitnessDistance": "",
+        "fitnessEnergy": "",
+        "fitnessSource": "",
+        "fitnessWorkoutText": "",
+        "fitnessRecap": "",
+        "fitnessExerciseRetryVisible": false,
+        "fitnessStepRetryVisible": false,
+        "fitnessStepPointCount": 0,
+        "fitnessStepChartText": "",
+        "fitnessStepTableRows": [],
+        "fitnessErrorVisible": false,
         "stepSparkline": "",
         "stepPointCount": 0,
         "stepSparklineAria": "",
@@ -114,6 +127,19 @@
           "25 дек.Запрос показателя не удался",
           "26 дек.Запрос показателя не удался"
         ],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "fitnessDistance": "",
+        "fitnessEnergy": "",
+        "fitnessSource": "",
+        "fitnessWorkoutText": "",
+        "fitnessRecap": "",
+        "fitnessExerciseRetryVisible": false,
+        "fitnessStepRetryVisible": false,
+        "fitnessStepPointCount": 0,
+        "fitnessStepChartText": "",
+        "fitnessStepTableRows": [],
+        "fitnessErrorVisible": false,
         "stepSparkline": "",
         "stepPointCount": 0,
         "stepSparklineAria": "",
@@ -179,6 +205,19 @@
           "25 дек.Запрос показателя не удался",
           "26 дек.Запрос показателя не удался"
         ],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "fitnessDistance": "",
+        "fitnessEnergy": "",
+        "fitnessSource": "",
+        "fitnessWorkoutText": "",
+        "fitnessRecap": "",
+        "fitnessExerciseRetryVisible": false,
+        "fitnessStepRetryVisible": false,
+        "fitnessStepPointCount": 0,
+        "fitnessStepChartText": "",
+        "fitnessStepTableRows": [],
+        "fitnessErrorVisible": false,
         "stepSparkline": "",
         "stepPointCount": 0,
         "stepSparklineAria": "",
@@ -244,6 +283,19 @@
           "Dec 25Metric request failed",
           "Dec 26Metric request failed"
         ],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "fitnessDistance": "",
+        "fitnessEnergy": "",
+        "fitnessSource": "",
+        "fitnessWorkoutText": "",
+        "fitnessRecap": "",
+        "fitnessExerciseRetryVisible": false,
+        "fitnessStepRetryVisible": false,
+        "fitnessStepPointCount": 0,
+        "fitnessStepChartText": "",
+        "fitnessStepTableRows": [],
+        "fitnessErrorVisible": false,
         "stepSparkline": "",
         "stepPointCount": 0,
         "stepSparklineAria": "",
@@ -301,6 +353,19 @@
         "detailChartText": "",
         "detailChartAria": "",
         "detailRows": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "fitnessDistance": "",
+        "fitnessEnergy": "",
+        "fitnessSource": "",
+        "fitnessWorkoutText": "",
+        "fitnessRecap": "",
+        "fitnessExerciseRetryVisible": false,
+        "fitnessStepRetryVisible": false,
+        "fitnessStepPointCount": 0,
+        "fitnessStepChartText": "",
+        "fitnessStepTableRows": [],
+        "fitnessErrorVisible": false,
         "stepSparkline": "",
         "stepPointCount": 7,
         "stepSparklineAria": "7 measurements, unit steps. Use arrow keys, Home and End to inspect exact values.",
@@ -358,6 +423,19 @@
         "detailChartText": "",
         "detailChartAria": "",
         "detailRows": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "fitnessDistance": "",
+        "fitnessEnergy": "",
+        "fitnessSource": "",
+        "fitnessWorkoutText": "",
+        "fitnessRecap": "",
+        "fitnessExerciseRetryVisible": false,
+        "fitnessStepRetryVisible": false,
+        "fitnessStepPointCount": 0,
+        "fitnessStepChartText": "",
+        "fitnessStepTableRows": [],
+        "fitnessErrorVisible": false,
         "stepSparkline": "",
         "stepPointCount": 7,
         "stepSparklineAria": "7 измерений, единица шагов. Используйте стрелки, Home и End для просмотра точных значений.",
@@ -415,6 +493,19 @@
         "detailChartText": "",
         "detailChartAria": "",
         "detailRows": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "fitnessDistance": "",
+        "fitnessEnergy": "",
+        "fitnessSource": "",
+        "fitnessWorkoutText": "",
+        "fitnessRecap": "",
+        "fitnessExerciseRetryVisible": false,
+        "fitnessStepRetryVisible": false,
+        "fitnessStepPointCount": 0,
+        "fitnessStepChartText": "",
+        "fitnessStepTableRows": [],
+        "fitnessErrorVisible": false,
         "stepSparkline": "",
         "stepPointCount": 7,
         "stepSparklineAria": "7 measurements, unit steps. Use arrow keys, Home and End to inspect exact values.",
@@ -455,7 +546,11 @@
             }
           ],
           "todayRecap": "DateDec 26 (2026-12-26)Selected-day summarySelected-day summary request failed; retry is availableStep historyrequest completedStepsNo dataDistanceNo dataSleepNo dataWorkoutsSelected-day summary request failed; retry is availableData freshnessGoogle Health API · synced 8 min agoTime zoneTimes are shown in the browser local time zone; source UTC offsets remain visible in raw data.PrivacyDashboard data stays in this local deployment; demo screenshots use synthetic data.",
-          "healthRecap": ""
+          "healthRecap": "",
+          "fitnessCount": "",
+          "fitnessWorkoutText": "",
+          "fitnessExerciseRetryVisible": false,
+          "fitnessStepRetryVisible": false
         },
         "raceNewDate": ""
       },
@@ -501,6 +596,19 @@
         "detailChartText": "",
         "detailChartAria": "",
         "detailRows": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "fitnessDistance": "",
+        "fitnessEnergy": "",
+        "fitnessSource": "",
+        "fitnessWorkoutText": "",
+        "fitnessRecap": "",
+        "fitnessExerciseRetryVisible": false,
+        "fitnessStepRetryVisible": false,
+        "fitnessStepPointCount": 0,
+        "fitnessStepChartText": "",
+        "fitnessStepTableRows": [],
+        "fitnessErrorVisible": false,
         "stepSparkline": "",
         "stepPointCount": 7,
         "stepSparklineAria": "7 measurements, unit steps. Use arrow keys, Home and End to inspect exact values.",
@@ -515,6 +623,400 @@
         "syncOverflow": "visible",
         "before": null,
         "raceNewDate": ""
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "resilience-partial-fitness-390-light-en.png",
+      "scenario": "partial-fitness",
+      "width": 390,
+      "theme": "light",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": {
+        "cards": [],
+        "detailStatus": "",
+        "detailChartText": "",
+        "detailChartAria": "",
+        "detailRows": [],
+        "fitnessCount": "Error",
+        "fitnessDuration": "Error",
+        "fitnessDistance": "Error",
+        "fitnessEnergy": "Error",
+        "fitnessSource": "Device sync status unavailable",
+        "fitnessWorkoutText": "Workout history request failedRetry is available; missing values remain empty rather than becoming zero.",
+        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyWorkout history request failed; retry is availableStep historyrequest completedWorkoutsErrorDuration coverageWorkout history request failed; retry is availableSelected-date stepsSelected-day summary request failedDistanceErrorEnergyErrorDevice syncDevice sync status request failedSourceDevice sync status unavailable",
+        "fitnessExerciseRetryVisible": true,
+        "fitnessStepRetryVisible": false,
+        "fitnessStepPointCount": 7,
+        "fitnessStepChartText": "15,000\n10,000\n5,000\nDec 20\nDec 26",
+        "fitnessStepTableRows": [
+          [
+            "Dec 20",
+            "8,335"
+          ],
+          [
+            "Dec 21",
+            "9,231"
+          ],
+          [
+            "Dec 22",
+            "8,011"
+          ],
+          [
+            "Dec 23",
+            "9,629"
+          ],
+          [
+            "Dec 24",
+            "10,865"
+          ],
+          [
+            "Dec 25",
+            "12,279"
+          ],
+          [
+            "Dec 26",
+            "10,401"
+          ]
+        ],
+        "fitnessErrorVisible": false,
+        "stepSparkline": "",
+        "stepPointCount": 0,
+        "stepSparklineAria": "",
+        "stepRetryVisible": false,
+        "todayRecap": "",
+        "motionTransition": "0.15s",
+        "healthRecap": "",
+        "errorVisible": false,
+        "errorText": "",
+        "syncText": "Sync status unavailable",
+        "syncWhiteSpace": "normal",
+        "syncOverflow": "visible",
+        "before": null,
+        "raceNewDate": ""
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "resilience-partial-fitness-steps-390-dark-ru.png",
+      "scenario": "partial-fitness-steps",
+      "width": 390,
+      "theme": "dark",
+      "lang": "ru",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": {
+        "cards": [],
+        "detailStatus": "",
+        "detailChartText": "",
+        "detailChartAria": "",
+        "detailRows": [],
+        "fitnessCount": "5 тренировок",
+        "fitnessDuration": "25 ч 2 мин",
+        "fitnessDistance": "42,42",
+        "fitnessEnergy": "1 633",
+        "fitnessSource": "Google Health API · синхронизировано 8 мин назад",
+        "fitnessWorkoutText": "Morning run7:23–12:41 · 26 дек.5 ч 19 мин · 5,39 km · 337 ккал оценка · 7 115 шаговIntervals7:19–13:06 · 24 дек.5 ч 48 мин · 6,88 km · 397 ккал оценка · 9 082 шаговCycling7:12–13:58 · 23 дек.6 ч 46 мин · 20,26 km · 426 ккал оценка · 26 743 шаговEvening walk18:31–20:36 · 21 дек.2 ч 5 мин · 4,05 km · 144 ккал оценка · 5 346 шаговMorning run7:11–12:15 · 20 дек.5 ч 5 мин · 5,84 km · 329 ккал оценка · 7 709 шагов",
+        "fitnessRecap": "Диапазон2026-12-20 – 2026-12-26История тренировокзапрос выполненИстория шаговЗапрос истории шагов не удался; доступен повторТренировки5 записаноПокрытие длительности5/5 измереноШаги за выбранную дату8 701 stepsДистанция42,42 kmЭнергия1 633 ккал оценкаСинхронизация устройствазапрос выполненИсточникGoogle Health API · синхронизировано 8 мин назад",
+        "fitnessExerciseRetryVisible": false,
+        "fitnessStepRetryVisible": true,
+        "fitnessStepPointCount": 0,
+        "fitnessStepChartText": "Недоступно\nЗапрос истории шагов не удался; доступен повтор",
+        "fitnessStepTableRows": [
+          [
+            "20 дек.",
+            "Запрос истории шагов не удался"
+          ],
+          [
+            "21 дек.",
+            "Запрос истории шагов не удался"
+          ],
+          [
+            "22 дек.",
+            "Запрос истории шагов не удался"
+          ],
+          [
+            "23 дек.",
+            "Запрос истории шагов не удался"
+          ],
+          [
+            "24 дек.",
+            "Запрос истории шагов не удался"
+          ],
+          [
+            "25 дек.",
+            "Запрос истории шагов не удался"
+          ],
+          [
+            "26 дек.",
+            "Запрос истории шагов не удался"
+          ]
+        ],
+        "fitnessErrorVisible": false,
+        "stepSparkline": "",
+        "stepPointCount": 0,
+        "stepSparklineAria": "",
+        "stepRetryVisible": false,
+        "todayRecap": "",
+        "motionTransition": "0.15s",
+        "healthRecap": "",
+        "errorVisible": false,
+        "errorText": "",
+        "syncText": "Watch OS 5 · синхронизировано 8 мин назад",
+        "syncWhiteSpace": "normal",
+        "syncOverflow": "visible",
+        "before": null,
+        "raceNewDate": ""
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "resilience-fitness-retry-390-light-en.png",
+      "scenario": "fitness-retry",
+      "width": 390,
+      "theme": "light",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": {
+        "cards": [],
+        "detailStatus": "",
+        "detailChartText": "",
+        "detailChartAria": "",
+        "detailRows": [],
+        "fitnessCount": "No workouts",
+        "fitnessDuration": "No data",
+        "fitnessDistance": "No data",
+        "fitnessEnergy": "No data",
+        "fitnessSource": "Google Health API · synced 8 min ago",
+        "fitnessWorkoutText": "No workoutsNo recorded exercise sessions in this range.",
+        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyrequest completedStep historyrequest completedWorkoutsZero recorded workoutsDuration coverageRecorded exercise list: zero entriesSelected-date steps0 stepsDistanceNo dataEnergyNo dataDevice syncrequest completedSourceGoogle Health API · synced 8 min ago",
+        "fitnessExerciseRetryVisible": false,
+        "fitnessStepRetryVisible": false,
+        "fitnessStepPointCount": 7,
+        "fitnessStepChartText": "15,000\n10,000\n5,000\nDec 20\nDec 26",
+        "fitnessStepTableRows": [
+          [
+            "Dec 20",
+            "8,335"
+          ],
+          [
+            "Dec 21",
+            "9,231"
+          ],
+          [
+            "Dec 22",
+            "8,011"
+          ],
+          [
+            "Dec 23",
+            "9,629"
+          ],
+          [
+            "Dec 24",
+            "10,865"
+          ],
+          [
+            "Dec 25",
+            "12,279"
+          ],
+          [
+            "Dec 26",
+            "10,401"
+          ]
+        ],
+        "fitnessErrorVisible": false,
+        "stepSparkline": "",
+        "stepPointCount": 0,
+        "stepSparklineAria": "",
+        "stepRetryVisible": false,
+        "todayRecap": "",
+        "motionTransition": "0.15s",
+        "healthRecap": "",
+        "errorVisible": false,
+        "errorText": "",
+        "syncText": "Watch OS 5 · synced 8 min ago",
+        "syncWhiteSpace": "normal",
+        "syncOverflow": "visible",
+        "before": {
+          "cards": [],
+          "todayRecap": "",
+          "healthRecap": "",
+          "fitnessCount": "Error",
+          "fitnessWorkoutText": "Workout history request failedRetry is available; missing values remain empty rather than becoming zero.",
+          "fitnessExerciseRetryVisible": true,
+          "fitnessStepRetryVisible": false
+        },
+        "raceNewDate": ""
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "resilience-fitness-step-retry-390-light-en.png",
+      "scenario": "fitness-step-retry",
+      "width": 390,
+      "theme": "light",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": {
+        "cards": [],
+        "detailStatus": "",
+        "detailChartText": "",
+        "detailChartAria": "",
+        "detailRows": [],
+        "fitnessCount": "5 workouts",
+        "fitnessDuration": "25 h 2 min",
+        "fitnessDistance": "42.42",
+        "fitnessEnergy": "1,633",
+        "fitnessSource": "Google Health API · synced 8 min ago",
+        "fitnessWorkoutText": "Morning run7:23 AM–12:41 PM · Dec 265 h 19 min · 5.39 km · 337 kcal estimated · 7,115 stepsIntervals7:19 AM–1:06 PM · Dec 245 h 48 min · 6.88 km · 397 kcal estimated · 9,082 stepsCycling7:12 AM–1:58 PM · Dec 236 h 46 min · 20.26 km · 426 kcal estimated · 26,743 stepsEvening walk6:31 PM–8:36 PM · Dec 212 h 5 min · 4.05 km · 144 kcal estimated · 5,346 stepsMorning run7:11 AM–12:15 PM · Dec 205 h 5 min · 5.84 km · 329 kcal estimated · 7,709 steps",
+        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyrequest completedStep historyrequest completedWorkouts5 recordedDuration coverage5/5 measuredSelected-date steps8,701 stepsDistance42.42 kmEnergy1,633 kcal estimatedDevice syncrequest completedSourceGoogle Health API · synced 8 min ago",
+        "fitnessExerciseRetryVisible": false,
+        "fitnessStepRetryVisible": false,
+        "fitnessStepPointCount": 1,
+        "fitnessStepChartText": "2\n1\n0\nDec 20\nDec 26",
+        "fitnessStepTableRows": [
+          [
+            "Dec 20",
+            "No data"
+          ],
+          [
+            "Dec 21",
+            "No data"
+          ],
+          [
+            "Dec 22",
+            "No data"
+          ],
+          [
+            "Dec 23",
+            "No data"
+          ],
+          [
+            "Dec 24",
+            "No data"
+          ],
+          [
+            "Dec 25",
+            "No data"
+          ],
+          [
+            "Dec 26",
+            "0"
+          ]
+        ],
+        "fitnessErrorVisible": false,
+        "stepSparkline": "",
+        "stepPointCount": 0,
+        "stepSparklineAria": "",
+        "stepRetryVisible": false,
+        "todayRecap": "",
+        "motionTransition": "0.15s",
+        "healthRecap": "",
+        "errorVisible": false,
+        "errorText": "",
+        "syncText": "Watch OS 5 · synced 8 min ago",
+        "syncWhiteSpace": "normal",
+        "syncOverflow": "visible",
+        "before": {
+          "cards": [],
+          "todayRecap": "",
+          "healthRecap": "",
+          "fitnessCount": "5 workouts",
+          "fitnessWorkoutText": "Morning run7:23 AM–12:41 PM · Dec 265 h 19 min · 5.39 km · 337 kcal estimated · 7,115 stepsIntervals7:19 AM–1:06 PM · Dec 245 h 48 min · 6.88 km · 397 kcal estimated · 9,082 stepsCycling7:12 AM–1:58 PM · Dec 236 h 46 min · 20.26 km · 426 kcal estimated · 26,743 stepsEvening walk6:31 PM–8:36 PM · Dec 212 h 5 min · 4.05 km · 144 kcal estimated · 5,346 stepsMorning run7:11 AM–12:15 PM · Dec 205 h 5 min · 5.84 km · 329 kcal estimated · 7,709 steps",
+          "fitnessExerciseRetryVisible": false,
+          "fitnessStepRetryVisible": true
+        },
+        "raceNewDate": ""
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "resilience-fitness-stale-race-1440-light-en.png",
+      "scenario": "fitness-stale-race",
+      "width": 1440,
+      "theme": "light",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": {
+        "cards": [],
+        "detailStatus": "",
+        "detailChartText": "",
+        "detailChartAria": "",
+        "detailRows": [],
+        "fitnessCount": "5 workouts",
+        "fitnessDuration": "25 h 2 min",
+        "fitnessDistance": "42.42",
+        "fitnessEnergy": "1,633",
+        "fitnessSource": "Google Health API · synced 8 min ago",
+        "fitnessWorkoutText": "Morning run7:23 AM–12:41 PM · Dec 265 h 19 min · 5.39 km · 337 kcal estimated · 7,115 stepsIntervals7:19 AM–1:06 PM · Dec 245 h 48 min · 6.88 km · 397 kcal estimated · 9,082 stepsCycling7:12 AM–1:58 PM · Dec 236 h 46 min · 20.26 km · 426 kcal estimated · 26,743 stepsEvening walk6:31 PM–8:36 PM · Dec 212 h 5 min · 4.05 km · 144 kcal estimated · 5,346 stepsMorning run7:11 AM–12:15 PM · Dec 205 h 5 min · 5.84 km · 329 kcal estimated · 7,709 steps",
+        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyrequest completedStep historyrequest completedWorkouts5 recordedDuration coverage5/5 measuredSelected-date steps8,701 stepsDistance42.42 kmEnergy1,633 kcal estimatedDevice syncrequest completedSourceGoogle Health API · synced 8 min ago",
+        "fitnessExerciseRetryVisible": false,
+        "fitnessStepRetryVisible": false,
+        "fitnessStepPointCount": 7,
+        "fitnessStepChartText": "15,000\n10,000\n5,000\nDec 20\nDec 26",
+        "fitnessStepTableRows": [
+          [
+            "Dec 20",
+            "8,335"
+          ],
+          [
+            "Dec 21",
+            "9,231"
+          ],
+          [
+            "Dec 22",
+            "8,011"
+          ],
+          [
+            "Dec 23",
+            "9,629"
+          ],
+          [
+            "Dec 24",
+            "10,865"
+          ],
+          [
+            "Dec 25",
+            "12,279"
+          ],
+          [
+            "Dec 26",
+            "10,401"
+          ]
+        ],
+        "fitnessErrorVisible": false,
+        "stepSparkline": "",
+        "stepPointCount": 0,
+        "stepSparklineAria": "",
+        "stepRetryVisible": false,
+        "todayRecap": "",
+        "motionTransition": "0.15s",
+        "healthRecap": "",
+        "errorVisible": false,
+        "errorText": "",
+        "syncText": "Watch OS 5 · synced 8 min ago",
+        "syncWhiteSpace": "nowrap",
+        "syncOverflow": "hidden",
+        "before": {
+          "cards": [],
+          "todayRecap": "",
+          "healthRecap": "",
+          "fitnessCount": "5 workouts",
+          "fitnessWorkoutText": "Morning run7:19 AM–12:05 PM · Dec 244 h 47 min · 6.24 km · 327 kcal estimated · 8,237 stepsIntervals7:11 AM–1:28 PM · Dec 226 h 17 min · 5.96 km · 370 kcal estimated · 7,867 stepsCycling7:31 AM–2:00 PM · Dec 216 h 29 min · 17.74 km · 447 kcal estimated · 23,417 stepsEvening walk6:22 PM–8:38 PM · Dec 192 h 17 min · 3.72 km · 119 kcal estimated · 4,910 stepsMorning run7:20 AM–12:44 PM · Dec 185 h 25 min · 5.88 km · 322 kcal estimated · 7,762 steps",
+          "fitnessExerciseRetryVisible": false,
+          "fitnessStepRetryVisible": true
+        },
+        "raceNewDate": "2026-12-26"
       },
       "axeViolations": [],
       "failures": []
@@ -566,6 +1068,19 @@
           "25 дек.Нет данных",
           "26 дек.0"
         ],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "fitnessDistance": "",
+        "fitnessEnergy": "",
+        "fitnessSource": "",
+        "fitnessWorkoutText": "",
+        "fitnessRecap": "",
+        "fitnessExerciseRetryVisible": false,
+        "fitnessStepRetryVisible": false,
+        "fitnessStepPointCount": 0,
+        "fitnessStepChartText": "",
+        "fitnessStepTableRows": [],
+        "fitnessErrorVisible": false,
         "stepSparkline": "",
         "stepPointCount": 0,
         "stepSparklineAria": "",
@@ -606,7 +1121,11 @@
             }
           ],
           "todayRecap": "",
-          "healthRecap": "Диапазон2026-12-26 backwards 7 daysПоказатели с данными3 of 4Показатели недоступны1 запрос не выполненИсточникGoogle Health API · синхронизировано 8 мин назадКонфиденциальностьПоказатели остаются в этом развёртывании; демонстрационные данные синтетические."
+          "healthRecap": "Диапазон2026-12-26 backwards 7 daysПоказатели с данными3 of 4Показатели недоступны1 запрос не выполненИсточникGoogle Health API · синхронизировано 8 мин назадКонфиденциальностьПоказатели остаются в этом развёртывании; демонстрационные данные синтетические.",
+          "fitnessCount": "",
+          "fitnessWorkoutText": "",
+          "fitnessExerciseRetryVisible": false,
+          "fitnessStepRetryVisible": false
         },
         "raceNewDate": ""
       },
@@ -652,6 +1171,19 @@
         "detailChartText": "",
         "detailChartAria": "",
         "detailRows": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "fitnessDistance": "",
+        "fitnessEnergy": "",
+        "fitnessSource": "",
+        "fitnessWorkoutText": "",
+        "fitnessRecap": "",
+        "fitnessExerciseRetryVisible": false,
+        "fitnessStepRetryVisible": false,
+        "fitnessStepPointCount": 0,
+        "fitnessStepChartText": "",
+        "fitnessStepTableRows": [],
+        "fitnessErrorVisible": false,
         "stepSparkline": "",
         "stepPointCount": 7,
         "stepSparklineAria": "7 measurements, unit steps. Use arrow keys, Home and End to inspect exact values.",
@@ -717,6 +1249,19 @@
           "Dec 25Metric request failed",
           "Dec 26Metric request failed"
         ],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "fitnessDistance": "",
+        "fitnessEnergy": "",
+        "fitnessSource": "",
+        "fitnessWorkoutText": "",
+        "fitnessRecap": "",
+        "fitnessExerciseRetryVisible": false,
+        "fitnessStepRetryVisible": false,
+        "fitnessStepPointCount": 0,
+        "fitnessStepChartText": "",
+        "fitnessStepTableRows": [],
+        "fitnessErrorVisible": false,
         "stepSparkline": "",
         "stepPointCount": 0,
         "stepSparklineAria": "",
@@ -782,6 +1327,19 @@
           "Dec 25Metric request failed",
           "Dec 26Metric request failed"
         ],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "fitnessDistance": "",
+        "fitnessEnergy": "",
+        "fitnessSource": "",
+        "fitnessWorkoutText": "",
+        "fitnessRecap": "",
+        "fitnessExerciseRetryVisible": false,
+        "fitnessStepRetryVisible": false,
+        "fitnessStepPointCount": 0,
+        "fitnessStepChartText": "",
+        "fitnessStepTableRows": [],
+        "fitnessErrorVisible": false,
         "stepSparkline": "",
         "stepPointCount": 0,
         "stepSparklineAria": "",

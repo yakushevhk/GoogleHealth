@@ -24,7 +24,7 @@ import {
   updateSyncStatus,
   type SleepHistorySession,
 } from './core';
-import { awakeMinutesCoverage, normalizeSleepDurationSeries, type AwakeCoverage } from './measurement-correctness';
+import { awakeMinutesCoverage, civilEpoch, normalizeSleepDurationSeries, type AwakeCoverage } from './measurement-correctness';
 
 function awakeCoverageText(coverage: AwakeCoverage): string {
   if (coverage.invalidCount > 0 && coverage.presentCount === 0) {
@@ -38,6 +38,14 @@ function awakeCoverageText(coverage: AwakeCoverage): string {
   return coverage.source === 'explicit'
     ? uiText('Explicit recorded duration', 'Явно записанная длительность')
     : `${coverage.presentCount}/${coverage.stageCount} ${uiText('stages measured', 'этапов измерено')}`;
+}
+
+function withinCivilRange(date: unknown, endDate: string, days: number): boolean {
+  if (typeof date !== 'string') return false;
+  const endEpoch = civilEpoch(endDate);
+  const epoch = civilEpoch(date);
+  if (endEpoch === null || epoch === null) return false;
+  return epoch >= endEpoch - (days - 1) * 86_400_000 && epoch <= endEpoch;
 }
 
 function setFact(selector: string, value: string): void {
@@ -62,7 +70,7 @@ export function initSleepPage(): void {
       const rawSessions = Array.isArray(sleepHistory.sessions) ? sleepHistory.sessions as SleepHistorySession[] : [];
       const sessionTime = (session: SleepHistorySession): number => parseQualifiedInstant(session.end) ?? parseQualifiedInstant(session.start) ?? 0;
       const sessions = rawSessions
-        .filter((session) => typeof session === 'object' && session !== null)
+        .filter((session) => typeof session === 'object' && session !== null && withinCivilRange(session.date, endDate, days))
         .slice()
         .sort((a, b) => sessionTime(a) - sessionTime(b));
       const durationCoverage = normalizeSleepDurationSeries(sleepHistory.sessions, days, endDate);

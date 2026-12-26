@@ -69,13 +69,16 @@ import ConnectionState from '@components/canvas/ConnectionState.astro';
               <h2 id="workout-list-title" data-i18n="metric.workouts">Workouts</h2>
               <p>Only sessions returned by connected sources are listed.</p>
             </div>
+            <button type="button" class="card-retry" data-exercise-history-retry aria-label="Retry" data-i18n-aria="error.retry" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M19.4 12a7.5 7.5 0 0 0-13-5.2L4 9"/><path d="M4.6 12a7.5 7.5 0 0 0 13 5.2L20 15"/></svg>
+            </button>
           </div>
           <div class="workout-list" id="workout-list">
             <div class="skeleton-line"></div>
             <div class="skeleton-line short"></div>
           </div>
         </section>
-        <TrendChart id="fitness-steps" title="Steps" titleKey="chart.steps_trend" unit="steps" domain="fitness" note="Daily totals for the selected range" />
+        <TrendChart id="fitness-steps" title="Steps" titleKey="chart.steps_trend" unit="steps" domain="fitness" note="Daily totals for the selected range" retryKey="fitness-steps" />
       </div>
 
       <details class="secondary-details">
