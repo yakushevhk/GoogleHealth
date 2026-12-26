@@ -298,6 +298,16 @@ function historyResponse(url, scenario = 'normal') {
       }
       const invalidDay = days.find((day) => !sessions.some((session) => session.date === day));
       if (invalidDay) sessions.push({ date: invalidDay, start: null, end: null, seconds: null, asleepMinutes: -1, summary: null, stages: null });
+      const outsideDate = addDays(endDay, 3);
+      sessions.push({
+        date: outsideDate,
+        start: utcIso(addDays(outsideDate, -1), 23, 0),
+        end: utcIso(outsideDate, 8, 0),
+        seconds: null,
+        asleepMinutes: -1,
+        summary: null,
+        stages: null,
+      });
       sessions.push(null);
     }
     return { type, days: days.length, startDate: startDay, endDate: endDay, sessions };
@@ -547,6 +557,33 @@ function mockApi(rawUrl, scenario = 'normal', headers = {}) {
   if (scenario === 'partial-today') {
     if (pathName === '/api/summary') return { ...syntheticHttpFailure(503), __delayMs: 1200 };
     if (pathName === '/api/devices') return malformedJson200();
+  }
+  if (scenario === 'partial-fitness') {
+    if (pathName === '/api/history' && historyType === 'exercise') return syntheticHttpFailure(503);
+    if (pathName === '/api/summary') return syntheticHttpFailure(503);
+    if (pathName === '/api/devices') return malformedJson200();
+  }
+  if (scenario === 'partial-fitness-steps' && pathName === '/api/history' && historyType === 'steps') return { type: historyType };
+  if (scenario === 'fitness-retry' && pathName === '/api/history' && historyType === 'exercise') {
+    const count = fixtureCount(fixture, 'fitness-exercise');
+    if (count === 0) return syntheticHttpFailure(429);
+    return { type: historyType, days: Number(url.searchParams.get('days') ?? 7) || 7, startDate: dateRange(day, Number(url.searchParams.get('days') ?? 7) || 7)[0], endDate: day, sessions: [] };
+  }
+  if (scenario === 'fitness-step-retry' && pathName === '/api/history' && historyType === 'steps') {
+    const count = fixtureCount(fixture, 'fitness-step-retry');
+    if (count === 0) return { type: historyType };
+    const days = dateRange(day, Number(url.searchParams.get('days') ?? 7) || 7);
+    return { type: historyType, days: days.length, startDate: days[0], endDate: day, points: days.map((date, index) => index === days.length - 1 ? { date, sum: 0 } : { date, sum: null }) };
+  }
+  if (scenario === 'fitness-retry' && pathName === '/api/summary') {
+    const body = summaryResponse(day);
+    return { ...body, steps: { countSum: '0' }, exercise: [] };
+  }
+  if (scenario === 'fitness-stale-race' && pathName === '/api/history' && historyType === 'steps') {
+    const count = fixtureCount(fixture, 'fitness-stale-steps');
+    if (count === 0) return { type: historyType };
+    const body = historyResponse(url, scenario);
+    return count === 1 ? delayedBody(body, 3200) : body;
   }
   if (scenario === 'retry-zero' && pathName === '/api/summary') {
     const count = fixtureCount(fixture, 'summary');
@@ -936,6 +973,19 @@ async function capture(page, file, viewport, actions = '') {
         detailChartText: detailChart?.innerText ?? '',
         detailChartAria: detailChart?.getAttribute('aria-label') ?? '',
         detailRows: [...(detailData?.querySelectorAll('tbody tr') ?? [])].map((row) => row.textContent?.trim() ?? ''),
+        fitnessCount: document.querySelector('[data-fitness-count]')?.textContent?.trim() ?? '',
+        fitnessDuration: document.querySelector('[data-fitness-duration]')?.textContent?.trim() ?? '',
+        fitnessDistance: document.querySelector('[data-fitness-distance]')?.textContent?.trim() ?? '',
+        fitnessEnergy: document.querySelector('[data-fitness-energy]')?.textContent?.trim() ?? '',
+        fitnessSource: document.querySelector('[data-fitness-source]')?.textContent?.trim() ?? '',
+        fitnessWorkoutText: document.getElementById('workout-list')?.textContent ?? '',
+        fitnessRecap: document.getElementById('fitness-recap')?.textContent ?? '',
+        fitnessExerciseRetryVisible: !!(document.querySelector('[data-exercise-history-retry]') && !document.querySelector('[data-exercise-history-retry]').hidden),
+        fitnessStepRetryVisible: !!(document.querySelector('[data-chart-retry="fitness-steps"]') && !document.querySelector('[data-chart-retry="fitness-steps"]').hidden),
+        fitnessStepPointCount: document.getElementById('chart-fitness-steps')?.querySelectorAll('.chart-point').length ?? 0,
+        fitnessStepChartText: document.getElementById('chart-fitness-steps')?.innerText ?? '',
+        fitnessStepTableRows: [...(document.getElementById('chart-data-fitness-steps')?.querySelectorAll('tbody tr') ?? [])].map((row) => [...row.querySelectorAll('td')].map((cell) => cell.textContent?.trim() ?? '')),
+        fitnessErrorVisible: !!document.getElementById('fitness-api-error') && !document.getElementById('fitness-api-error').hidden,
         stepSparkline: document.getElementById('today-step-sparkline')?.innerText ?? '',
         stepPointCount: document.getElementById('today-step-sparkline')?.querySelectorAll('.chart-point').length ?? 0,
         stepSparklineAria: document.getElementById('today-step-sparkline')?.getAttribute('aria-label') ?? '',
@@ -1140,7 +1190,9 @@ function daysAgoCivil(count) {
 
 if (process.env.CANVAS_RESILIENCE) {
   captures = [];
-  const retryAction = (selector) => `window.__resilienceBefore={cards:[...document.querySelectorAll('[data-metric-card]')].map((card)=>({id:card.getAttribute('data-metric-card')||'',value:card.querySelector('.metric-value')?.textContent?.trim()||'',meta:card.querySelector('.metric-meta')?.textContent?.trim()||'',retryVisible:!!(card.querySelector('[data-card-retry]')&&!card.querySelector('[data-card-retry]').hidden)})),todayRecap:document.getElementById('today-recap')?.textContent||'',healthRecap:document.getElementById('health-recap')?.textContent||''};document.querySelector(${JSON.stringify(selector)})?.click()`;
+  const resilienceSnapshot = `window.__resilienceBefore={cards:[...document.querySelectorAll('[data-metric-card]')].map((card)=>({id:card.getAttribute('data-metric-card')||'',value:card.querySelector('.metric-value')?.textContent?.trim()||'',meta:card.querySelector('.metric-meta')?.textContent?.trim()||'',retryVisible:!!(card.querySelector('[data-card-retry]')&&!card.querySelector('[data-card-retry]').hidden)})),todayRecap:document.getElementById('today-recap')?.textContent||'',healthRecap:document.getElementById('health-recap')?.textContent||'',fitnessCount:document.querySelector('[data-fitness-count]')?.textContent||'',fitnessWorkoutText:document.getElementById('workout-list')?.textContent||'',fitnessExerciseRetryVisible:!!(document.querySelector('[data-exercise-history-retry]')&&!document.querySelector('[data-exercise-history-retry]').hidden),fitnessStepRetryVisible:!!(document.querySelector('[data-chart-retry="fitness-steps"]')&&!document.querySelector('[data-chart-retry="fitness-steps"]').hidden)};`;
+  const retryAction = (selector) => `${resilienceSnapshot}document.querySelector(${JSON.stringify(selector)})?.click()`;
+  const fitnessStaleRaceAction = `(()=>{${resilienceSnapshot}document.querySelector('[data-chart-retry="fitness-steps"]')?.click();const fmtRace=(d)=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');window.__raceNewDate=fmtRace(new Date());setTimeout(()=>{window.__ghCls=0;window.__ghClsSources=[];document.documentElement.dataset.ghDate=window.__raceNewDate;window.dispatchEvent(new CustomEvent('gh:date',{detail:{date:window.__raceNewDate}}))},100);return new Promise((resolve)=>setTimeout(resolve,3600))})()`;
   const sizes = [
     ['320', { width: 320, height: 900, mobile: true }],
     ['390', { width: 390, height: 1000, mobile: true }],
@@ -1162,6 +1214,11 @@ if (process.env.CANVAS_RESILIENCE) {
     ['/', 'resilience-partial-today-390-dark-ru.png', { width: 390, height: 1000, mobile: true, theme: 'dark', lang: 'ru', scenario: 'partial-today', resilienceAudit: true, expectHttpErrors: true }, ''],
     ['/', 'resilience-retry-zero-390-light-en.png', { width: 390, height: 1000, mobile: true, theme: 'light', lang: 'en', scenario: 'retry-zero', resilienceAudit: true, expectHttpErrors: true }, retryAction('[data-metric-card="activity"] [data-card-retry]')],
     ['/', 'resilience-wrong-date-390-light-en.png', { width: 390, height: 1000, mobile: true, theme: 'light', lang: 'en', scenario: 'wrong-date', resilienceAudit: true }, ''],
+    ['/fitness', 'resilience-partial-fitness-390-light-en.png', { width: 390, height: 1000, mobile: true, theme: 'light', lang: 'en', scenario: 'partial-fitness', resilienceAudit: true, expectHttpErrors: true }, ''],
+    ['/fitness', 'resilience-partial-fitness-steps-390-dark-ru.png', { width: 390, height: 1000, mobile: true, theme: 'dark', lang: 'ru', scenario: 'partial-fitness-steps', resilienceAudit: true, expectHttpErrors: true }, ''],
+    ['/fitness', 'resilience-fitness-retry-390-light-en.png', { width: 390, height: 1000, mobile: true, theme: 'light', lang: 'en', scenario: 'fitness-retry', resilienceAudit: true, expectHttpErrors: true }, retryAction('[data-exercise-history-retry]')],
+    ['/fitness', 'resilience-fitness-step-retry-390-light-en.png', { width: 390, height: 1000, mobile: true, theme: 'light', lang: 'en', scenario: 'fitness-step-retry', resilienceAudit: true }, retryAction('[data-chart-retry="fitness-steps"]')],
+    [`/fitness?date=${daysAgoCivil(2)}`, 'resilience-fitness-stale-race-1440-light-en.png', { width: 1440, height: 1100, mobile: false, theme: 'light', lang: 'en', scenario: 'fitness-stale-race', resilienceAudit: true, expectHttpErrors: true }, fitnessStaleRaceAction],
     ['/health', 'resilience-retry-health-390-dark-ru.png', { width: 390, height: 1000, mobile: true, theme: 'dark', lang: 'ru', scenario: 'retry-health', resilienceAudit: true, expectHttpErrors: true, reducedMotion: true }, retryAction('[data-metric-card="resting-hr"] [data-card-retry]')],
     [`/?date=${daysAgoCivil(2)}`, 'resilience-stale-race-768-light-en.png', { width: 768, height: 1000, mobile: false, theme: 'light', lang: 'en', scenario: 'stale-race', resilienceAudit: true }, ''],
     ['/health', 'resilience-rate-limited-1440-dark-en.png', { width: 1440, height: 1100, mobile: false, theme: 'dark', lang: 'en', scenario: 'rate-limited', resilienceAudit: true, expectHttpErrors: true }, ''],
@@ -1361,6 +1418,41 @@ function evaluateResilienceResult(result) {
     if (!String(audit.todayRecap ?? '').includes('summary request failed')) failures.push('wrong-date summary is not explicit in the recap');
     if (String(audit.todayRecap ?? '').includes('999,999') || String(audit.todayRecap ?? '').includes('999999')) failures.push('wrong-date summary data was rendered for the selected day');
     if (audit.errorVisible) failures.push('wrong-date partial failure incorrectly shows global error');
+  }
+  if (result.scenario === 'partial-fitness') {
+    if (!audit.fitnessExerciseRetryVisible) failures.push('fitness exercise failure lacks visible section retry');
+    if (!hasFailureLanguage(audit.fitnessWorkoutText)) failures.push('fitness exercise failure is not explicit in workout list');
+    if ((audit.fitnessStepPointCount ?? 0) < 1) failures.push('fitness exercise failure wiped valid neighboring step history');
+    if (audit.fitnessErrorVisible) failures.push('single fitness exercise failure incorrectly shows global page error');
+    if (!hasFailureLanguage(audit.fitnessRecap)) failures.push('fitness recap omits explicit exercise/summary failure state');
+    if (!/sync status unavailable|статус синхронизации/i.test(String(audit.fitnessSource ?? ''))) failures.push('fitness device failure is indistinguishable from source freshness');
+  }
+  if (result.scenario === 'partial-fitness-steps') {
+    if (!audit.fitnessStepRetryVisible) failures.push('fitness step-history failure lacks visible chart retry');
+    if (!hasFailureLanguage(audit.fitnessStepChartText)) failures.push('fitness step failure is not explicit in chart');
+    if (!/workout|трениров/i.test(lower(audit.fitnessCount))) failures.push('fitness step failure wiped valid neighboring workout list');
+    if (hasFailureLanguage(audit.fitnessWorkoutText)) failures.push('valid workout list incorrectly shows exercise failure');
+    if (audit.fitnessErrorVisible) failures.push('single fitness step failure incorrectly shows global page error');
+  }
+  if (result.scenario === 'fitness-retry') {
+    if (!audit.before?.fitnessExerciseRetryVisible) failures.push('initial fitness exercise failure did not expose retry');
+    if (audit.fitnessExerciseRetryVisible) failures.push('successful fitness exercise retry leaves retry visible');
+    if (!/No workouts|Нет тренировок/i.test(String(audit.fitnessCount ?? ''))) failures.push('successful empty exercise retry is not distinguished as valid empty');
+    if (!/Selected-date steps[\s\S]*0 steps|Шаги за выбранную дату[\s\S]*0 steps/i.test(String(audit.fitnessRecap ?? ''))) failures.push('fitness retry scenario does not preserve selected-date true zero steps');
+  }
+  if (result.scenario === 'fitness-step-retry') {
+    if (!audit.before?.fitnessStepRetryVisible) failures.push('initial fitness bad200 step failure did not expose chart retry');
+    if (audit.fitnessStepRetryVisible) failures.push('successful fitness step retry leaves retry visible');
+    if ((audit.fitnessStepPointCount ?? 0) !== 1) failures.push('successful fitness step retry does not render the single measured zero day');
+    const stepRows = audit.fitnessStepTableRows ?? [];
+    if (!stepRows.some((row) => row[1] === '0')) failures.push('successful fitness step retry does not preserve known zero in the exact table');
+    if (!/workout|трениров/i.test(lower(audit.fitnessCount))) failures.push('fitness step retry lost valid neighboring workout list');
+  }
+  if (result.scenario === 'fitness-stale-race') {
+    if (!audit.before?.fitnessStepRetryVisible) failures.push('initial fitness bad200 step failure did not expose chart retry');
+    if (!audit.raceNewDate) failures.push('fitness stale-race fixture did not record the newer date');
+    if (!String(audit.fitnessRecap ?? '').includes(audit.raceNewDate ?? '\u0000')) failures.push('delayed stale fitness response overwrote the newer selected date');
+    if ((audit.fitnessStepPointCount ?? 0) < 1) failures.push('fitness stale-race lost newer step history');
   }
   if (result.scenario === 'stale-race') {
     if (!audit.raceNewDate) failures.push('stale-race fixture did not record the newer date');

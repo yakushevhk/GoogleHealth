@@ -218,6 +218,27 @@ The retry regression uses an intentionally valid-JSON but structurally invalid o
 | Lighthouse emulation limitation | The current CLI still reports width 412 even with `--form-factor=desktop --screenEmulation.mobile=false`; the result is a consistent synthetic checkpoint, not a wide-desktop certification |
 | Live network/upstream/credentials | Not used |
 
+
+## Fitness partial-resilience and Sleep civil-range checkpoint
+
+This bounded checkpoint covers only the two verified residuals on the validate-before-cache mainline: Fitness independent-source resilience and Sleep latest-detail civil-range selection. It does not reopen metric aggregation, cache validation, Android, backend behavior, visual redesign, OAuth, live data, deployment, or clinical interpretation.
+
+Fail-before reproduction was explicit on the pre-fix build: the new partial-fitness acceptance captures failed because one failed exercise or step request hid retries, mislabeled the workout list, wiped the valid neighboring series, showed a global page error, and made summary/device failure states indistinguishable; the new normalization sleep capture failed because a malformed out-of-range session displaced the valid in-range hypnogram/detail. After the scoped patch the same deterministic captures pass.
+
+Fitness now uses the existing Today/Health settled-request pattern: exercise history, step history, selected-day summary, and device status retain independent fulfilled/error state. A 503/429/malformed-object failure in one source does not erase the valid neighbor; workout and step sections expose generation-fenced retries; delayed retry results cannot overwrite a newer date/range; valid empty workout lists and true-zero selected-day/step values remain distinct from request failure. Sleep latest-night detail now uses the same inclusive civil-date window as duration coverage, so malformed/out-of-range sessions remain coverage evidence but cannot displace the selected range detail.
+
+| Checkpoint validation | Result |
+|---|---|
+| Fail-before reproduction | PASS as reproduction — partial-fitness acceptance failed 0/2 and out-of-range sleep acceptance failed 0/1 for the expected reasons before implementation |
+| `npm run check` | PASS — 0 errors, 0 warnings, 0 hints across 110 files |
+| `npm test` | PASS — 22 files passed, 1 skipped; **407 tests passed, 10 pre-existing skipped**; no new skips |
+| `npm run build` | PASS — production server build completed and the evidence server was restarted from that exact build |
+| Resilience matrix | PASS — **17/17** captures: prior Today/Health coverage plus Fitness 503 neighbor preservation, bad200 step neighbor preservation, 429 exercise retry to valid empty, bad200 step retry preserving true zero, and generation-fenced delayed stale retry |
+| Normalization matrix | PASS — **12/12** captures, including the out-of-range malformed sleep session fixture |
+| UX matrix | PASS — **40/40** captures on the final build |
+| Correctness capture matrix | PASS — **48/48** captures on the final build |
+| Live network/upstream/credentials | Not used |
+
 ## Lighthouse
 
 Final valid runs used explicit matching emulation flags: mobile routes used `--form-factor=mobile --screenEmulation.mobile`; desktop used `--form-factor=desktop --screenEmulation.mobile=false`, fixing the earlier CLI emulation mismatch rather than hiding it.
@@ -244,6 +265,7 @@ The deliberate `Cache-Control: no-store` policy limits back/forward-cache eligib
 | Resilience matrix machine-readable evidence | `docs/assets/dashboard-resilience-matrix.json` |
 | Resilience partial-error and retry states | `docs/assets/dashboard-resilience-partial-today-320.png`, `docs/assets/dashboard-resilience-partial-health-320.png`, `docs/assets/dashboard-resilience-partial-health-390-ru-dark.png`, `docs/assets/dashboard-resilience-retry-health-390-ru-dark.png` |
 | Resilience stale-race, wrong-date and 200% zoom states | `docs/assets/dashboard-resilience-stale-race-768.png`, `docs/assets/dashboard-resilience-wrong-date-390.png`, `docs/assets/dashboard-resilience-zoom200.png` |
+| Fitness resilience states | `docs/assets/dashboard-resilience-partial-fitness-390.png`, `docs/assets/dashboard-resilience-partial-fitness-steps-390-ru-dark.png`, `docs/assets/dashboard-resilience-fitness-retry-390.png`, `docs/assets/dashboard-resilience-fitness-step-retry-390.png`, `docs/assets/dashboard-resilience-fitness-stale-race-1440.png` |
 | Normalization matrix machine-readable evidence | `docs/assets/dashboard-normalization-matrix.json` |
 | Normalization Today/Fitness/Sleep states | `docs/assets/dashboard-normalization-today-320-light.png`, `docs/assets/dashboard-normalization-fitness-320-light.png`, `docs/assets/dashboard-normalization-sleep-1440-light.png`, `docs/assets/dashboard-normalization-sleep-320-dark.png` |
 | Silent walkthrough (27.0 s, 245 KiB) | `docs/assets/health-canvas-walkthrough.mp4` |

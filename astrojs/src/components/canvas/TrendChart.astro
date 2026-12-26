@@ -8,8 +8,9 @@ interface Props {
   domain?: 'activity' | 'sleep' | 'vitals' | 'fitness' | 'neutral';
   note?: string;
   noteKey?: string;
+  retryKey?: string;
 }
-const { id, title, titleKey = '', unit, domain = 'neutral', note = '', noteKey = '' } = Astro.props;
+const { id, title, titleKey = '', unit, domain = 'neutral', note = '', noteKey = '', retryKey = '' } = Astro.props;
 ---
 
 <section class:list={['health-card', 'trend-card', `domain-${domain}`]} id={`chart-card-${id}`}>
@@ -18,6 +19,9 @@ const { id, title, titleKey = '', unit, domain = 'neutral', note = '', noteKey =
       <h2 data-i18n={titleKey || undefined}>{title}</h2>
       {note && <p data-i18n={noteKey || undefined}>{note}</p>}
     </div>
+    {retryKey && <button type="button" class="card-retry" data-chart-retry={retryKey} aria-label="Retry" data-i18n-aria="error.retry" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M19.4 12a7.5 7.5 0 0 0-13-5.2L4 9"/><path d="M4.6 12a7.5 7.5 0 0 0 13 5.2L20 15"/></svg>
+    </button>}
     <span class="unit-chip">{unit}</span>
   </div>
   <div class="trend-chart" id={`chart-${id}`} data-chart={id} role="group" aria-label={`${title} chart`}>
