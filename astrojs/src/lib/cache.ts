@@ -45,7 +45,11 @@ export class TtlCache {
    * Concurrent calls for the same key share a single in-flight promise
    * (single-flight deduplication) instead of triggering parallel fetches.
    */
-  async orFetch<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  async orFetch<T>(
+    key: string,
+    fn: () => Promise<T>,
+    opts: { cacheResult?: (value: T) => boolean } = {},
+  ): Promise<T> {
     const hit = this.get<T>(key);
     if (hit !== undefined) return hit;
 
@@ -54,7 +58,7 @@ export class TtlCache {
 
     const promise = fn()
       .then((value) => {
-        this.set(key, value);
+        if (opts.cacheResult?.(value) ?? true) this.set(key, value);
         this.inflight.delete(key);
         return value;
       })

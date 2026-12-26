@@ -5,6 +5,7 @@ export function provenanceFields(point: unknown): Record<string, unknown> {
   const record = point as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   if (typeof record.name === 'string' && record.name) out.recordName = record.name;
+  else if (typeof record.recordName === 'string' && record.recordName) out.recordName = record.recordName;
   if (Object.hasOwn(record, 'dataSource') && record.dataSource !== undefined) out.dataSource = record.dataSource;
   if (Object.hasOwn(record, 'source') && record.source !== undefined) out.source = record.source;
   if (Object.hasOwn(record, 'provenance') && record.provenance !== undefined) out.provenance = record.provenance;

@@ -23,6 +23,13 @@ describe('parseFlexibleRange', () => {
     const r = parse('days=7&date=2026-07-22').range!;
     expect(r).toMatchObject({ startDate: '2026-07-16', endDate: '2026-07-22', endExclusive: '2026-07-23', days: 7, source: 'days' });
   });
+  it('uses endDate as the anchor for trailing dashboard ranges', () => {
+    const r = parse('days=7&endDate=2026-07-22').range!;
+    expect(r).toMatchObject({ startDate: '2026-07-16', endDate: '2026-07-22', days: 7, source: 'days' });
+  });
+  it('preserves endDate-only single-day compatibility', () => {
+    expect(parse('endDate=2026-07-22').range!).toMatchObject({ startDate: '2026-07-22', endDate: '2026-07-22', days: 1, source: 'explicit' });
+  });
   it('supports weeks as seven-day trailing ranges', () => {
     const r = parse('weeks=2&date=2026-07-22').range!;
     expect(r).toMatchObject({ startDate: '2026-07-09', endDate: '2026-07-22', days: 14, source: 'weeks' });

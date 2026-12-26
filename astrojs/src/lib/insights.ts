@@ -180,7 +180,7 @@ export function recoveryInsight(i: RecoveryInsightInput): Insight | null {
       key: 'recovery_low',
       severity: 'warn',
       title: 'Recovery might be low',
-      detail: 'Averaged HRV is low; consider more rest.',
+      detail: 'Averaged HRV is low relative to this measurement series.',
       meta: { hrvAvg: i.hrvAvg },
     };
   }

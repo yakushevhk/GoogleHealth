@@ -326,7 +326,7 @@ export function vo2MaxTrend(dataPoints: Record<string, unknown>[]): {
 export function computeReadiness(hrvAvg: number, rhrAvg: number): string {
   if (hrvAvg > 50 && rhrAvg > 0 && rhrAvg < 65) return 'HIGH';
   if (hrvAvg > 30) return 'MODERATE';
-  return 'LOW / RECOVERY NEEDED';
+  return 'LOW';
 }
 
 /**

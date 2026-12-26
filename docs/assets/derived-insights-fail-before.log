@@ -1,0 +1,89 @@
+
+ RUN  v4.1.12 /home/ubuntu/repos/GoogleHealth/astrojs
+
+ ❯ tests/insights-api.test.ts (5 tests | 5 failed) 39ms
+     × reads documented typed-envelope dates, sorts shuffled input, and honors newest revisions 27ms
+     × uses calendar-sorted first/last weight measurements rather than response order 4ms
+     × exposes sparse successful coverage and preserves measured zero sleep without inventing bedtime 2ms
+     × does not cache a partial failed-source payload as success after recovery 1ms
+     × returns 502 only when every source fails 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/insights-api.test.ts > /api/insights canonical correctness > reads documented typed-envelope dates, sorts shuffled input, and honors newest revisions
+TypeError: Cannot read properties of undefined (reading 'hrv')
+ ❯ tests/insights-api.test.ts:79:26
+     77|
+     78|     expect(status).toBe(200);
+     79|     expect(body.coverage.hrv).toMatchObject({ expectedDays: 3, measure…
+       |                          ^
+     80|     expect(body.insights.map((insight: any) => insight.key)).toContain…
+     81|     const hrvInsight = body.insights.find((insight: any) => insight.ke…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  tests/insights-api.test.ts > /api/insights canonical correctness > uses calendar-sorted first/last weight measurements rather than response order
+AssertionError: expected 'weight_up' to be 'weight_down' // Object.is equality
+
+Expected: "weight_down"
+Received: "weight_up"
+
+ ❯ tests/insights-api.test.ts:97:24
+     95|     const weight = body.insights.find((insight: any) => insight.key.st…
+     96|
+     97|     expect(weight.key).toBe('weight_down');
+       |                        ^
+     98|     expect(weight.meta.diff).toBeCloseTo(-2, 5);
+     99|     expect(body.coverage.weight).toMatchObject({ measuredDays: 2, miss…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  tests/insights-api.test.ts > /api/insights canonical correctness > exposes sparse successful coverage and preserves measured zero sleep without inventing bedtime
+TypeError: Cannot read properties of undefined (reading 'sleep')
+ ❯ tests/insights-api.test.ts:122:26
+    120|     const { body } = await callInsights('startDate=2026-03-29&endDate=…
+    121|
+    122|     expect(body.coverage.sleep).toMatchObject({ expectedDays: 3, measu…
+       |                          ^
+    123|     expect(body.coverage.sleep.bedtimeNights).toBe(0);
+    124|     expect(body.insights.some((insight: any) => insight.key === 'bedti…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  tests/insights-api.test.ts > /api/insights canonical correctness > does not cache a partial failed-source payload as success after recovery
+TypeError: Cannot read properties of undefined (reading 'hrv')
+ ❯ tests/insights-api.test.ts:139:32
+    137|     const first = await callInsights('startDate=2026-03-31&endDate=202…
+    138|     expect(first.status).toBe(200);
+    139|     expect(first.body.coverage.hrv.state).toBe('error');
+       |                                ^
+    140|
+    141|     hrvFails = false;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  tests/insights-api.test.ts > /api/insights canonical correctness > returns 502 only when every source fails
+AssertionError: expected 500 to be 502 // Object.is equality
+
+- Expected
++ Received
+
+- 502
++ 500
+
+ ❯ tests/insights-api.test.ts:152:20
+    150|     mocks.rollup.mockRejectedValue(new GhError('synthetic total outage…
+    151|     const { status } = await callInsights('startDate=2026-03-31&endDat…
+    152|     expect(status).toBe(502);
+       |                    ^
+    153|   });
+    154| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+   Start at  13:22:49
+   Duration  500ms (transform 224ms, setup 0ms, import 293ms, tests 39ms, environment 0ms)
+

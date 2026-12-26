@@ -115,6 +115,32 @@ describe('TtlCache', () => {
       expect(fn).toHaveBeenCalledTimes(1);
     });
 
+    it('does not poison the cache when cacheResult rejects a partial payload', async () => {
+      const cache = new TtlCache();
+      let callCount = 0;
+      const fn = vi.fn(async () => ({ partial: callCount++ === 0 }));
+
+      const first = await cache.orFetch('k', fn, { cacheResult: (value) => !value.partial });
+      const second = await cache.orFetch('k', fn, { cacheResult: (value) => !value.partial });
+
+      expect(first.partial).toBe(true);
+      expect(second.partial).toBe(false);
+      expect(fn).toHaveBeenCalledTimes(2);
+      expect(cache.get('k')).toEqual({ partial: false });
+    });
+
+    it('shares an in-flight rejected-cache computation without caching it', async () => {
+      const cache = new TtlCache();
+      let resolve!: (value: { partial: boolean }) => void;
+      const fn = vi.fn(() => new Promise<{ partial: boolean }>((r) => { resolve = r; }));
+      const p1 = cache.orFetch('k', fn, { cacheResult: (value) => !value.partial });
+      const p2 = cache.orFetch('k', fn, { cacheResult: (value) => !value.partial });
+      resolve({ partial: true });
+      await Promise.all([p1, p2]);
+      expect(fn).toHaveBeenCalledTimes(1);
+      expect(cache.get('k')).toBeUndefined();
+    });
+
     it('removes inflight entry on error', async () => {
       const cache = new TtlCache();
       let callCount = 0;

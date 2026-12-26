@@ -3,18 +3,28 @@ import { json, jsonError } from '@lib/api-utils';
 import { apiCache, CACHE_PREFIXES } from '@lib/cache';
 import { inclusiveDays, isRealDate, parseFlexibleRange } from '@lib/date-range';
 import { addDays, nextDay, todayLocal } from '@lib/filters';
-import { GhError, ghList, ghListAll } from '@lib/gh-client';
+import { GhError, ghListAll } from '@lib/gh-client';
 import { ghDailyRollUpRange } from '@lib/rollup';
 import { computeReadiness } from '@lib/stats';
 import { canonicalSleepSeries } from '@lib/canonical-sleep';
+import {
+  emptyCoverage,
+  failedSeries,
+  finiteNonNegative,
+  normalizeDatedRecords,
+  normalizeRollupAggregate,
+  strictCivilDate,
+  type DerivedCoverage,
+} from '@lib/derived-correctness';
+import { provenanceFields } from '@lib/provenance';
 import type { ListResponse, RollupResponse } from '@lib/gh-types';
 
 const isValidDate = isRealDate;
 
 /**
- * Error collector for parallel fetches. Single request failure — "no data",
- * but if ALL failed — it's a dead token/network: propagate error upward
- * (route returns 502), instead of zeros with status 200 that would also be cached.
+ * Error collector for parallel fetches. A partial failure stays explicit in
+ * coverage and is not cached as a successful complete payload; if ALL sources
+ * fail, the route returns 502 instead of false zeroes.
  */
 function makeErrorSink(errors: unknown[]): (e: unknown) => null {
   return (e) => {
@@ -31,17 +41,163 @@ function throwIfAllFailed(errors: unknown[], total: number): void {
 }
 
 interface HrvDayEntry {
-  date: unknown;
+  date: string;
   rmssd_ms: number;
   entropy: number | null;
   deep_sleep_rmssd_ms: number | null;
   non_rem_hr_bpm: number | null;
+  sources?: string[];
 }
 
 interface RhrDayEntry {
-  date: unknown;
+  date: string;
   bpm: number;
   calculation_method: string | null;
+  sources?: string[];
+}
+
+function rounded(value: number | null, digits = 0): number | null {
+  if (value === null || !Number.isFinite(value)) return null;
+  const scale = 10 ** digits;
+  return Math.round(value * scale) / scale;
+}
+
+function sourceCoverageFromSleep(
+  res: ListResponse | null,
+  rangeDays: number,
+  rangeEnd: string,
+): {
+  totalMinutes: number | null;
+  sessions: number | null;
+  measuredNights: number;
+  averagePerNight: number | null;
+  coverage: DerivedCoverage & { partialDays: number; bedtimeNights: number };
+} {
+  if (res === null) {
+    return {
+      totalMinutes: null,
+      sessions: null,
+      measuredNights: 0,
+      averagePerNight: null,
+      coverage: { ...emptyCoverage(rangeDays, 'error'), partialDays: 0, bedtimeNights: 0 },
+    };
+  }
+  const canonical = canonicalSleepSeries(res.dataPoints || [], rangeDays, rangeEnd);
+  const measuredRows = canonical.rows.filter((row) => row.asleepMinutes !== null);
+  const totalMinutes = measuredRows.length
+    ? measuredRows.reduce((sum, row) => sum + (row.asleepMinutes ?? 0), 0)
+    : null;
+  const sessionTotal = canonical.rows.reduce((sum, row) => sum + row.sessions, 0);
+  const sessions = measuredRows.length === 0 && (
+    canonical.coverage.conflictDays > 0 || canonical.coverage.invalidSessions > 0 || canonical.coverage.unknownTimezoneSessions > 0
+  )
+    ? null
+    : sessionTotal;
+  const coverageBase = {
+    state: 'empty' as DerivedCoverage['state'],
+    sourceAvailable: true,
+    expectedDays: canonical.coverage.expectedDays,
+    measuredDays: canonical.coverage.measuredDays,
+    missingDays: canonical.coverage.missingDays,
+    conflictDays: canonical.coverage.conflictDays,
+    invalidRows: canonical.coverage.invalidSessions,
+    duplicateRows: canonical.coverage.duplicateSessions,
+    revisedRows: canonical.coverage.revisedSessions,
+    outsideRows: 0,
+    partial: false,
+  };
+  const hasIssues = canonical.coverage.missingDays > 0 || canonical.coverage.conflictDays > 0 || canonical.coverage.invalidSessions > 0 || canonical.coverage.partialDays > 0 || canonical.coverage.unknownTimezoneSessions > 0;
+  const partial = canonical.coverage.measuredDays > 0 && hasIssues;
+  coverageBase.partial = partial;
+  coverageBase.state = partial
+    ? 'partial'
+    : canonical.coverage.measuredDays > 0
+      ? 'measured'
+      : canonical.coverage.conflictDays > 0
+        ? 'conflict'
+        : canonical.coverage.invalidSessions > 0
+          ? 'invalid'
+          : 'empty';
+  return {
+    totalMinutes,
+    sessions,
+    measuredNights: measuredRows.length,
+    averagePerNight: measuredRows.length && totalMinutes !== null ? totalMinutes / measuredRows.length : null,
+    coverage: {
+      ...coverageBase,
+      ...(canonical.coverage.sources.length ? { sources: canonical.coverage.sources } : {}),
+      partialDays: canonical.coverage.partialDays,
+      bedtimeNights: canonical.coverage.bedtimeNights,
+    },
+  };
+}
+
+const COMPARE_METRICS = [
+  { key: 'avg_daily_steps', coverageKey: 'steps', type: 'steps', path: ['steps', 'countSum'], aggregation: 'total' as const, transform: (v: number) => v, digits: 0 },
+  { key: 'avg_daily_active_calories', coverageKey: 'activeCalories', type: 'active-energy-burned', path: ['activeEnergyBurned', 'kcalSum'], aggregation: 'total' as const, transform: (v: number) => v, digits: 1 },
+  { key: 'avg_daily_total_calories', coverageKey: 'totalCalories', type: 'total-calories', path: ['totalCalories', 'kcalSum'], aggregation: 'total' as const, transform: (v: number) => v, digits: 1 },
+  { key: 'avg_daily_distance_km', coverageKey: 'distance', type: 'distance', path: ['distance', 'millimetersSum'], aggregation: 'total' as const, transform: (v: number) => v / 1_000_000, digits: 2 },
+  { key: 'avg_daily_floors', coverageKey: 'floors', type: 'floors', path: ['floors', 'countSum'], aggregation: 'total' as const, transform: (v: number) => v, digits: 0 },
+  { key: 'avg_heart_rate', coverageKey: 'heartRate', type: 'heart-rate', path: ['heartRate', 'beatsPerMinuteAvg'], aggregation: 'average' as const, transform: (v: number) => v, digits: 1 },
+] as const;
+
+function summarizeCompareMetric(
+  res: RollupResponse | null,
+  definition: (typeof COMPARE_METRICS)[number],
+  days: number,
+  endDate: string,
+): { value: number | null; coverage: DerivedCoverage } {
+  if (res === null) {
+    const failed = failedSeries(days);
+    return { value: null, coverage: failed.coverage };
+  }
+  const summary = normalizeRollupAggregate(
+    res.rollupDataPoints,
+    definition.path,
+    definition.aggregation,
+    days,
+    endDate,
+  );
+  return {
+    value: summary.average === null ? null : rounded(definition.transform(summary.average), definition.digits),
+    coverage: summary.coverage,
+  };
+}
+
+function flattenDailyAveragePoint(
+  point: unknown,
+  envelopeKey: string,
+  valueKey: string,
+): Record<string, unknown> {
+  const record = typeof point === 'object' && point !== null ? point as Record<string, unknown> : {};
+  const envelope = typeof record[envelopeKey] === 'object' && record[envelopeKey] !== null
+    ? record[envelopeKey] as Record<string, unknown>
+    : {};
+  const date = strictCivilDate(envelope.date) ?? strictCivilDate(record.date) ?? '';
+  const value = finiteNonNegative(envelope[valueKey]) ?? Number.NaN;
+  return {
+    date,
+    avg: value,
+    ...provenanceFields(record),
+  };
+}
+
+function measuredDailyRows<T extends { date: string }>(
+  rows: { date: string; value: number | null; sources?: string[] }[],
+  makeRow: (date: string, value: number, sources?: string[]) => T,
+): T[] {
+  return rows
+    .filter((row) => row.value !== null && Number.isFinite(row.value))
+    .map((row) => makeRow(row.date, row.value as number, row.sources));
+}
+
+function simpleListCoverage(rowCount: number | null): { state: 'measured' | 'empty' | 'error'; sourceAvailable: boolean; rowCount: number } {
+  if (rowCount === null) return { state: 'error', sourceAvailable: false, rowCount: 0 };
+  return {
+    state: rowCount > 0 ? 'measured' : 'empty',
+    sourceAvailable: true,
+    rowCount,
+  };
 }
 
 export const GET: APIRoute = async ({ request }) => {
@@ -81,97 +237,79 @@ export const GET: APIRoute = async ({ request }) => {
       const payload = await apiCache.orFetch(
         `${CACHE_PREFIXES.analytics}compare:${p1Start}:${p1End}:${p2Start}:${p2End}`,
         async () => {
-          // Fetch all metrics in parallel for both periods
-          const METRICS = ['steps', 'active-energy-burned', 'total-calories', 'distance', 'floors', 'heart-rate'] as const;
           const errors: unknown[] = [];
           const sink = makeErrorSink(errors);
           const fetches = await Promise.all([
-            ...METRICS.map((m) => ghDailyRollUpRange(m, p1Start, p1EndNext).then((rollupDataPoints) => ({ rollupDataPoints })).catch(sink)),
-            ...METRICS.map((m) => ghDailyRollUpRange(m, p2Start, p2EndNext).then((rollupDataPoints) => ({ rollupDataPoints })).catch(sink)),
+            ...COMPARE_METRICS.map((m) => ghDailyRollUpRange(m.type, p1Start, p1EndNext).then((rollupDataPoints) => ({ rollupDataPoints })).catch(sink)),
+            ...COMPARE_METRICS.map((m) => ghDailyRollUpRange(m.type, p2Start, p2EndNext).then((rollupDataPoints) => ({ rollupDataPoints })).catch(sink)),
             ghListAll('sleep', `sleep.interval.civil_end_time >= "${p1Start}" AND sleep.interval.civil_end_time < "${p1EndNext}"`, 25).then((dataPoints): ListResponse => ({ dataPoints })).catch(sink),
             ghListAll('sleep', `sleep.interval.civil_end_time >= "${p2Start}" AND sleep.interval.civil_end_time < "${p2EndNext}"`, 25).then((dataPoints): ListResponse => ({ dataPoints })).catch(sink),
           ]);
           throwIfAllFailed(errors, fetches.length);
 
-          const sumField = (res: RollupResponse | null, path: string[]): number => {
-            let total = 0;
-            for (const p of res?.rollupDataPoints || []) {
-              let val: unknown = p;
-              for (const key of path) val = (val as Record<string, unknown>)?.[key];
-              total += Number(val || 0);
-            }
-            return total;
-          };
-
-          const avgField = (res: RollupResponse | null, path: string[]): number => {
-            const pts = res?.rollupDataPoints || [];
-            if (!pts.length) return 0;
-            let total = 0;
-            let count = 0;
-            for (const p of pts) {
-              let val: unknown = p;
-              for (const key of path) val = (val as Record<string, unknown>)?.[key];
-              const n = Number(val || 0);
-              if (n > 0) { total += n; count++; }
-            }
-            return count > 0 ? total / count : 0;
-          };
-
-          const sumSleep = (res: ListResponse | null, rangeDays: number, rangeEnd: string): { total: number; sessions: number } => {
-            const canonical = canonicalSleepSeries(res?.dataPoints || [], rangeDays, rangeEnd);
-            return {
-              total: canonical.rows.reduce((sum, row) => sum + (row.asleepMinutes ?? 0), 0),
-              sessions: canonical.rows.reduce((sum, row) => sum + row.sessions, 0),
-            };
-          };
-
-          // Math.max(1, ...) guards against division by zero on degenerate ranges
-          const d1 = Math.max(1, (new Date(p1End).getTime() - new Date(p1Start).getTime()) / 86400000 + 1);
-          const d2 = Math.max(1, (new Date(p2End).getTime() - new Date(p2Start).getTime()) / 86400000 + 1);
-
-          const N = METRICS.length;
+          const d1 = inclusiveDays(p1Start, p1End);
+          const d2 = inclusiveDays(p2Start, p2End);
+          const N = COMPARE_METRICS.length;
           const p1 = fetches.slice(0, N) as (RollupResponse | null)[];
           const p2 = fetches.slice(N, N * 2) as (RollupResponse | null)[];
-          const sleep1 = sumSleep(fetches[N * 2] as ListResponse | null, Math.round(d1), p1End);
-          const sleep2 = sumSleep(fetches[N * 2 + 1] as ListResponse | null, Math.round(d2), p2End);
+          const sleep1 = sourceCoverageFromSleep(fetches[N * 2] as ListResponse | null, d1, p1End);
+          const sleep2 = sourceCoverageFromSleep(fetches[N * 2 + 1] as ListResponse | null, d2, p2End);
 
-          const m1 = {
-            avg_daily_steps: Math.round(sumField(p1[0], ['steps', 'countSum']) / d1),
-            avg_daily_active_calories: Math.round((sumField(p1[1], ['activeEnergyBurned', 'kcalSum']) / d1) * 10) / 10,
-            avg_daily_total_calories: Math.round((sumField(p1[2], ['totalCalories', 'kcalSum']) / d1) * 10) / 10,
-            avg_daily_distance_km: Math.round((sumField(p1[3], ['distance', 'millimetersSum']) / 1000000 / d1) * 100) / 100,
-            avg_daily_floors: Math.round(sumField(p1[4], ['floors', 'countSum']) / d1),
-            avg_heart_rate: Math.round(avgField(p1[5], ['heartRate', 'beatsPerMinuteAvg']) * 10) / 10,
-            avg_sleep_minutes: sleep1.sessions > 0 ? Math.round(sleep1.total / sleep1.sessions) : 0,
-            sleep_sessions: sleep1.sessions,
-          };
+          const m1: Record<string, number | null> = {};
+          const m2: Record<string, number | null> = {};
+          const coverage1: Record<string, DerivedCoverage | (DerivedCoverage & { partialDays: number; bedtimeNights: number })> = {};
+          const coverage2: Record<string, DerivedCoverage | (DerivedCoverage & { partialDays: number; bedtimeNights: number })> = {};
+          const unavailableSources: string[] = [];
 
-          const m2 = {
-            avg_daily_steps: Math.round(sumField(p2[0], ['steps', 'countSum']) / d2),
-            avg_daily_active_calories: Math.round((sumField(p2[1], ['activeEnergyBurned', 'kcalSum']) / d2) * 10) / 10,
-            avg_daily_total_calories: Math.round((sumField(p2[2], ['totalCalories', 'kcalSum']) / d2) * 10) / 10,
-            avg_daily_distance_km: Math.round((sumField(p2[3], ['distance', 'millimetersSum']) / 1000000 / d2) * 100) / 100,
-            avg_daily_floors: Math.round(sumField(p2[4], ['floors', 'countSum']) / d2),
-            avg_heart_rate: Math.round(avgField(p2[5], ['heartRate', 'beatsPerMinuteAvg']) * 10) / 10,
-            avg_sleep_minutes: sleep2.sessions > 0 ? Math.round(sleep2.total / sleep2.sessions) : 0,
-            sleep_sessions: sleep2.sessions,
-          };
+          COMPARE_METRICS.forEach((definition, index) => {
+            const first = summarizeCompareMetric(p1[index], definition, d1, p1End);
+            const second = summarizeCompareMetric(p2[index], definition, d2, p2End);
+            m1[definition.key] = first.value;
+            m2[definition.key] = second.value;
+            coverage1[definition.coverageKey] = first.coverage;
+            coverage2[definition.coverageKey] = second.coverage;
+            if (!first.coverage.sourceAvailable) unavailableSources.push(`period1:${definition.coverageKey}`);
+            if (!second.coverage.sourceAvailable) unavailableSources.push(`period2:${definition.coverageKey}`);
+          });
 
-          const deltas: Record<string, { diff: number; pct: string }> = {};
-          for (const key of Object.keys(m1) as (keyof typeof m1)[]) {
-            const va = m1[key] as number;
-            const vb = m2[key] as number;
+          m1.avg_sleep_minutes = rounded(sleep1.averagePerNight, 0);
+          m1.sleep_sessions = sleep1.sessions;
+          m2.avg_sleep_minutes = rounded(sleep2.averagePerNight, 0);
+          m2.sleep_sessions = sleep2.sessions;
+          coverage1.sleep = sleep1.coverage;
+          coverage2.sleep = sleep2.coverage;
+          if (!sleep1.coverage.sourceAvailable) unavailableSources.push('period1:sleep');
+          if (!sleep2.coverage.sourceAvailable) unavailableSources.push('period2:sleep');
+
+          const deltas: Record<string, { diff: number | null; pct: string | null; state: 'measured' | 'partial' | 'unavailable' | 'baseline-zero'; partial: boolean }> = {};
+          for (const key of Object.keys(m1)) {
+            const va = m1[key];
+            const vb = m2[key];
+            const coverageKey = COMPARE_METRICS.find((metric) => metric.key === key)?.coverageKey ?? 'sleep';
+            const cov1 = coverage1[coverageKey];
+            const cov2 = coverage2[coverageKey];
+            const partial = cov1?.partial === true || cov2?.partial === true;
+            if (va === null || vb === null) {
+              deltas[key] = { diff: null, pct: null, state: 'unavailable', partial };
+              continue;
+            }
             const diff = Math.round((vb - va) * 100) / 100;
-            const pct = va !== 0 ? ((diff / Math.abs(va)) * 100).toFixed(1) + '%' : '0%';
-            deltas[key] = { diff, pct };
+            if (va === 0) {
+              deltas[key] = { diff, pct: null, state: 'baseline-zero', partial };
+            } else {
+              deltas[key] = { diff, pct: ((diff / Math.abs(va)) * 100).toFixed(1) + '%', state: partial ? 'partial' : 'measured', partial };
+            }
           }
 
           return {
             period1: { start: p1Start, end: p1End, days: d1, ...m1 },
             period2: { start: p2Start, end: p2End, days: d2, ...m2 },
             deltas,
+            coverage: { period1: coverage1, period2: coverage2 },
+            unavailableSources,
           };
         },
+        { cacheResult: (value) => value.unavailableSources.length === 0 },
       );
 
       return json(payload);
@@ -194,78 +332,71 @@ export const GET: APIRoute = async ({ request }) => {
 
           const errors: unknown[] = [];
           const sink = makeErrorSink(errors);
-          const [hrvRes, rhrRes] = await Promise.all([
-            ghList('daily-heart-rate-variability', { filter: hrvFilter, pageSize: 100 }).catch(sink),
-            ghList('daily-resting-heart-rate', { filter: rhrFilter, pageSize: 100 }).catch(sink),
+          const [hrvPoints, rhrPoints] = await Promise.all([
+            ghListAll('daily-heart-rate-variability', hrvFilter, 100).catch(sink),
+            ghListAll('daily-resting-heart-rate', rhrFilter, 100).catch(sink),
           ]);
           throwIfAllFailed(errors, 2);
 
-          const hrvValues: number[] = [];
-          const hrvDaily: HrvDayEntry[] = [];
-          for (const p of (hrvRes as ListResponse | null)?.dataPoints || []) {
-            const hrv = p?.dailyHeartRateVariability as Record<string, unknown> | undefined;
-            if (!hrv) continue;
-            // API field: averageHeartRateVariabilityMilliseconds
-            const val = hrv.averageHeartRateVariabilityMilliseconds;
-            if (val != null) {
-              const n = Number(val);
-              hrvValues.push(n);
-              hrvDaily.push({
-                date: hrv.date,
-                rmssd_ms: n,
-                entropy: hrv.entropy != null ? Number(hrv.entropy) : null,
-                deep_sleep_rmssd_ms: hrv.deepSleepRootMeanSquareOfSuccessiveDifferencesMilliseconds != null
-                  ? Number(hrv.deepSleepRootMeanSquareOfSuccessiveDifferencesMilliseconds)
-                  : null,
-                non_rem_hr_bpm: hrv.nonRemHeartRateBeatsPerMinute ? Number(hrv.nonRemHeartRateBeatsPerMinute) : null,
-              });
-            }
-          }
+          const hrvFlattened = (hrvPoints ?? []).map((point) => flattenDailyAveragePoint(point, 'dailyHeartRateVariability', 'averageHeartRateVariabilityMilliseconds'));
+          const rhrFlattened = (rhrPoints ?? []).map((point) => flattenDailyAveragePoint(point, 'dailyRestingHeartRate', 'beatsPerMinute'));
+          const hrvSeries = hrvPoints === null
+            ? failedSeries(days)
+            : normalizeDatedRecords(hrvFlattened, 'average', days, endDate);
+          const rhrSeries = rhrPoints === null
+            ? failedSeries(days)
+            : normalizeDatedRecords(rhrFlattened, 'average', days, endDate);
 
-          const rhrValues: number[] = [];
-          const rhrDaily: RhrDayEntry[] = [];
-          for (const p of (rhrRes as ListResponse | null)?.dataPoints || []) {
-            const rhr = p?.dailyRestingHeartRate as Record<string, unknown> | undefined;
-            if (!rhr) continue;
-            const val = rhr.beatsPerMinute;
-            if (val != null) {
-              const n = Number(val);
-              rhrValues.push(n);
-              const meta = rhr.dailyRestingHeartRateMetadata as Record<string, unknown> | undefined;
-              rhrDaily.push({
-                date: rhr.date,
-                bpm: n,
-                calculation_method: (meta?.calculationMethod as string) ?? null,
-              });
-            }
-          }
-
-          const hrvAvg = hrvValues.length ? hrvValues.reduce((a, b) => a + b, 0) / hrvValues.length : 0;
-          const rhrAvg = rhrValues.length ? rhrValues.reduce((a, b) => a + b, 0) / rhrValues.length : 0;
-
-          const readiness = computeReadiness(hrvAvg, rhrAvg);
+          const hrvAvg = hrvSeries.average;
+          const rhrAvg = rhrSeries.average;
+          const hrvValues = hrvSeries.rows.filter((row) => row.value !== null).map((row) => row.value as number);
+          const rhrValues = rhrSeries.rows.filter((row) => row.value !== null).map((row) => row.value as number);
+          const readiness = hrvAvg !== null && rhrAvg !== null ? computeReadiness(hrvAvg, rhrAvg) : null;
+          const unavailableSources = [
+            hrvPoints === null ? 'hrv' : null,
+            rhrPoints === null ? 'restingHr' : null,
+          ].filter((name): name is string => name !== null);
 
           return {
             days,
             startDate,
             endDate,
             hrv: {
-              count: hrvValues.length,
-              avg: Math.round(hrvAvg * 10) / 10,
-              min: hrvValues.length ? Math.min(...hrvValues) : 0,
-              max: hrvValues.length ? Math.max(...hrvValues) : 0,
+              count: hrvSeries.measuredCount,
+              avg: rounded(hrvAvg, 1),
+              min: hrvValues.length ? Math.min(...hrvValues) : null,
+              max: hrvValues.length ? Math.max(...hrvValues) : null,
             },
             restingHr: {
-              count: rhrValues.length,
-              avg: Math.round(rhrAvg * 10) / 10,
-              min: rhrValues.length ? Math.min(...rhrValues) : 0,
-              max: rhrValues.length ? Math.max(...rhrValues) : 0,
+              count: rhrSeries.measuredCount,
+              avg: rounded(rhrAvg, 1),
+              min: rhrValues.length ? Math.min(...rhrValues) : null,
+              max: rhrValues.length ? Math.max(...rhrValues) : null,
             },
-            dailyHrv: hrvDaily,
-            dailyRhr: rhrDaily,
+            dailyHrv: measuredDailyRows(hrvSeries.rows, (date, value, sources): HrvDayEntry => ({
+              date,
+              rmssd_ms: value,
+              entropy: null,
+              deep_sleep_rmssd_ms: null,
+              non_rem_hr_bpm: null,
+              ...(sources?.length ? { sources } : {}),
+            })),
+            dailyRhr: measuredDailyRows(rhrSeries.rows, (date, value, sources): RhrDayEntry => ({
+              date,
+              bpm: value,
+              calculation_method: null,
+              ...(sources?.length ? { sources } : {}),
+            })),
             readiness,
+            readinessState: readiness === null ? 'unavailable' : 'heuristic',
+            coverage: {
+              hrv: hrvSeries.coverage,
+              restingHr: rhrSeries.coverage,
+            },
+            unavailableSources,
           };
         },
+        { cacheResult: (value) => value.unavailableSources.length === 0 },
       );
 
       return json(payload);
@@ -291,18 +422,28 @@ export const GET: APIRoute = async ({ request }) => {
 
           const errors: unknown[] = [];
           const sink = makeErrorSink(errors);
-          const [coreRes, sleepRes] = await Promise.all([
-            ghList('core-body-temperature', { filter: coreFilter, pageSize: 1000 }).catch(sink),
-            ghList('daily-sleep-temperature-derivations', { filter: sleepTempFilter, pageSize: 100 }).catch(sink),
+          const [corePoints, sleepPoints] = await Promise.all([
+            ghListAll('core-body-temperature', coreFilter, 1000).catch(sink),
+            ghListAll('daily-sleep-temperature-derivations', sleepTempFilter, 100).catch(sink),
           ]);
           throwIfAllFailed(errors, 2);
+          const unavailableSources = [
+            corePoints === null ? 'coreBodyTemperature' : null,
+            sleepPoints === null ? 'sleepTemperature' : null,
+          ].filter((name): name is string => name !== null);
 
           return {
-            coreBodyTemperature: (coreRes as ListResponse | null)?.dataPoints || [],
-            sleepTemperature: (sleepRes as ListResponse | null)?.dataPoints || [],
+            coreBodyTemperature: corePoints ?? [],
+            sleepTemperature: sleepPoints ?? [],
             period: { start: startDate, end: endDate },
+            coverage: {
+              coreBodyTemperature: simpleListCoverage(corePoints === null ? null : corePoints.length),
+              sleepTemperature: simpleListCoverage(sleepPoints === null ? null : sleepPoints.length),
+            },
+            unavailableSources,
           };
         },
+        { cacheResult: (value) => value.unavailableSources.length === 0 },
       );
 
       return json(payload);
