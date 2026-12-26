@@ -1,12 +1,12 @@
 import type { APIRoute } from 'astro';
 import { json, jsonError } from '@lib/api-utils';
 import { apiCache, CACHE_PREFIXES } from '@lib/cache';
-import { toNumber } from '@lib/extract';
 import { inclusiveDays, isRealDate, parseFlexibleRange } from '@lib/date-range';
 import { addDays, nextDay, todayLocal } from '@lib/filters';
 import { GhError, ghList, ghListAll } from '@lib/gh-client';
 import { ghDailyRollUpRange } from '@lib/rollup';
 import { computeReadiness } from '@lib/stats';
+import { canonicalSleepSeries } from '@lib/canonical-sleep';
 import type { ListResponse, RollupResponse } from '@lib/gh-types';
 
 const isValidDate = isRealDate;
@@ -117,20 +117,12 @@ export const GET: APIRoute = async ({ request }) => {
             return count > 0 ? total / count : 0;
           };
 
-          const sumSleep = (res: ListResponse | null): { total: number; sessions: number } => {
-            let total = 0;
-            let sessions = 0;
-            for (const p of res?.dataPoints || []) {
-              const mins = toNumber(
-                (p?.sleep as { summary?: { minutesAsleep?: unknown } } | undefined)?.summary
-                  ?.minutesAsleep,
-              );
-              if (mins && mins > 0) {
-                total += mins;
-                sessions++;
-              }
-            }
-            return { total, sessions };
+          const sumSleep = (res: ListResponse | null, rangeDays: number, rangeEnd: string): { total: number; sessions: number } => {
+            const canonical = canonicalSleepSeries(res?.dataPoints || [], rangeDays, rangeEnd);
+            return {
+              total: canonical.rows.reduce((sum, row) => sum + (row.asleepMinutes ?? 0), 0),
+              sessions: canonical.rows.reduce((sum, row) => sum + row.sessions, 0),
+            };
           };
 
           // Math.max(1, ...) guards against division by zero on degenerate ranges
@@ -140,8 +132,8 @@ export const GET: APIRoute = async ({ request }) => {
           const N = METRICS.length;
           const p1 = fetches.slice(0, N) as (RollupResponse | null)[];
           const p2 = fetches.slice(N, N * 2) as (RollupResponse | null)[];
-          const sleep1 = sumSleep(fetches[N * 2] as ListResponse | null);
-          const sleep2 = sumSleep(fetches[N * 2 + 1] as ListResponse | null);
+          const sleep1 = sumSleep(fetches[N * 2] as ListResponse | null, Math.round(d1), p1End);
+          const sleep2 = sumSleep(fetches[N * 2 + 1] as ListResponse | null, Math.round(d2), p2End);
 
           const m1 = {
             avg_daily_steps: Math.round(sumField(p1[0], ['steps', 'countSum']) / d1),

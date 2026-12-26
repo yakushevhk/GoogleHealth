@@ -86,6 +86,19 @@ describe('cross-source civil-series provenance', () => {
     expect(overlapping.rows[0]?.conflict).toBe(true);
   });
 
+  it('collapses exact duplicate timed coverage before evaluating neighboring disjoint intervals', () => {
+    const coverage = normalizeCivilSeries([
+      { date: '2026-01-02', sum: 300, start: '2026-01-02T08:00:00Z', end: '2026-01-02T09:00:00Z', recordName: 'steps-a', dataSource: source('watch-a') },
+      { date: '2026-01-02', sum: 300, start: '2026-01-02T08:00:00Z', end: '2026-01-02T09:00:00Z', recordName: 'steps-a-copy', dataSource: source('watch-b') },
+      { date: '2026-01-02', sum: 200, start: '2026-01-02T10:00:00Z', end: '2026-01-02T11:00:00Z', recordName: 'steps-late', dataSource: source('watch-a') },
+    ], 1, '2026-01-02', 'total');
+
+    expect(coverage.rows[0]?.value).toBe(500);
+    expect(coverage.rows[0]?.partial).toBe(true);
+    expect(coverage.rows[0]?.conflict).not.toBe(true);
+    expect(coverage.duplicateRows).toBe(1);
+  });
+
   it('does not add overlapping pulse intervals and uses duration weighting only for non-overlapping intervals', () => {
     const overlapping = normalizeCivilSeries([
       { date: '2026-01-02', avg: 60, start: '2026-01-02T08:00:00Z', end: '2026-01-02T09:00:00Z', recordName: 'pulse-a', dataSource: source('watch-a') },
@@ -193,6 +206,18 @@ describe('cross-source sleep aggregate provenance', () => {
     expect(coverage.rows[0]?.conflict).toBe(true);
     expect((coverage.rows[0] as unknown as Record<string, unknown>)?.sources).toEqual(['watch-a', 'watch-b']);
     expect((coverage as unknown as Record<string, number>).conflictSessions).toBe(2);
+  });
+
+  it('collapses exact duplicate timed sleep coverage before evaluating neighboring non-overlapping sessions', () => {
+    const coverage = normalizeSleepDurationSeries([
+      { date: '2026-01-02', start: '2026-01-01T23:00:00Z', end: '2026-01-02T05:00:00Z', startUtcOffset: 'PT0S', endUtcOffset: 'PT0S', asleepMinutes: 300, recordName: 'sleep-a', dataSource: source('watch-a') },
+      { date: '2026-01-02', start: '2026-01-01T23:00:00Z', end: '2026-01-02T05:00:00Z', startUtcOffset: 'PT0S', endUtcOffset: 'PT0S', asleepMinutes: 300, recordName: 'sleep-a-copy', dataSource: source('watch-b') },
+      { date: '2026-01-02', start: '2026-01-02T12:00:00Z', end: '2026-01-02T13:00:00Z', startUtcOffset: 'PT0S', endUtcOffset: 'PT0S', asleepMinutes: 60, recordName: 'sleep-nap', dataSource: source('watch-a') },
+    ], 1, '2026-01-02');
+
+    expect(coverage.rows[0]?.value).toBe(360);
+    expect(coverage.rows[0]?.conflict).not.toBe(true);
+    expect(coverage.duplicateSessions).toBe(1);
   });
 
   it('uses only the newest revision of a duplicate sleep record while aggregating non-overlapping sessions', () => {

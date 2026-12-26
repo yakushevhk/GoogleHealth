@@ -60,11 +60,19 @@ function recordIdOf(record: Record<string, unknown>): string | null {
 
 /** Exact provenance exposed by the source response. A display label is never
  * invented from another record; absent provenance remains unattributed. */
+const provenanceCache = new WeakMap<Record<string, unknown>, RecordProvenance>();
+
+// Parsed API response objects are immutable snapshots in the dashboard client.
+// WeakMap memoization therefore cannot observe stale provenance mutations and
+// still avoids repeated object walks for large exports.
+
 export function provenanceOfRecord(value: unknown): RecordProvenance {
   const record = asRecord(value);
   if (!record) {
     return { recordId: null, sourceId: null, sourceLabel: null, revisionTime: null, explicit: false, malformed: false };
   }
+  const cached = provenanceCache.get(record);
+  if (cached) return cached;
   const explicit = Object.hasOwn(record, 'dataSource') || Object.hasOwn(record, 'source') || Object.hasOwn(record, 'provenance');
   const rawSource = record.dataSource ?? record.source ?? (asRecord(record.provenance)?.source ?? null);
   let sourceId: string | null = null;
@@ -83,7 +91,7 @@ export function provenanceOfRecord(value: unknown): RecordProvenance {
   const revisionTime = revisionRaw === null || revisionRaw === undefined ? null : parseQualifiedInstant(revisionRaw);
   const revisionMalformed = revisionRaw !== null && revisionRaw !== undefined && revisionTime === null;
   const malformed = (explicit && !sourceId && !sourceLabel) || revisionMalformed;
-  return {
+  const result = {
     recordId: recordIdOf(record),
     sourceId,
     sourceLabel,
@@ -91,6 +99,8 @@ export function provenanceOfRecord(value: unknown): RecordProvenance {
     explicit,
     malformed,
   };
+  provenanceCache.set(record, result);
+  return result;
 }
 
 export function sourceLabelsForRecord(value: unknown): string[] {
@@ -181,6 +191,9 @@ function provenanceSummary(records: unknown[]): { sources: string[]; state: 'att
     else absent += 1;
   }
   const categories = Number(attributed > 0) + Number(absent > 0) + Number(malformed > 0);
+  // Source identity order is metadata, not measurement order. Sorting keeps
+  // table/export output stable when pages or retries arrive out of order.
+  sources.sort();
   return {
     sources,
     state: malformed > 0 && attributed === 0 && absent === 0
@@ -210,11 +223,22 @@ function parseUtcOffsetSeconds(value: unknown): number | null {
   return Number.isFinite(signed) && Math.abs(signed) <= 18 * 3600 ? signed : null;
 }
 
-export function civilDateFromInstantAndOffset(instantValue: unknown, offsetValue: unknown): string | null {
+export function civilTimePartsFromInstantAndOffset(
+  instantValue: unknown,
+  offsetValue: unknown,
+): { date: string; hours: number } | null {
   const instant = parseQualifiedInstant(instantValue);
   const offset = parseUtcOffsetSeconds(offsetValue);
   if (instant === null || offset === null) return null;
-  return new Date(instant + offset * 1000).toISOString().slice(0, 10);
+  const shifted = new Date(instant + offset * 1000);
+  return {
+    date: shifted.toISOString().slice(0, 10),
+    hours: shifted.getUTCHours() + shifted.getUTCMinutes() / 60,
+  };
+}
+
+export function civilDateFromInstantAndOffset(instantValue: unknown, offsetValue: unknown): string | null {
+  return civilTimePartsFromInstantAndOffset(instantValue, offsetValue)?.date ?? null;
 }
 
 export function awakeMinutesCoverage(session: SleepLike | null | undefined): AwakeCoverage {
@@ -404,7 +428,7 @@ export function normalizeCivilSeries(
   for (let index = 0; index < totalDays; index += 1) {
     const date = civilFromEpoch(startEpoch + index * 86_400_000);
     const group = grouped.get(date) ?? [];
-    const candidates: { value: number; timed: TimedCoverage }[] = [];
+    let candidates: { value: number; timed: TimedCoverage }[] = [];
     let invalidValuesForDay = 0;
     let invalidProvenanceValuesForDay = 0;
     for (const point of group) {
@@ -428,6 +452,23 @@ export function normalizeCivilSeries(
         invalidValuesForDay += 1;
       } else candidates.push({ value: candidate, timed });
     }
+    // Exact same timed coverage may arrive as multiple source submissions in
+    // large exports. Collapse it before overlap detection so identical duplicate
+    // coverage does not turn neighboring disjoint intervals into a false conflict.
+    const exactCoverageSeen = new Set<string>();
+    let exactCoverageDuplicates = 0;
+    candidates = candidates.filter((candidate) => {
+      if (!candidate.timed.present || candidate.timed.startMs === null || candidate.timed.endMs === null) return true;
+      const key = `${candidate.value}:${candidate.timed.startMs}:${candidate.timed.endMs}`;
+      if (exactCoverageSeen.has(key)) {
+        exactCoverageDuplicates += 1;
+        return false;
+      }
+      exactCoverageSeen.add(key);
+      return true;
+    });
+    duplicateRows += exactCoverageDuplicates;
+
     const distinctValues = new Set(candidates.map((candidate) => candidate.value));
     let value: number | null = null;
     let conflict = false;
@@ -437,13 +478,20 @@ export function normalizeCivilSeries(
     } else if (candidates.length > 1) {
       const allTimed = candidates.every((candidate) => candidate.timed.present && candidate.timed.startMs !== null && candidate.timed.endMs !== null);
       if (allTimed) {
+        // Sorted interval sweep: same overlap semantics as pairwise comparison,
+        // but linearithmic for large multi-source days.
+        const timedCandidates = candidates
+          .map((candidate) => candidate.timed)
+          .filter((timed) => timed.startMs !== null && timed.endMs !== null)
+          .sort((a, b) => (a.startMs ?? 0) - (b.startMs ?? 0));
         let overlapping = false;
-        for (let left = 0; left < candidates.length; left += 1) {
-          for (let right = left + 1; right < candidates.length; right += 1) {
-            const a = candidates[left].timed;
-            const b = candidates[right].timed;
-            if (a.startMs !== null && a.endMs !== null && b.startMs !== null && b.endMs !== null && a.startMs < b.endMs && b.startMs < a.endMs) overlapping = true;
+        let furthestEnd = -Infinity;
+        for (const timed of timedCandidates) {
+          if ((timed.startMs ?? 0) < furthestEnd) {
+            overlapping = true;
+            break;
           }
+          furthestEnd = Math.max(furthestEnd, timed.endMs ?? -Infinity);
         }
         if (overlapping) {
           const first = candidates[0];
@@ -764,6 +812,7 @@ export function normalizeSleepDurationSeries(
   let partialDays = 0;
   let conflictSessions = 0;
   let conflictDays = 0;
+  let exactCoverageDuplicateSessions = 0;
 
   for (let index = 0; index < totalDays; index += 1) {
     const date = civilFromEpoch(startEpoch + index * 86_400_000);
@@ -796,18 +845,40 @@ export function normalizeSleepDurationSeries(
       continue;
     }
 
-    const timedValidIndexes = usableGroup
+    // Exact same timed sleep coverage can arrive as multiple source submissions.
+    // Count that coverage once before overlap detection, while differing
+    // overlapping coverage remains an explicit conflict.
+    const exactCoverageSeen = new Set<string>();
+    const coverageGroup = usableGroup.filter((entry) => {
+      if (entry.duration.state !== 'valid' || entry.duration.value === null || entry.startMs === null || entry.endMs === null || entry.endMs <= entry.startMs) return true;
+      const key = `${entry.duration.value}:${entry.startMs}:${entry.endMs}`;
+      if (exactCoverageSeen.has(key)) {
+        exactCoverageDuplicateSessions += 1;
+        return false;
+      }
+      exactCoverageSeen.add(key);
+      return true;
+    });
+
+    const timedValidIndexes = coverageGroup
       .map((entry, entryIndex) => ({ entry, entryIndex }))
       .filter(({ entry }) => entry.duration.state === 'valid' && entry.startMs !== null && entry.endMs !== null && entry.endMs > entry.startMs);
+    // Sorted interval sweep marks every interval participating in overlap
+    // without quadratic pairwise work on large multi-source days.
     const overlapping = new Set<number>();
-    for (let left = 0; left < timedValidIndexes.length; left += 1) {
-      for (let right = left + 1; right < timedValidIndexes.length; right += 1) {
-        const a = timedValidIndexes[left].entry;
-        const b = timedValidIndexes[right].entry;
-        if (a.startMs !== null && a.endMs !== null && b.startMs !== null && b.endMs !== null && a.startMs < b.endMs && b.startMs < a.endMs) {
-          overlapping.add(timedValidIndexes[left].entryIndex);
-          overlapping.add(timedValidIndexes[right].entryIndex);
-        }
+    const sortedTimed = [...timedValidIndexes].sort((a, b) => (a.entry.startMs ?? 0) - (b.entry.startMs ?? 0));
+    let furthestEnd = -Infinity;
+    let furthestIndex = -1;
+    for (const item of sortedTimed) {
+      const start = item.entry.startMs ?? 0;
+      const end = item.entry.endMs ?? -Infinity;
+      if (start < furthestEnd) {
+        overlapping.add(item.entryIndex);
+        if (furthestIndex >= 0) overlapping.add(furthestIndex);
+      }
+      if (end > furthestEnd) {
+        furthestEnd = end;
+        furthestIndex = item.entryIndex;
       }
     }
     if (overlapping.size > 0) {
@@ -821,7 +892,8 @@ export function normalizeSleepDurationSeries(
     let validCount = 0;
     let missing = 0;
     let invalid = 0;
-    for (const entry of dateReliableGroup) {
+    const reliableCoverageGroup = coverageGroup.filter((entry) => !entry.timezoneUnknown);
+    for (const entry of reliableCoverageGroup) {
       if (entry.duration.state === 'valid' && entry.duration.value !== null) {
         validTotal += entry.duration.value;
         validCount += 1;
@@ -863,7 +935,7 @@ export function normalizeSleepDurationSeries(
     totalSessions: malformedContainer ? 1 : sessionList.length,
     totalDays,
     revisedSessions: dedupe.revisedRecords,
-    duplicateSessions: dedupe.duplicateRecords,
+    duplicateSessions: dedupe.duplicateRecords + exactCoverageDuplicateSessions,
     conflictSessions,
     conflictDays,
     unknownTimezoneSessions,

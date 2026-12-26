@@ -77,6 +77,7 @@
         "before": null,
         "raceNewDate": ""
       },
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -155,6 +156,7 @@
         "before": null,
         "raceNewDate": ""
       },
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -233,6 +235,7 @@
         "before": null,
         "raceNewDate": ""
       },
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -311,6 +314,7 @@
         "before": null,
         "raceNewDate": ""
       },
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -370,7 +374,7 @@
         "stepPointCount": 7,
         "stepSparklineAria": "7 measurements, unit steps. Use arrow keys, Home and End to inspect exact values.",
         "stepRetryVisible": false,
-        "todayRecap": "DateDec 26 (2026-12-26)Selected-day summarySelected-day summary request failed; retry is availableStep historyrequest completedStepsNo dataDistanceNo dataSleepNo dataWorkoutsSelected-day summary request failed; retry is availableData freshnessDevice sync status unavailableTime zoneTimes are shown in the browser local time zone; source UTC offsets remain visible in raw data.PrivacyDashboard data stays in this local deployment; demo screenshots use synthetic data.",
+        "todayRecap": "DateDec 26 (2026-12-26)Selected-day summarySelected-day summary request failed; retry is availableStep historyrequest completedStepsNo dataDistanceNo dataSleepNo dataWorkoutsSelected-day summary request failed; retry is availableMeasurement provenanceunattributed upstream aggregate or unavailableData freshnessDevice sync status unavailableTime zoneTimes are shown in the browser local time zone; source UTC offsets remain visible in raw data.PrivacyDashboard data stays in this local deployment; demo screenshots use synthetic data.",
         "motionTransition": "0.15s",
         "healthRecap": "",
         "errorVisible": false,
@@ -381,6 +385,7 @@
         "before": null,
         "raceNewDate": ""
       },
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -440,7 +445,7 @@
         "stepPointCount": 7,
         "stepSparklineAria": "7 измерений, единица шагов. Используйте стрелки, Home и End для просмотра точных значений.",
         "stepRetryVisible": false,
-        "todayRecap": "Дата26 дек. (2026-12-26)Сводка выбранного дняЗапрос сводки выбранного дня не удался; доступен повторИстория шаговзапрос выполненШагиНет данныхДистанцияНет данныхСонНет данныхТренировкиЗапрос сводки выбранного дня не удался; доступен повторСвежесть данныхСтатус синхронизации устройства недоступенЧасовой поясВремя показано в локальном часовом поясе браузера; исходные UTC-смещения видны в raw-данных.КонфиденциальностьДанные остаются в этом локальном развёртывании; демонстрационные снимки используют синтетические данные.",
+        "todayRecap": "Дата26 дек. (2026-12-26)Сводка выбранного дняЗапрос сводки выбранного дня не удался; доступен повторИстория шаговзапрос выполненШагиНет данныхДистанцияНет данныхСонНет данныхТренировкиЗапрос сводки выбранного дня не удался; доступен повторПринадлежность измеренийагрегат upstream без указания источника или недоступенСвежесть данныхСтатус синхронизации устройства недоступенЧасовой поясВремя показано в локальном часовом поясе браузера; исходные UTC-смещения видны в raw-данных.КонфиденциальностьДанные остаются в этом локальном развёртывании; демонстрационные снимки используют синтетические данные.",
         "motionTransition": "0.15s",
         "healthRecap": "",
         "errorVisible": false,
@@ -451,6 +456,7 @@
         "before": null,
         "raceNewDate": ""
       },
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -510,7 +516,7 @@
         "stepPointCount": 7,
         "stepSparklineAria": "7 measurements, unit steps. Use arrow keys, Home and End to inspect exact values.",
         "stepRetryVisible": false,
-        "todayRecap": "DateDec 26 (2026-12-26)Selected-day summaryrequest completedStep historyrequest completedSteps0 stepsDistance0.00 kmSleepNo dataWorkoutsZero recorded workoutsData freshnessGoogle Health API · synced 8 min agoTime zoneTimes are shown in the browser local time zone; source UTC offsets remain visible in raw data.PrivacyDashboard data stays in this local deployment; demo screenshots use synthetic data.",
+        "todayRecap": "DateDec 26 (2026-12-26)Selected-day summaryrequest completedStep historyrequest completedSteps0 stepsDistance0.00 kmSleepNo dataWorkoutsZero recorded workoutsMeasurement provenanceunattributed upstream aggregate or unavailableData freshnessGoogle Health API · synced 8 min agoTime zoneTimes are shown in the browser local time zone; source UTC offsets remain visible in raw data.PrivacyDashboard data stays in this local deployment; demo screenshots use synthetic data.",
         "motionTransition": "0.15s",
         "healthRecap": "",
         "errorVisible": false,
@@ -545,7 +551,7 @@
               "retryVisible": true
             }
           ],
-          "todayRecap": "DateDec 26 (2026-12-26)Selected-day summarySelected-day summary request failed; retry is availableStep historyrequest completedStepsNo dataDistanceNo dataSleepNo dataWorkoutsSelected-day summary request failed; retry is availableData freshnessGoogle Health API · synced 8 min agoTime zoneTimes are shown in the browser local time zone; source UTC offsets remain visible in raw data.PrivacyDashboard data stays in this local deployment; demo screenshots use synthetic data.",
+          "todayRecap": "DateDec 26 (2026-12-26)Selected-day summarySelected-day summary request failed; retry is availableStep historyrequest completedStepsNo dataDistanceNo dataSleepNo dataWorkoutsSelected-day summary request failed; retry is availableMeasurement provenanceunattributed upstream aggregate or unavailableData freshnessGoogle Health API · synced 8 min agoTime zoneTimes are shown in the browser local time zone; source UTC offsets remain visible in raw data.PrivacyDashboard data stays in this local deployment; demo screenshots use synthetic data.",
           "healthRecap": "",
           "fitnessCount": "",
           "fitnessWorkoutText": "",
@@ -554,6 +560,7 @@
         },
         "raceNewDate": ""
       },
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -613,7 +620,7 @@
         "stepPointCount": 7,
         "stepSparklineAria": "7 measurements, unit steps. Use arrow keys, Home and End to inspect exact values.",
         "stepRetryVisible": false,
-        "todayRecap": "DateDec 26 (2026-12-26)Selected-day summarySelected-day summary request failed; retry is availableStep historyrequest completedStepsNo dataDistanceNo dataSleepNo dataWorkoutsSelected-day summary request failed; retry is availableData freshnessGoogle Health API · synced 8 min agoTime zoneTimes are shown in the browser local time zone; source UTC offsets remain visible in raw data.PrivacyDashboard data stays in this local deployment; demo screenshots use synthetic data.",
+        "todayRecap": "DateDec 26 (2026-12-26)Selected-day summarySelected-day summary request failed; retry is availableStep historyrequest completedStepsNo dataDistanceNo dataSleepNo dataWorkoutsSelected-day summary request failed; retry is availableMeasurement provenanceunattributed upstream aggregate or unavailableData freshnessGoogle Health API · synced 8 min agoTime zoneTimes are shown in the browser local time zone; source UTC offsets remain visible in raw data.PrivacyDashboard data stays in this local deployment; demo screenshots use synthetic data.",
         "motionTransition": "0.15s",
         "healthRecap": "",
         "errorVisible": false,
@@ -624,6 +631,7 @@
         "before": null,
         "raceNewDate": ""
       },
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -647,7 +655,7 @@
         "fitnessEnergy": "Error",
         "fitnessSource": "Device sync status unavailable",
         "fitnessWorkoutText": "Workout history request failedRetry is available; missing values remain empty rather than becoming zero.",
-        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyWorkout history request failed; retry is availableStep historyrequest completedWorkoutsErrorDuration coverageWorkout history request failed; retry is availableSelected-date stepsSelected-day summary request failedDistanceErrorEnergyErrorDevice syncDevice sync status request failedSourceDevice sync status unavailable",
+        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyWorkout history request failed; retry is availableStep historyrequest completedWorkoutsErrorDuration coverageWorkout history request failed; retry is availableSelected-date stepsSelected-day summary request failedDistanceErrorEnergyErrorDevice syncDevice sync status request failedMeasurement provenanceunattributed or unavailableSourceDevice sync status unavailable",
         "fitnessExerciseRetryVisible": true,
         "fitnessStepRetryVisible": false,
         "fitnessStepPointCount": 7,
@@ -698,6 +706,7 @@
         "before": null,
         "raceNewDate": ""
       },
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -720,8 +729,8 @@
         "fitnessDistance": "42,42",
         "fitnessEnergy": "1 633",
         "fitnessSource": "Google Health API · синхронизировано 8 мин назад",
-        "fitnessWorkoutText": "Morning run7:23–12:41 · 26 дек.5 ч 19 мин · 5,39 km · 337 ккал оценка · 7 115 шаговIntervals7:19–13:06 · 24 дек.5 ч 48 мин · 6,88 km · 397 ккал оценка · 9 082 шаговCycling7:12–13:58 · 23 дек.6 ч 46 мин · 20,26 km · 426 ккал оценка · 26 743 шаговEvening walk18:31–20:36 · 21 дек.2 ч 5 мин · 4,05 km · 144 ккал оценка · 5 346 шаговMorning run7:11–12:15 · 20 дек.5 ч 5 мин · 5,84 km · 329 ккал оценка · 7 709 шагов",
-        "fitnessRecap": "Диапазон2026-12-20 – 2026-12-26История тренировокзапрос выполненИстория шаговЗапрос истории шагов не удался; доступен повторТренировки5 записаноПокрытие длительности5/5 измереноШаги за выбранную дату8 701 stepsДистанция42,42 kmЭнергия1 633 ккал оценкаСинхронизация устройствазапрос выполненИсточникGoogle Health API · синхронизировано 8 мин назад",
+        "fitnessWorkoutText": "Morning run7:23–12:41 · 26 дек.5 ч 19 мин · 5,39 km · 337 ккал оценка · 7 115 шагов · источник: watchIntervals7:19–13:06 · 24 дек.5 ч 48 мин · 6,88 km · 397 ккал оценка · 9 082 шагов · источник: watchCycling7:12–13:58 · 23 дек.6 ч 46 мин · 20,26 km · 426 ккал оценка · 26 743 шагов · источник: watchEvening walk18:31–20:36 · 21 дек.2 ч 5 мин · 4,05 km · 144 ккал оценка · 5 346 шагов · источник: watchMorning run7:11–12:15 · 20 дек.5 ч 5 мин · 5,84 km · 329 ккал оценка · 7 709 шагов · источник: watch",
+        "fitnessRecap": "Диапазон2026-12-20 – 2026-12-26История тренировокзапрос выполненИстория шаговЗапрос истории шагов не удался; доступен повторТренировки5 записаноПокрытие длительности5/5 измереноШаги за выбранную дату8 701 stepsДистанция42,42 kmЭнергия1 633 ккал оценкаСинхронизация устройствазапрос выполненПринадлежность измеренийwatchИсточникGoogle Health API · синхронизировано 8 мин назад",
         "fitnessExerciseRetryVisible": false,
         "fitnessStepRetryVisible": true,
         "fitnessStepPointCount": 0,
@@ -772,6 +781,7 @@
         "before": null,
         "raceNewDate": ""
       },
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -795,7 +805,7 @@
         "fitnessEnergy": "No data",
         "fitnessSource": "Google Health API · synced 8 min ago",
         "fitnessWorkoutText": "No workoutsNo recorded exercise sessions in this range.",
-        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyrequest completedStep historyrequest completedWorkoutsZero recorded workoutsDuration coverageRecorded exercise list: zero entriesSelected-date steps0 stepsDistanceNo dataEnergyNo dataDevice syncrequest completedSourceGoogle Health API · synced 8 min ago",
+        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyrequest completedStep historyrequest completedWorkoutsZero recorded workoutsDuration coverageRecorded exercise list: zero entriesSelected-date steps0 stepsDistanceNo dataEnergyNo dataDevice syncrequest completedMeasurement provenanceunattributed or unavailableSourceGoogle Health API · synced 8 min ago",
         "fitnessExerciseRetryVisible": false,
         "fitnessStepRetryVisible": false,
         "fitnessStepPointCount": 7,
@@ -854,6 +864,7 @@
         },
         "raceNewDate": ""
       },
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -876,8 +887,8 @@
         "fitnessDistance": "42.42",
         "fitnessEnergy": "1,633",
         "fitnessSource": "Google Health API · synced 8 min ago",
-        "fitnessWorkoutText": "Morning run7:23 AM–12:41 PM · Dec 265 h 19 min · 5.39 km · 337 kcal estimated · 7,115 stepsIntervals7:19 AM–1:06 PM · Dec 245 h 48 min · 6.88 km · 397 kcal estimated · 9,082 stepsCycling7:12 AM–1:58 PM · Dec 236 h 46 min · 20.26 km · 426 kcal estimated · 26,743 stepsEvening walk6:31 PM–8:36 PM · Dec 212 h 5 min · 4.05 km · 144 kcal estimated · 5,346 stepsMorning run7:11 AM–12:15 PM · Dec 205 h 5 min · 5.84 km · 329 kcal estimated · 7,709 steps",
-        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyrequest completedStep historyrequest completedWorkouts5 recordedDuration coverage5/5 measuredSelected-date steps8,701 stepsDistance42.42 kmEnergy1,633 kcal estimatedDevice syncrequest completedSourceGoogle Health API · synced 8 min ago",
+        "fitnessWorkoutText": "Morning run7:23 AM–12:41 PM · Dec 265 h 19 min · 5.39 km · 337 kcal estimated · 7,115 steps · source: watchIntervals7:19 AM–1:06 PM · Dec 245 h 48 min · 6.88 km · 397 kcal estimated · 9,082 steps · source: watchCycling7:12 AM–1:58 PM · Dec 236 h 46 min · 20.26 km · 426 kcal estimated · 26,743 steps · source: watchEvening walk6:31 PM–8:36 PM · Dec 212 h 5 min · 4.05 km · 144 kcal estimated · 5,346 steps · source: watchMorning run7:11 AM–12:15 PM · Dec 205 h 5 min · 5.84 km · 329 kcal estimated · 7,709 steps · source: watch",
+        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyrequest completedStep historyrequest completedWorkouts5 recordedDuration coverage5/5 measuredSelected-date steps8,701 stepsDistance42.42 kmEnergy1,633 kcal estimatedDevice syncrequest completedMeasurement provenancewatchSourceGoogle Health API · synced 8 min ago",
         "fitnessExerciseRetryVisible": false,
         "fitnessStepRetryVisible": false,
         "fitnessStepPointCount": 1,
@@ -930,12 +941,13 @@
           "todayRecap": "",
           "healthRecap": "",
           "fitnessCount": "5 workouts",
-          "fitnessWorkoutText": "Morning run7:23 AM–12:41 PM · Dec 265 h 19 min · 5.39 km · 337 kcal estimated · 7,115 stepsIntervals7:19 AM–1:06 PM · Dec 245 h 48 min · 6.88 km · 397 kcal estimated · 9,082 stepsCycling7:12 AM–1:58 PM · Dec 236 h 46 min · 20.26 km · 426 kcal estimated · 26,743 stepsEvening walk6:31 PM–8:36 PM · Dec 212 h 5 min · 4.05 km · 144 kcal estimated · 5,346 stepsMorning run7:11 AM–12:15 PM · Dec 205 h 5 min · 5.84 km · 329 kcal estimated · 7,709 steps",
+          "fitnessWorkoutText": "Morning run7:23 AM–12:41 PM · Dec 265 h 19 min · 5.39 km · 337 kcal estimated · 7,115 steps · source: watchIntervals7:19 AM–1:06 PM · Dec 245 h 48 min · 6.88 km · 397 kcal estimated · 9,082 steps · source: watchCycling7:12 AM–1:58 PM · Dec 236 h 46 min · 20.26 km · 426 kcal estimated · 26,743 steps · source: watchEvening walk6:31 PM–8:36 PM · Dec 212 h 5 min · 4.05 km · 144 kcal estimated · 5,346 steps · source: watchMorning run7:11 AM–12:15 PM · Dec 205 h 5 min · 5.84 km · 329 kcal estimated · 7,709 steps · source: watch",
           "fitnessExerciseRetryVisible": false,
           "fitnessStepRetryVisible": true
         },
         "raceNewDate": ""
       },
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -958,8 +970,8 @@
         "fitnessDistance": "42.42",
         "fitnessEnergy": "1,633",
         "fitnessSource": "Google Health API · synced 8 min ago",
-        "fitnessWorkoutText": "Morning run7:23 AM–12:41 PM · Dec 265 h 19 min · 5.39 km · 337 kcal estimated · 7,115 stepsIntervals7:19 AM–1:06 PM · Dec 245 h 48 min · 6.88 km · 397 kcal estimated · 9,082 stepsCycling7:12 AM–1:58 PM · Dec 236 h 46 min · 20.26 km · 426 kcal estimated · 26,743 stepsEvening walk6:31 PM–8:36 PM · Dec 212 h 5 min · 4.05 km · 144 kcal estimated · 5,346 stepsMorning run7:11 AM–12:15 PM · Dec 205 h 5 min · 5.84 km · 329 kcal estimated · 7,709 steps",
-        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyrequest completedStep historyrequest completedWorkouts5 recordedDuration coverage5/5 measuredSelected-date steps8,701 stepsDistance42.42 kmEnergy1,633 kcal estimatedDevice syncrequest completedSourceGoogle Health API · synced 8 min ago",
+        "fitnessWorkoutText": "Morning run7:23 AM–12:41 PM · Dec 265 h 19 min · 5.39 km · 337 kcal estimated · 7,115 steps · source: watchIntervals7:19 AM–1:06 PM · Dec 245 h 48 min · 6.88 km · 397 kcal estimated · 9,082 steps · source: watchCycling7:12 AM–1:58 PM · Dec 236 h 46 min · 20.26 km · 426 kcal estimated · 26,743 steps · source: watchEvening walk6:31 PM–8:36 PM · Dec 212 h 5 min · 4.05 km · 144 kcal estimated · 5,346 steps · source: watchMorning run7:11 AM–12:15 PM · Dec 205 h 5 min · 5.84 km · 329 kcal estimated · 7,709 steps · source: watch",
+        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyrequest completedStep historyrequest completedWorkouts5 recordedDuration coverage5/5 measuredSelected-date steps8,701 stepsDistance42.42 kmEnergy1,633 kcal estimatedDevice syncrequest completedMeasurement provenancewatchSourceGoogle Health API · synced 8 min ago",
         "fitnessExerciseRetryVisible": false,
         "fitnessStepRetryVisible": false,
         "fitnessStepPointCount": 7,
@@ -1012,12 +1024,13 @@
           "todayRecap": "",
           "healthRecap": "",
           "fitnessCount": "5 workouts",
-          "fitnessWorkoutText": "Morning run7:19 AM–12:05 PM · Dec 244 h 47 min · 6.24 km · 327 kcal estimated · 8,237 stepsIntervals7:11 AM–1:28 PM · Dec 226 h 17 min · 5.96 km · 370 kcal estimated · 7,867 stepsCycling7:31 AM–2:00 PM · Dec 216 h 29 min · 17.74 km · 447 kcal estimated · 23,417 stepsEvening walk6:22 PM–8:38 PM · Dec 192 h 17 min · 3.72 km · 119 kcal estimated · 4,910 stepsMorning run7:20 AM–12:44 PM · Dec 185 h 25 min · 5.88 km · 322 kcal estimated · 7,762 steps",
+          "fitnessWorkoutText": "Morning run7:19 AM–12:05 PM · Dec 244 h 47 min · 6.24 km · 327 kcal estimated · 8,237 steps · source: watchIntervals7:11 AM–1:28 PM · Dec 226 h 17 min · 5.96 km · 370 kcal estimated · 7,867 steps · source: watchCycling7:31 AM–2:00 PM · Dec 216 h 29 min · 17.74 km · 447 kcal estimated · 23,417 steps · source: watchEvening walk6:22 PM–8:38 PM · Dec 192 h 17 min · 3.72 km · 119 kcal estimated · 4,910 steps · source: watchMorning run7:20 AM–12:44 PM · Dec 185 h 25 min · 5.88 km · 322 kcal estimated · 7,762 steps · source: watch",
           "fitnessExerciseRetryVisible": false,
           "fitnessStepRetryVisible": true
         },
         "raceNewDate": "2026-12-26"
       },
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -1129,6 +1142,7 @@
         },
         "raceNewDate": ""
       },
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -1188,7 +1202,7 @@
         "stepPointCount": 7,
         "stepSparklineAria": "7 measurements, unit steps. Use arrow keys, Home and End to inspect exact values.",
         "stepRetryVisible": false,
-        "todayRecap": "DateDec 26 (2026-12-26)Selected-day summaryrequest completedStep historyrequest completedSteps8,701 stepsDistance6.79 kmSleepNo dataWorkouts1 · 2 h 19 min · 1/1 durations measuredData freshnessGoogle Health API · synced 8 min agoTime zoneTimes are shown in the browser local time zone; source UTC offsets remain visible in raw data.PrivacyDashboard data stays in this local deployment; demo screenshots use synthetic data.",
+        "todayRecap": "DateDec 26 (2026-12-26)Selected-day summaryrequest completedStep historyrequest completedSteps8,701 stepsDistance6.79 kmSleepNo dataWorkouts1 · 2 h 19 min · 1/1 durations measuredMeasurement provenancewatchData freshnessGoogle Health API · synced 8 min agoTime zoneTimes are shown in the browser local time zone; source UTC offsets remain visible in raw data.PrivacyDashboard data stays in this local deployment; demo screenshots use synthetic data.",
         "motionTransition": "0.15s",
         "healthRecap": "",
         "errorVisible": false,
@@ -1199,6 +1213,7 @@
         "before": null,
         "raceNewDate": "2026-12-26"
       },
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -1277,6 +1292,7 @@
         "before": null,
         "raceNewDate": ""
       },
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -1355,6 +1371,7 @@
         "before": null,
         "raceNewDate": ""
       },
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     }

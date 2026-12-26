@@ -38,6 +38,7 @@
         },
         "fitnessRecap": "",
         "sleepRecap": "",
+        "sleepHero": "",
         "sleepNights": "",
         "hypnogramSegmentCount": 3,
         "hypnogramHostTabIndex": "",
@@ -50,6 +51,7 @@
         "hypnogramKeyboard": {}
       },
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -89,6 +91,7 @@
         },
         "fitnessRecap": "",
         "sleepRecap": "",
+        "sleepHero": "",
         "sleepNights": "",
         "hypnogramSegmentCount": 3,
         "hypnogramHostTabIndex": "",
@@ -101,6 +104,7 @@
         "hypnogramKeyboard": {}
       },
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -140,6 +144,7 @@
         },
         "fitnessRecap": "",
         "sleepRecap": "",
+        "sleepHero": "",
         "sleepNights": "",
         "hypnogramSegmentCount": 3,
         "hypnogramHostTabIndex": "",
@@ -152,6 +157,7 @@
         "hypnogramKeyboard": {}
       },
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -191,6 +197,7 @@
         },
         "fitnessRecap": "",
         "sleepRecap": "",
+        "sleepHero": "",
         "sleepNights": "",
         "hypnogramSegmentCount": 3,
         "hypnogramHostTabIndex": "",
@@ -203,6 +210,7 @@
         "hypnogramKeyboard": {}
       },
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -248,8 +256,9 @@
           "viewBoxWidth": 0,
           "tableRows": []
         },
-        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyrequest completedStep historyrequest completedWorkouts4 recordedDuration coverage2/5 measured · 1 missing · 2 invalidSelected-date steps8,701 stepsDistance31.49 kmEnergy1,092 kcal estimatedDevice syncrequest completedSourceGoogle Health API · synced 8 min ago",
+        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyrequest completedStep historyrequest completedWorkouts4 recordedDuration coverage2/5 measured · 1 missing · 2 invalidSelected-date steps8,701 stepsDistance31.49 kmEnergy1,092 kcal estimatedDevice syncrequest completedMeasurement provenancewatchSourceGoogle Health API · synced 8 min ago",
         "sleepRecap": "",
+        "sleepHero": "",
         "sleepNights": "",
         "hypnogramSegmentCount": 0,
         "hypnogramHostTabIndex": "",
@@ -257,6 +266,7 @@
         "hypnogramText": ""
       },
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -302,8 +312,9 @@
           "viewBoxWidth": 0,
           "tableRows": []
         },
-        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyrequest completedStep historyrequest completedWorkouts4 recordedDuration coverage2/5 measured · 1 missing · 2 invalidSelected-date steps8,701 stepsDistance31.49 kmEnergy1,092 kcal estimatedDevice syncrequest completedSourceGoogle Health API · synced 8 min ago",
+        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyrequest completedStep historyrequest completedWorkouts4 recordedDuration coverage2/5 measured · 1 missing · 2 invalidSelected-date steps8,701 stepsDistance31.49 kmEnergy1,092 kcal estimatedDevice syncrequest completedMeasurement provenancewatchSourceGoogle Health API · synced 8 min ago",
         "sleepRecap": "",
+        "sleepHero": "",
         "sleepNights": "",
         "hypnogramSegmentCount": 0,
         "hypnogramHostTabIndex": "",
@@ -311,6 +322,7 @@
         "hypnogramText": ""
       },
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -356,8 +368,9 @@
           "viewBoxWidth": 0,
           "tableRows": []
         },
-        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyrequest completedStep historyrequest completedWorkouts4 recordedDuration coverage2/5 measured · 1 missing · 2 invalidSelected-date steps8,701 stepsDistance31.49 kmEnergy1,092 kcal estimatedDevice syncrequest completedSourceGoogle Health API · synced 8 min ago",
+        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyrequest completedStep historyrequest completedWorkouts4 recordedDuration coverage2/5 measured · 1 missing · 2 invalidSelected-date steps8,701 stepsDistance31.49 kmEnergy1,092 kcal estimatedDevice syncrequest completedMeasurement provenancewatchSourceGoogle Health API · synced 8 min ago",
         "sleepRecap": "",
+        "sleepHero": "",
         "sleepNights": "",
         "hypnogramSegmentCount": 0,
         "hypnogramHostTabIndex": "",
@@ -365,6 +378,7 @@
         "hypnogramText": ""
       },
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -410,8 +424,9 @@
           "viewBoxWidth": 0,
           "tableRows": []
         },
-        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyrequest completedStep historyrequest completedWorkouts4 recordedDuration coverage2/5 measured · 1 missing · 2 invalidSelected-date steps8,701 stepsDistance31.49 kmEnergy1,092 kcal estimatedDevice syncrequest completedSourceGoogle Health API · synced 8 min ago",
+        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyrequest completedStep historyrequest completedWorkouts4 recordedDuration coverage2/5 measured · 1 missing · 2 invalidSelected-date steps8,701 stepsDistance31.49 kmEnergy1,092 kcal estimatedDevice syncrequest completedMeasurement provenancewatchSourceGoogle Health API · synced 8 min ago",
         "sleepRecap": "",
+        "sleepHero": "",
         "sleepNights": "",
         "hypnogramSegmentCount": 0,
         "hypnogramHostTabIndex": "",
@@ -419,6 +434,7 @@
         "hypnogramText": ""
       },
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -465,7 +481,8 @@
           ]
         },
         "fitnessRecap": "",
-        "sleepRecap": "Range2026-12-20 – 2026-12-26Latest bedtime11:10 PMLatest wake time7:12 AMSource UTC offsetsPT0S / PT0SNights with data3/7 · 1 multi-session days aggregated · 1 partial · 2 invalidAwake duration coverageExplicit recorded durationComparison noteBars compare recorded civil-date totals in the selected range; multiple sessions on one date are aggregated from valid durations only, missing or invalid portions are not zero, and no target or health judgment is applied.SourceGoogle Health API · synced 8 min ago",
+        "sleepRecap": "Range2026-12-20 – 2026-12-26Latest bedtime11:10 PMLatest wake time7:12 AMSource UTC offsetsPT0S / PT0SNights with data3/7 · 1 multi-session days aggregated · 1 partial · 2 invalidAwake duration coverageExplicit recorded durationComparison noteBars compare recorded civil-date totals in the selected range; only non-overlapping sessions on one date are aggregated from valid durations, exact/revised duplicates are not double-counted, overlapping source coverage is explicit conflict, missing or invalid portions are not zero, and no target or health judgment is applied.Measurement provenanceunattributed or unavailableSourceGoogle Health API · synced 8 min ago",
+        "sleepHero": "7 h 38 min",
         "sleepNights": "3/7",
         "hypnogramSegmentCount": 6,
         "hypnogramHostTabIndex": "0",
@@ -488,6 +505,7 @@
         }
       },
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -534,7 +552,8 @@
           ]
         },
         "fitnessRecap": "",
-        "sleepRecap": "Range2026-12-20 – 2026-12-26Latest bedtime11:10 PMLatest wake time7:12 AMSource UTC offsetsPT0S / PT0SNights with data3/7 · 1 multi-session days aggregated · 1 partial · 2 invalidAwake duration coverageExplicit recorded durationComparison noteBars compare recorded civil-date totals in the selected range; multiple sessions on one date are aggregated from valid durations only, missing or invalid portions are not zero, and no target or health judgment is applied.SourceGoogle Health API · synced 8 min ago",
+        "sleepRecap": "Range2026-12-20 – 2026-12-26Latest bedtime11:10 PMLatest wake time7:12 AMSource UTC offsetsPT0S / PT0SNights with data3/7 · 1 multi-session days aggregated · 1 partial · 2 invalidAwake duration coverageExplicit recorded durationComparison noteBars compare recorded civil-date totals in the selected range; only non-overlapping sessions on one date are aggregated from valid durations, exact/revised duplicates are not double-counted, overlapping source coverage is explicit conflict, missing or invalid portions are not zero, and no target or health judgment is applied.Measurement provenanceunattributed or unavailableSourceGoogle Health API · synced 8 min ago",
+        "sleepHero": "7 h 38 min",
         "sleepNights": "3/7",
         "hypnogramSegmentCount": 6,
         "hypnogramHostTabIndex": "0",
@@ -557,6 +576,7 @@
         }
       },
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -603,7 +623,8 @@
           ]
         },
         "fitnessRecap": "",
-        "sleepRecap": "Range2026-12-20 – 2026-12-26Latest bedtime11:10 PMLatest wake time7:12 AMSource UTC offsetsPT0S / PT0SNights with data3/7 · 1 multi-session days aggregated · 1 partial · 2 invalidAwake duration coverageExplicit recorded durationComparison noteBars compare recorded civil-date totals in the selected range; multiple sessions on one date are aggregated from valid durations only, missing or invalid portions are not zero, and no target or health judgment is applied.SourceGoogle Health API · synced 8 min ago",
+        "sleepRecap": "Range2026-12-20 – 2026-12-26Latest bedtime11:10 PMLatest wake time7:12 AMSource UTC offsetsPT0S / PT0SNights with data3/7 · 1 multi-session days aggregated · 1 partial · 2 invalidAwake duration coverageExplicit recorded durationComparison noteBars compare recorded civil-date totals in the selected range; only non-overlapping sessions on one date are aggregated from valid durations, exact/revised duplicates are not double-counted, overlapping source coverage is explicit conflict, missing or invalid portions are not zero, and no target or health judgment is applied.Measurement provenanceunattributed or unavailableSourceGoogle Health API · synced 8 min ago",
+        "sleepHero": "7 h 38 min",
         "sleepNights": "3/7",
         "hypnogramSegmentCount": 6,
         "hypnogramHostTabIndex": "0",
@@ -626,6 +647,7 @@
         }
       },
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -672,7 +694,8 @@
           ]
         },
         "fitnessRecap": "",
-        "sleepRecap": "Range2026-12-20 – 2026-12-26Latest bedtime11:10 PMLatest wake time7:12 AMSource UTC offsetsPT0S / PT0SNights with data3/7 · 1 multi-session days aggregated · 1 partial · 2 invalidAwake duration coverageExplicit recorded durationComparison noteBars compare recorded civil-date totals in the selected range; multiple sessions on one date are aggregated from valid durations only, missing or invalid portions are not zero, and no target or health judgment is applied.SourceGoogle Health API · synced 8 min ago",
+        "sleepRecap": "Range2026-12-20 – 2026-12-26Latest bedtime11:10 PMLatest wake time7:12 AMSource UTC offsetsPT0S / PT0SNights with data3/7 · 1 multi-session days aggregated · 1 partial · 2 invalidAwake duration coverageExplicit recorded durationComparison noteBars compare recorded civil-date totals in the selected range; only non-overlapping sessions on one date are aggregated from valid durations, exact/revised duplicates are not double-counted, overlapping source coverage is explicit conflict, missing or invalid portions are not zero, and no target or health judgment is applied.Measurement provenanceunattributed or unavailableSourceGoogle Health API · synced 8 min ago",
+        "sleepHero": "7 h 38 min",
         "sleepNights": "3/7",
         "hypnogramSegmentCount": 6,
         "hypnogramHostTabIndex": "0",
@@ -695,6 +718,7 @@
         }
       },
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     }
