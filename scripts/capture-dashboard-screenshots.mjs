@@ -264,6 +264,202 @@ function uxScenarioPoints(type, days, scenario) {
   return null;
 }
 
+function provSource(name) {
+  return { name, displayName: name };
+}
+
+function provFields(recordName, sourceName, updateTime) {
+  return {
+    recordName,
+    dataSource: provSource(sourceName),
+    createTime: updateTime,
+    updateTime,
+  };
+}
+
+function provenanceStepsPoints(days) {
+  const sourceA = provSource('watch-a');
+  const sourceB = provSource('watch-b');
+  return [
+    { date: days[0], sum: 600, recordName: 'steps-base', dataSource: sourceA, updateTime: `${days[0]}T08:00:00Z` },
+    { date: days[1], sum: 700, recordName: 'steps-revised', dataSource: sourceA, updateTime: `${days[1]}T08:00:00Z` },
+    { date: days[1], sum: 900, recordName: 'steps-revised', dataSource: sourceA, updateTime: `${days[1]}T09:00:00Z` },
+    { date: days[2], sum: 800, recordName: 'steps-agree-a', dataSource: sourceA, updateTime: `${days[2]}T09:00:00Z` },
+    { date: days[2], sum: 800, recordName: 'steps-agree-b', dataSource: sourceB, updateTime: `${days[2]}T09:00:00Z` },
+    { date: days[3], sum: 0, recordName: 'steps-zero', dataSource: sourceA, updateTime: `${days[3]}T09:00:00Z` },
+    { date: days[4], sum: 500, recordName: 'steps-bad-provenance', dataSource: 42, updateTime: `${days[4]}T09:00:00Z` },
+    { date: days[6], sum: 700, start: `${days[6]}T08:00:00Z`, end: `${days[6]}T12:00:00Z`, recordName: 'steps-conflict-a', dataSource: sourceA, updateTime: `${days[6]}T09:00:00Z` },
+    { date: days[6], sum: 900, start: `${days[6]}T10:00:00Z`, end: `${days[6]}T14:00:00Z`, recordName: 'steps-conflict-b', dataSource: sourceB, updateTime: `${days[6]}T09:00:00Z` },
+  ];
+}
+
+function provenanceVitalPoints(type, days) {
+  const unitValue = type === 'weight' ? 78000 : type === 'daily-oxygen-saturation' ? 97 : type === 'daily-heart-rate-variability' ? 58 : 62;
+  return provenanceStepsPoints(days).map((point) => ({
+    ...point,
+    avg: point.sum === 0 ? 0 : unitValue + Math.round((point.sum - 700) / 100),
+    sum: undefined,
+    recordName: String(point.recordName).replace('steps', type),
+  }));
+}
+
+function provenanceSleepSessions(days) {
+  const latest = days[6];
+  const previous = days[5];
+  const boundary = days[3];
+  const unknown = days[0];
+  const nightStart = (day, hour = 23, minute = 0) => utcIso(addDays(day, -1), hour, minute);
+  const base = {
+    type: 'sleep',
+    startUtcOffset: '0s',
+    endUtcOffset: '0s',
+    stages: null,
+    stagesSummary: null,
+    metadata: null,
+  };
+  return [
+    {
+      ...base,
+      date: latest,
+      start: nightStart(latest, 23, 0),
+      end: utcIso(latest, 7, 0),
+      seconds: 8 * 3600,
+      asleepMinutes: 420,
+      awakeMinutes: 24,
+      minutesInSleepPeriod: 480,
+      ...provFields('sleep-overlap-a', 'watch-a', `${latest}T08:00:00Z`),
+    },
+    {
+      ...base,
+      date: latest,
+      start: nightStart(latest, 23, 30),
+      end: utcIso(latest, 6, 45),
+      seconds: 7.25 * 3600,
+      asleepMinutes: 390,
+      awakeMinutes: 18,
+      minutesInSleepPeriod: 435,
+      ...provFields('sleep-overlap-b', 'watch-b', `${latest}T08:00:00Z`),
+    },
+    {
+      ...base,
+      date: previous,
+      start: nightStart(previous, 23, 0),
+      end: utcIso(previous, 7, 0),
+      seconds: 8 * 3600,
+      asleepMinutes: 400,
+      awakeMinutes: 20,
+      minutesInSleepPeriod: 480,
+      ...provFields('sleep-revised', 'watch-a', `${previous}T08:00:00Z`),
+    },
+    {
+      ...base,
+      date: previous,
+      start: nightStart(previous, 23, 0),
+      end: utcIso(previous, 7, 0),
+      seconds: 8 * 3600,
+      asleepMinutes: 420,
+      awakeMinutes: 20,
+      minutesInSleepPeriod: 480,
+      ...provFields('sleep-revised', 'watch-a', `${previous}T09:00:00Z`),
+    },
+    {
+      ...base,
+      date: previous,
+      start: utcIso(previous, 12, 0),
+      end: utcIso(previous, 12, 30),
+      seconds: 1800,
+      asleepMinutes: 30,
+      awakeMinutes: 0,
+      minutesInSleepPeriod: 30,
+      ...provFields('sleep-nap-a', 'watch-a', `${previous}T13:00:00Z`),
+    },
+    {
+      ...base,
+      date: addDays(boundary, -1),
+      start: utcIso(addDays(boundary, -1), 22, 30),
+      end: utcIso(boundary, 6, 30),
+      startUtcOffset: '3600s',
+      endUtcOffset: '7200s',
+      seconds: 8 * 3600,
+      asleepMinutes: 410,
+      awakeMinutes: 22,
+      minutesInSleepPeriod: 480,
+      ...provFields('sleep-boundary', 'watch-a', `${boundary}T09:00:00Z`),
+    },
+    {
+      ...base,
+      date: unknown,
+      start: nightStart(unknown, 23, 0),
+      end: utcIso(unknown, 7, 0),
+      endUtcOffset: null,
+      asleepMinutes: 400,
+      ...provFields('sleep-tz-missing', 'watch-a', `${unknown}T08:00:00Z`),
+    },
+    {
+      ...base,
+      date: unknown,
+      start: nightStart(unknown, 23, 15),
+      end: utcIso(unknown, 7, 15),
+      endUtcOffset: 'bad',
+      asleepMinutes: 390,
+      ...provFields('sleep-tz-bad', 'watch-b', `${unknown}T08:00:00Z`),
+    },
+  ];
+}
+
+function provenanceExerciseSessions(days) {
+  const latest = days[6];
+  const baseMetrics = {
+    caloriesKcal: 100,
+    distanceMillimeters: 1000000,
+    steps: '1200',
+  };
+  return [
+    {
+      date: latest,
+      start: utcIso(latest, 7, 0),
+      end: utcIso(latest, 7, 30),
+      startUtcOffset: '0s',
+      endUtcOffset: '0s',
+      seconds: 1800,
+      activeDuration: '1800s',
+      type: 'RUNNING',
+      name: 'Revised run',
+      metrics: baseMetrics,
+      metadata: null,
+      ...provFields('exercise-revised', 'watch-a', `${latest}T08:00:00Z`),
+    },
+    {
+      date: latest,
+      start: utcIso(latest, 7, 0),
+      end: utcIso(latest, 7, 40),
+      startUtcOffset: '0s',
+      endUtcOffset: '0s',
+      seconds: 2400,
+      activeDuration: '2400s',
+      type: 'RUNNING',
+      name: 'Revised run',
+      metrics: { ...baseMetrics, caloriesKcal: 140, distanceMillimeters: 1400000 },
+      metadata: null,
+      ...provFields('exercise-revised', 'watch-a', `${latest}T09:00:00Z`),
+    },
+    {
+      date: latest,
+      start: utcIso(latest, 18, 0),
+      end: utcIso(latest, 18, 20),
+      startUtcOffset: '0s',
+      endUtcOffset: '0s',
+      seconds: 1200,
+      activeDuration: '1200s',
+      type: 'WALKING',
+      name: 'Evening walk',
+      metrics: { caloriesKcal: 60, distanceMillimeters: 1200000, steps: '1500' },
+      metadata: null,
+      ...provFields('exercise-walk', 'phone-a', `${latest}T19:00:00Z`),
+    },
+  ];
+}
+
 function historyResponse(url, scenario = 'normal') {
   const type = url.searchParams.get('type') ?? '';
   const endDay = url.searchParams.get('endDate') ?? url.searchParams.get('date') ?? today();
@@ -273,6 +469,12 @@ function historyResponse(url, scenario = 'normal') {
     : Number(url.searchParams.get('days') ?? Number(url.searchParams.get('weeks') ?? 4) * (url.searchParams.has('weeks') ? 7 : 1)) || 30;
   const days = dateRange(endDay, count);
   const startDay = explicitStart ?? rangeStart(endDay, count);
+  if (scenario === 'provenance') {
+    if (type === 'sleep') return { type, days: days.length, startDate: startDay, endDate: endDay, sessions: provenanceSleepSessions(days) };
+    if (type === 'exercise') return { type, days: days.length, startDate: startDay, endDate: endDay, sessions: provenanceExerciseSessions(days) };
+    if (type === 'steps') return { type, days: days.length, startDate: startDay, endDate: endDay, points: provenanceStepsPoints(days) };
+    if (UX_VITAL_TYPES.has(type)) return { type, days: days.length, startDate: startDay, endDate: endDay, points: provenanceVitalPoints(type, days) };
+  }
   if (type === 'sleep') {
     let sessions = sleepSessions(endDay, count);
     if (scenario === 'normalization') {
@@ -289,12 +491,29 @@ function historyResponse(url, scenario = 'normal') {
         ];
       }
       if (sessions[0]) {
+        const multiDate = sessions[0].date;
         sessions.push({
           ...sessions[0],
+          start: utcIso(multiDate, 12, 0),
+          end: utcIso(multiDate, 13, 30),
+          seconds: 5400,
           asleepMinutes: 90,
+          minutesInSleepPeriod: 90,
+          stages: null,
+          stagesSummary: null,
           summary: { ...sessions[0].summary, minutesAsleep: '90' },
         });
-        sessions.push({ ...sessions[0], asleepMinutes: null, summary: null });
+        sessions.push({
+          ...sessions[0],
+          start: utcIso(multiDate, 14, 0),
+          end: utcIso(multiDate, 15, 0),
+          seconds: 3600,
+          asleepMinutes: null,
+          minutesInSleepPeriod: null,
+          stages: null,
+          stagesSummary: null,
+          summary: null,
+        });
       }
       const invalidDay = days.find((day) => !sessions.some((session) => session.date === day));
       if (invalidDay) sessions.push({ date: invalidDay, start: null, end: null, seconds: null, asleepMinutes: -1, summary: null, stages: null });
@@ -620,6 +839,18 @@ function mockApi(rawUrl, scenario = 'normal', headers = {}) {
     return { type, date: day, days: count, points: [] };
   }
   if (pathName === '/api/list') return { ...listResponse(url), startDate: rangeStart(day, Number(url.searchParams.get('days') ?? 1) || 1), endDate: day, days: Number(url.searchParams.get('days') ?? 1) || 1 };
+  if (scenario === 'provenance' && pathName === '/api/summary') {
+    const body = summaryResponse(day);
+    // The selected civil day intentionally has conflicting step and sleep
+    // history. The summary endpoint therefore has no canonical total/session
+    // to display; omitting those fields keeps this synthetic fixture coherent
+    // instead of inventing a preferred source-side aggregate.
+    delete body.steps;
+    body.sleep = [];
+    body.provenance = {};
+    if (body.exercise?.[0]) body.exercise[0] = { ...body.exercise[0], ...provFields('exercise-summary', 'watch-a', `${day}T09:00:00Z`) };
+    return body;
+  }
   if (pathName === '/api/summary') return summaryResponse(day);
   if (pathName === '/api/dashboard') return { date: day, takenAt: new Date().toISOString(), summary: summaryResponse(day), sections: { vitals: true, activity: true, heart: true, sleep: true, body: true, exercise: true, misc: true } };
   if (pathName === '/api/insights') {
@@ -1006,6 +1237,7 @@ async function capture(page, file, viewport, actions = '') {
     resilienceAudit = JSON.parse(audit.result?.value ?? '{}');
   }
 
+  let provenanceAudit = null;
   let normAudit = null;
   if (viewport.normAudit) {
     const auditExpression = `JSON.stringify((() => {
@@ -1034,6 +1266,7 @@ async function capture(page, file, viewport, actions = '') {
         sleep: trend('chart-sleep-duration-chart', 'chart-data-sleep-duration-chart'),
         fitnessRecap: document.getElementById('fitness-recap')?.textContent ?? '',
         sleepRecap: document.getElementById('sleep-recap')?.textContent ?? '',
+        sleepHero: document.querySelector('[data-sleep-duration]')?.parentElement?.textContent ?? '',
         sleepNights: document.querySelector('[data-sleep-nights]')?.textContent ?? '',
         hypnogramSegmentCount: document.querySelectorAll('.hypno-segment').length,
         hypnogramHostTabIndex: document.getElementById('sleep-stage-detail')?.getAttribute('tabindex') ?? '',
@@ -1067,6 +1300,70 @@ async function capture(page, file, viewport, actions = '') {
     }
   }
 
+  if (viewport.provenanceAudit) {
+    const auditExpression = `JSON.stringify((() => {
+      const openDetails = (id) => { const details = document.getElementById(id); if (details) details.open = true; };
+      openDetails('chart-data-fitness-steps');
+      openDetails('chart-data-sleep-duration-chart');
+      openDetails('chart-data-health-detail-chart');
+      const rows = (id) => [...(document.getElementById(id)?.querySelectorAll('tbody tr') ?? [])].map((row) => [...row.querySelectorAll('td')].map((cell) => cell.textContent?.trim() ?? ''));
+      const labels = (id) => [...(document.getElementById(id)?.querySelectorAll('.chart-point') ?? [])].map((point) => point.getAttribute('aria-label') ?? '');
+      const keyboardAudit = (id) => {
+        const host = document.getElementById(id);
+        if (!host) return null;
+        const points = [...host.querySelectorAll('.chart-point')];
+        const dateBefore = document.documentElement.dataset.ghDate ?? '';
+        host.focus();
+        host.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+        const first = points.indexOf(document.activeElement);
+        const exactAfterArrow = host.closest('section')?.querySelector('.chart-exact-value')?.textContent?.trim() ?? '';
+        document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
+        const end = points.indexOf(document.activeElement);
+        document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+        const home = points.indexOf(document.activeElement);
+        return {
+          hostTabIndex: host.getAttribute('tabindex'),
+          pointTabIndexes: [...new Set(points.map((point) => point.getAttribute('tabindex')))],
+          pointCount: points.length,
+          first,
+          end,
+          home,
+          exactAfterArrow,
+          dateBefore,
+          dateAfter: document.documentElement.dataset.ghDate ?? '',
+        };
+      };
+      return {
+        todayRecap: document.getElementById('today-recap')?.textContent ?? '',
+        todayPointLabels: labels('today-step-sparkline'),
+        fitnessStepRows: rows('chart-data-fitness-steps'),
+        fitnessPointLabels: labels('chart-fitness-steps'),
+        fitnessCount: document.querySelector('[data-fitness-count]')?.textContent?.trim() ?? '',
+        fitnessDuration: document.querySelector('[data-fitness-duration]')?.textContent?.trim() ?? '',
+        workoutText: document.getElementById('workout-list')?.textContent ?? '',
+        fitnessRecap: document.getElementById('fitness-recap')?.textContent ?? '',
+        sleepRows: rows('chart-data-sleep-duration-chart'),
+        sleepPointLabels: labels('chart-sleep-duration-chart'),
+        sleepRecap: document.getElementById('sleep-recap')?.textContent ?? '',
+        sleepEmptyText: document.getElementById('sleep-stage-detail')?.textContent?.trim() ?? '',
+        hypnogramSegmentCount: document.querySelectorAll('.hypno-segment').length,
+        sleepNights: document.querySelector('[data-sleep-nights]')?.textContent?.trim() ?? '',
+        healthRows: rows('chart-data-health-detail-chart'),
+        healthPointLabels: labels('chart-health-detail-chart'),
+        healthCoverage: document.getElementById('health-detail-list')?.textContent ?? '',
+        healthChartAria: document.getElementById('chart-health-detail-chart')?.getAttribute('aria-label') ?? '',
+        keyboard: keyboardAudit(
+          document.getElementById('today-step-sparkline') ? 'today-step-sparkline'
+            : document.getElementById('chart-fitness-steps') ? 'chart-fitness-steps'
+              : document.getElementById('chart-sleep-duration-chart') ? 'chart-sleep-duration-chart'
+                : 'chart-health-detail-chart',
+        ),
+      };
+    })())`;
+    const audit = await cdp.send('Runtime.evaluate', { expression: auditExpression, returnByValue: true });
+    provenanceAudit = JSON.parse(audit.result?.value ?? '{}');
+  }
+
   const shot = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
   writeFileSync(path.join(outDir, file), Buffer.from(shot.data, 'base64'));
   cdp.close();
@@ -1075,7 +1372,7 @@ async function capture(page, file, viewport, actions = '') {
     throw new Error(`${file}: browser smoke failed\n${browserIssues.join('\n')}`);
   }
   console.log(`captured ${file}`);
-  return { file, scenario: viewport.scenario ?? 'normal', width: viewport.width, theme: viewport.theme ?? 'light', lang: viewport.lang ?? 'en', uxAudit, normAudit, resilienceAudit, axeViolations };
+  return { file, scenario: viewport.scenario ?? 'normal', width: viewport.width, theme: viewport.theme ?? 'light', lang: viewport.lang ?? 'en', uxAudit, normAudit, resilienceAudit, provenanceAudit, axeViolations };
 }
 
 mkdirSync(outDir, { recursive: true });
@@ -1182,6 +1479,33 @@ if (process.env.CANVAS_UX_MATRIX) {
   }
 }
 
+if (process.env.CANVAS_PROVENANCE) {
+  captures = [];
+  const pages = [
+    ['/', 'today'],
+    ['/fitness', 'fitness'],
+    ['/sleep', 'sleep'],
+    ['/health', 'health'],
+  ];
+  for (const [page, pageName] of pages) {
+    for (const [widthName, viewport] of [
+      ['390', { width: 390, height: 1000, mobile: true }],
+      ['1440', { width: 1440, height: 1100, mobile: false }],
+    ]) {
+      for (const theme of ['light', 'dark']) {
+        for (const lang of ['en', 'ru']) {
+          captures.push([
+            page,
+            `provenance-${pageName}-${widthName}-${theme}-${lang}.png`,
+            { ...viewport, theme, lang, scenario: 'provenance', provenanceAudit: true },
+            '',
+          ]);
+        }
+      }
+    }
+  }
+}
+
 function daysAgoCivil(count) {
   const date = new Date();
   date.setDate(date.getDate() - count);
@@ -1225,6 +1549,78 @@ if (process.env.CANVAS_RESILIENCE) {
     ['/health', 'resilience-zoom200-1440-light-en.png', { width: 1440, height: 1000, mobile: false, theme: 'light', lang: 'en', scenario: 'partial-health', resilienceAudit: true, expectHttpErrors: true, zoom: 2 }, ''],
   );
   captures = captures.map(([page, file, viewport, actions]) => [page, file, { ...viewport, axeAudit: true }, actions]);
+}
+
+function evaluateProvenanceResult(result) {
+  const audit = result.provenanceAudit ?? {};
+  const failures = [];
+  const rowsText = (rows) => (rows ?? []).map((row) => row.join(' | ')).join('\n');
+  const hasConflictWord = (text) => /conflict|конфликт/i.test(String(text ?? ''));
+  const expectRowValue = (rows, index, expected, label) => {
+    if ((rows?.[index]?.[1] ?? '') !== expected) failures.push(`${label} row ${index + 1} is ${rows?.[index]?.[1] ?? 'missing'} instead of ${expected}`);
+  };
+  const keyboard = audit.keyboard;
+  if (!keyboard || keyboard.hostTabIndex !== '0' || keyboard.first !== 0 || keyboard.end !== keyboard.pointCount - 1 || keyboard.home !== 0 || !keyboard.exactAfterArrow) {
+    failures.push('provenance chart is not one keyboard tab stop with Arrow/Home/End exact-value navigation');
+  }
+  if ((keyboard?.pointTabIndexes ?? []).some((tabIndex) => tabIndex !== '-1')) failures.push('provenance chart points create extra tab stops');
+  if (keyboard?.dateBefore !== keyboard?.dateAfter) failures.push(`chart keyboard navigation changed the selected date from ${keyboard?.dateBefore ?? 'unknown'} to ${keyboard?.dateAfter ?? 'unknown'}`);
+  if (result.file.includes('provenance-today')) {
+    const recap = String(audit.todayRecap ?? '');
+    const labels = (audit.todayPointLabels ?? []).join('\n');
+    if (!recap.includes('watch-a') || !recap.includes('watch-b')) failures.push('today recap hides measurement provenance');
+    if (!hasConflictWord(recap)) failures.push('today recap does not expose conflicting step provenance');
+    if (!labels.includes('watch-a') || !labels.includes('watch-b')) failures.push('today accessible step points omit source provenance');
+    if (!labels.includes(': 0 ')) failures.push('today accessible step points do not preserve explicit zero');
+    if (/1[,.\s]?600/.test(labels)) failures.push('today appears to sum equal step totals from two sources');
+  }
+  if (result.file.includes('provenance-fitness')) {
+    const rows = audit.fitnessStepRows ?? [];
+    const text = rowsText(rows);
+    if (rows.length !== 7) failures.push('fitness provenance exact table does not cover seven civil days');
+    if (rows.some((row) => row.length !== 3)) failures.push('fitness provenance exact table lacks an accessible source column');
+    expectRowValue(rows, 1, '900', 'fitness revised-step');
+    expectRowValue(rows, 2, '800', 'fitness equal-source-step');
+    expectRowValue(rows, 3, '0', 'fitness explicit-zero-step');
+    if ((rows[4]?.[1] ?? '').includes('500')) failures.push('fitness renders malformed provenance as a measurement');
+    if (/700|900/.test(rows[6]?.[1] ?? '')) failures.push('fitness chooses one side of conflicting step sources');
+    if (!String(rows[6]?.[2] ?? '').includes('watch-a') || !String(rows[6]?.[2] ?? '').includes('watch-b')) failures.push('fitness conflict row hides either source');
+    if (/1[,.\s]?600|1[,.\s]?400/.test(text)) failures.push('fitness appears to sum duplicate or conflicting step rows');
+    if (!String(audit.fitnessCount ?? '').trim().startsWith('2')) failures.push('fitness revised exercise record is counted twice');
+    if (/10/.test(String(audit.fitnessDuration ?? ''))) failures.push('fitness duration appears to double-count the superseded exercise revision');
+    if (!String(audit.workoutText ?? '').includes('watch-a') || !String(audit.workoutText ?? '').includes('phone-a')) failures.push('fitness workout list hides exact exercise provenance');
+    if (!String(audit.fitnessRecap ?? '').includes('watch-a') || !String(audit.fitnessRecap ?? '').includes('phone-a')) failures.push('fitness recap hides measurement provenance');
+  }
+  if (result.file.includes('provenance-sleep')) {
+    const rows = audit.sleepRows ?? [];
+    const text = rowsText(rows);
+    if (rows.length !== 7) failures.push('sleep provenance exact table does not cover seven civil days');
+    if (rows.some((row) => row.length !== 3)) failures.push('sleep provenance exact table lacks an accessible source column');
+    expectRowValue(rows, 5, '450', 'sleep revised-plus-nap');
+    expectRowValue(rows, 3, '410', 'sleep offset-boundary');
+    if (/400|390/.test(rows[0]?.[1] ?? '')) failures.push('sleep unknown-timezone rows are shown as measurements');
+    if (/420|390|810/.test(rows[6]?.[1] ?? '')) failures.push('sleep overlapping sources are summed or one side is preferred');
+    if (!String(rows[6]?.[2] ?? '').includes('watch-a') || !String(rows[6]?.[2] ?? '').includes('watch-b')) failures.push('sleep conflict row hides either overlapping source');
+    if (/810|840/.test(text)) failures.push('sleep duration appears to double-count overlapping or revised records');
+    if ((audit.hypnogramSegmentCount ?? -1) !== 0) failures.push('sleep conflict still renders one source as detailed truth');
+    if (!hasConflictWord(audit.sleepEmptyText) && !hasConflictWord(audit.sleepRecap) && !hasConflictWord(audit.sleepHero)) failures.push('sleep overlapping conflict is not explicit');
+    if (/no sleep duration data in this range/i.test(String(audit.sleepHero ?? ''))) failures.push('sleep conflict is mislabeled as an empty range');
+    if ((audit.sleepNights ?? '') !== '2/7') failures.push('sleep measured-night count does not exclude conflict and unknown-timezone coverage');
+    if (!String(audit.sleepRecap ?? '').includes('watch-a') || !String(audit.sleepRecap ?? '').includes('watch-b')) failures.push('sleep recap hides conflicting source provenance');
+  }
+  if (result.file.includes('provenance-health')) {
+    const rows = audit.healthRows ?? [];
+    if (rows.length !== 7) failures.push('health provenance exact table does not cover seven civil days');
+    if (rows.some((row) => row.length !== 3)) failures.push('health provenance exact table lacks an accessible source column');
+    expectRowValue(rows, 1, '64', 'health revised pulse');
+    expectRowValue(rows, 2, '63', 'health equal-source pulse');
+    expectRowValue(rows, 3, '0', 'health explicit-zero pulse');
+    if ((rows[4]?.[1] ?? '').includes('500')) failures.push('health renders malformed provenance as a measurement');
+    if (/62|64/.test(rows[6]?.[1] ?? '')) failures.push('health chooses one side of conflicting pulse sources');
+    if (!String(rows[6]?.[2] ?? '').includes('watch-a') || !String(rows[6]?.[2] ?? '').includes('watch-b')) failures.push('health conflict row hides either source');
+    if (!(audit.healthPointLabels ?? []).join('\n').includes('watch-a')) failures.push('health accessible chart points omit provenance');
+  }
+  return failures;
 }
 
 function evaluateNormalizationResult(result) {
@@ -1469,6 +1865,19 @@ const concurrency = Math.max(1, Number(process.env.CAPTURE_CONCURRENCY ?? 1) || 
 const results = [];
 for (let index = 0; index < selectedCaptures.length; index += concurrency) {
   results.push(...await Promise.all(selectedCaptures.slice(index, index + concurrency).map(([page, file, viewport, actions]) => capture(page, file, viewport, actions))));
+}
+
+if (process.env.CANVAS_PROVENANCE) {
+  const matrix = results.map((result) => ({ ...result, failures: evaluateProvenanceResult(result) }));
+  const passed = matrix.filter((result) => result.failures.length === 0).length;
+  writeFileSync(path.join(outDir, 'provenance-matrix.json'), `${JSON.stringify({ passed, total: matrix.length, results: matrix }, null, 2)}\n`);
+  console.log(`Provenance matrix ${passed}/${matrix.length} passed`);
+  if (passed !== matrix.length) {
+    for (const result of matrix.filter((entry) => entry.failures.length > 0).slice(0, 12)) {
+      console.log(`${result.file}: ${result.failures.join('; ')}`);
+    }
+    process.exitCode = 1;
+  }
 }
 
 if (process.env.CANVAS_NORMALIZATION) {

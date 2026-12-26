@@ -20,6 +20,7 @@ import {
   toNumber,
 } from '@lib/extract';
 import { parseFlexibleRange } from '@lib/date-range';
+import { intervalFields, provenanceFields } from '@lib/provenance';
 import { buildRangeFilter } from '@lib/filters';
 import { ghListAll } from '@lib/gh-client';
 import { ghDailyRollUpRange } from '@lib/rollup';
@@ -49,7 +50,7 @@ export const GET: APIRoute = async ({ request }) => {
           const ZONE_TYPES = ['time-in-heart-rate-zone', 'calories-in-heart-rate-zone'];
           return rollupPoints
             .map((p) => {
-              const base = { date: pointDate(p as Record<string, unknown>) };
+              const base = { date: pointDate(p as Record<string, unknown>), ...intervalFields(p), ...provenanceFields(p) };
               if (ZONE_TYPES.includes(type)) {
                 return { ...base, zones: extractZoneArray(p[field]) };
               }
@@ -77,6 +78,8 @@ export const GET: APIRoute = async ({ request }) => {
                 // (daily_heart_rate_zones.date etc.)
                 date: pointDate(p) || pointDate(fieldObj ?? {}),
                 ...extractAggregates(fieldObj),
+                ...intervalFields(p),
+                ...provenanceFields(p),
               };
             })
             .filter((p) => p.date)
@@ -132,6 +135,7 @@ export const GET: APIRoute = async ({ request }) => {
                   hasStages: Array.isArray(s.stages) && (s.stages as unknown[]).length > 0,
                   stages: s.stages ?? null,
                   metadata: s.metadata ?? null,
+                  ...provenanceFields(p),
                 };
               })
               .filter((s) => s.date)
@@ -162,7 +166,7 @@ export const GET: APIRoute = async ({ request }) => {
                 name: (e.displayName as string) ?? (e.title as string) ?? null,
                 metrics: e.metricsSummary ?? null,
                 metadata: e.exerciseMetadata ?? null,
-                dataSource: p.dataSource ?? null,
+                ...provenanceFields(p),
               };
             })
             .filter((s) => s.date)

@@ -95,10 +95,10 @@ describe('inclusive civil series normalization', () => {
       { date: '2026-01-01', avg: 70 },
     ], 1, '2026-01-01');
 
-    expect(coverage.rows).toEqual([{ date: '2026-01-01', value: 70 }]);
+    expect(coverage.rows).toEqual([{ date: '2026-01-01', value: 70, partial: true }]);
     expect(coverage.measuredDays).toBe(1);
     expect(coverage.invalidRows).toBe(2);
-    expect(coverage.duplicateRows).toBe(2);
+    expect(coverage.duplicateRows).toBe(0);
     expect(coverage.conflictRows).toBe(0);
   });
 
@@ -116,7 +116,7 @@ describe('inclusive civil series normalization', () => {
       expect(coverage.rows).toEqual([{ date: '2026-01-01', value: null, conflict: true }]);
       expect(coverage.measuredDays).toBe(0);
       expect(coverage.missingDays).toBe(0);
-      expect(coverage.duplicateRows).toBe(1);
+      expect(coverage.duplicateRows).toBe(0);
       expect(coverage.conflictRows).toBe(2);
       expect(coverage.conflictDays).toBe(1);
     }

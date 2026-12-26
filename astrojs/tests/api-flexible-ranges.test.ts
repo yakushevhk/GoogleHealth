@@ -91,6 +91,63 @@ describe('flexible range API behavior', () => {
     });
   });
 
+
+  it('preserves exact provenance and revision fields in rollup history responses', async () => {
+    ghDailyRollUp.mockResolvedValue({
+      rollupDataPoints: [{
+        civilStartTime: '2026-07-21T00:00:00Z',
+        startTime: '2026-07-21T00:00:00Z',
+        endTime: '2026-07-22T00:00:00Z',
+        steps: { countSum: '700' },
+        name: 'users/me/dataTypes/steps/dataPoints/steps-a',
+        dataSource: { name: 'watch-a', displayName: 'Watch A' },
+        createTime: '2026-07-21T08:00:00Z',
+        updateTime: '2026-07-21T09:00:00Z',
+      }],
+    });
+    const res = await call(historyGET, '/api/history?type=steps&days=2&date=2026-07-21');
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.points[0]).toMatchObject({
+      sum: 700,
+      recordName: 'users/me/dataTypes/steps/dataPoints/steps-a',
+      dataSource: { name: 'watch-a', displayName: 'Watch A' },
+      createTime: '2026-07-21T08:00:00Z',
+      updateTime: '2026-07-21T09:00:00Z',
+      start: '2026-07-21T00:00:00Z',
+      end: '2026-07-22T00:00:00Z',
+    });
+  });
+
+  it('preserves exact provenance and revision fields in session history responses', async () => {
+    ghListAll.mockResolvedValue([{
+      name: 'users/me/dataTypes/sleep/dataPoints/sleep-a',
+      dataSource: { name: 'watch-a', displayName: 'Watch A' },
+      createTime: '2026-07-21T08:00:00Z',
+      updateTime: '2026-07-21T09:00:00Z',
+      sleep: {
+        interval: {
+          startTime: '2026-07-20T23:00:00Z',
+          endTime: '2026-07-21T07:00:00Z',
+          startUtcOffset: '0s',
+          endUtcOffset: '0s',
+        },
+        summary: { minutesAsleep: '420' },
+      },
+    }]);
+    const res = await call(historyGET, '/api/history?type=sleep&days=2&date=2026-07-21');
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.sessions[0]).toMatchObject({
+      date: '2026-07-21',
+      asleepMinutes: 420,
+      recordName: 'users/me/dataTypes/sleep/dataPoints/sleep-a',
+      dataSource: { name: 'watch-a', displayName: 'Watch A' },
+      createTime: '2026-07-21T08:00:00Z',
+      updateTime: '2026-07-21T09:00:00Z',
+    });
+  });
+
   it('ordinary rollup types are chunked at the upstream 90-day limit', async () => {
     const res = await call(historyGET, '/api/history?type=steps&weeks=14&date=2026-07-22');
     expect(res.status).toBe(200);

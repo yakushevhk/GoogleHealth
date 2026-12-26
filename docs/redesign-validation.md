@@ -239,6 +239,58 @@ Fitness now uses the existing Today/Health settled-request pattern: exercise his
 | Correctness capture matrix | PASS — **48/48** captures on the final build |
 | Live network/upstream/credentials | Not used |
 
+## Cross-source provenance and aggregate checkpoint
+
+Date: 2026-12-26. Scope: only cross-source provenance, overlapping coverage, revision handling, civil-date boundaries, dashboard/export provenance propagation, and chart/table accessibility on Today/Fitness/Sleep/Health. It does not reopen PR59 partial-resilience work, metric sum/avg selection, Android, backend implementations, visual redesign, OAuth, live personal health data, credentials, backend writes, deployment, or clinical interpretation.
+
+Fail-before reproduction was explicit on synthetic fixtures: the first provenance regression file failed 9 tests before implementation. The failures included overlapping same-day totals being added, stale civil-boundary assignment, unknown/malformed source offsets being summed, and revised exercise durations being double-counted. Additional focused fail-before checks reproduced malformed revision double-counting, unresolved tied revision sums, non-overlapping timed intervals being misread as duplicate agreement, conflict rows being counted as duplicates, malformed same-day provenance not marking valid neighbors partial, and chart Arrow/Home/End keys leaking into the global date hotkey.
+
+
+Additional fail-before regressions closed during final review: a timed revision no longer wins over a same-record submission whose revision metadata is absent, exact duplicate detection compares complete stable payloads rather than only aggregate fields, an unknown-timezone sleep portion no longer erases a non-overlapping valid neighbor but physically overlapping coverage still conflicts, out-of-range malformed sleep sessions no longer inflate in-range unknown-timezone counts, and Sleep latest detail is keyed by the corrected civil date rather than a stale stored date.
+
+Documented aggregation rules now visible in code and validation evidence:
+
+| Data state | Rule |
+|---|---|
+| Exact duplicate submission | Collapse only when the complete stable record payload matches; differing stage/payload fragments are not collapsed |
+| Revised record | Use the newest qualified `updateTime`/`createTime` only when competing submissions have qualified revision metadata; superseded revisions are counted, not summed |
+| Unresolved tied revision or malformed revision/source provenance | Explicit invalid provenance; never silently order, choose, or sum it |
+| Untimed same-day totals that agree | Treat as duplicate agreement once, not additive measurements |
+| Untimed same-day totals that disagree | Explicit conflict; neither side is preferred |
+| Timed disjoint step intervals | Sum only the explicitly disjoint recorded coverage and mark it partial |
+| Timed disjoint pulse intervals | Duration-weighted average only for explicitly disjoint recorded coverage |
+| Timed overlapping step/pulse intervals | Never sum; differing values are explicit conflict, exact identical overlapping coverage is duplicate agreement once |
+| Sleep sessions on one civil date | Aggregate only non-overlapping valid asleep minutes; overlapping valid coverage is explicit conflict |
+| Sleep civil boundary | Derive the night date from qualified end instant plus source end UTC offset, including DST offset changes; stale date fields do not control the boundary |
+| Missing, true zero, malformed, unknown timezone and no-valid-source states | Remain distinct; unknown is never rendered as zero |
+| Export provenance | CSV/JSON rows include a stable `provenance` object/column only when exact upstream provenance exists; absent provenance is not invented |
+
+The deterministic browser fixture uses two synthetic devices (`watch-a`, `watch-b`, plus `phone-a` for exercise), overlapping timed step/pulse intervals, overlapping sleep sessions, a revised step/sleep/exercise record, malformed explicit provenance, missing versus explicit zero, unknown/malformed sleep UTC offsets, a DST/civil-boundary record with a deliberately stale date field, and valid neighboring cards. No real health data or upstream account is involved.
+
+| Checkpoint validation | Result |
+|---|---|
+| Focused provenance regressions | PASS — 22/22 cross-source aggregate/provenance tests plus API/history, summary and export provenance tests |
+| `npm run check` | PASS — 0 errors, 0 warnings, 0 hints across 112 files |
+| `npm test` | PASS — 23 files passed, 1 skipped; **436 tests passed, 10 pre-existing skipped**; no new skips |
+| `npm run build` | PASS — production server build completed and the evidence server was restarted from that exact build |
+| Provenance browser matrix | PASS — **32/32** captures: Today/Fitness/Sleep/Health × 390/1440 × light/dark × English/Russian |
+| Provenance browser assertions | PASS — exact source column, no duplicate/conflict summing, explicit conflict/unknown-timezone/invalid-provenance rows, explicit zero, corrected civil boundary, no wrong-source attribution, chart one-tab-stop Arrow/Home/End exact-value navigation, exact tables, and no chart-keyboard date theft |
+| Existing matrices on the same final production build | PASS — normalization **12/12**, resilience **17/17**, UX **40/40**, responsive correctness **48/48** |
+| Live network/upstream/credentials | Not used |
+
+Reproduce the provenance matrix from the repository root against a production build:
+
+```bash
+CANVAS_PROVENANCE=1 \
+DASHBOARD_URL=http://127.0.0.1:4333 \
+CHROME_CDP=http://127.0.0.1:29229 \
+SCREENSHOT_DIR=/tmp/googlehealth-provenance \
+CAPTURE_CONCURRENCY=8 \
+node scripts/capture-dashboard-screenshots.mjs
+```
+
+Machine-readable output is `provenance-matrix.json` in the chosen screenshot directory. Selected final evidence is copied to `docs/assets/dashboard-provenance-*.png` and `docs/assets/dashboard-provenance-matrix.json` after the exact final validation run.
+
 ## Lighthouse
 
 Final valid runs used explicit matching emulation flags: mobile routes used `--form-factor=mobile --screenEmulation.mobile`; desktop used `--form-factor=desktop --screenEmulation.mobile=false`, fixing the earlier CLI emulation mismatch rather than hiding it.
@@ -262,6 +314,8 @@ The deliberate `Cache-Control: no-store` policy limits back/forward-cache eligib
 | UX matrix machine-readable evidence | `docs/assets/dashboard-ux-matrix.json` |
 | UX empty/conflict/zero states | `docs/assets/dashboard-ux-empty-320-light.png`, `docs/assets/dashboard-ux-conflict-390-light.png`, `docs/assets/dashboard-ux-zero-missing-390-light.png` |
 | UX one-point/sparse calendar states | `docs/assets/dashboard-ux-one-point-320-dark.png`, `docs/assets/dashboard-ux-sparse-multi-390-dark.png`, `docs/assets/dashboard-ux-sparse-multi-1440-light.png` |
+| Cross-source provenance machine-readable evidence | `docs/assets/dashboard-provenance-matrix.json` |
+| Cross-source provenance screenshot set | `docs/assets/dashboard-provenance-{today,fitness,sleep,health}-{390,1440}-{light,dark}-{en,ru}.png` — 32 final captures |
 | Resilience matrix machine-readable evidence | `docs/assets/dashboard-resilience-matrix.json` |
 | Resilience partial-error and retry states | `docs/assets/dashboard-resilience-partial-today-320.png`, `docs/assets/dashboard-resilience-partial-health-320.png`, `docs/assets/dashboard-resilience-partial-health-390-ru-dark.png`, `docs/assets/dashboard-resilience-retry-health-390-ru-dark.png` |
 | Resilience stale-race, wrong-date and 200% zoom states | `docs/assets/dashboard-resilience-stale-race-768.png`, `docs/assets/dashboard-resilience-wrong-date-390.png`, `docs/assets/dashboard-resilience-zoom200.png` |

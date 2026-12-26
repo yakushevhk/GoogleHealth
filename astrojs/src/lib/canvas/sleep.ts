@@ -24,7 +24,7 @@ import {
   updateSyncStatus,
   type SleepHistorySession,
 } from './core';
-import { awakeMinutesCoverage, civilEpoch, normalizeSleepDurationSeries, type AwakeCoverage } from './measurement-correctness';
+import { awakeMinutesCoverage, civilEpoch, dedupeProvenanceRecords, normalizeSleepDurationSeries, sleepRecordCivilDate, sourceLabelsForRecord, type AwakeCoverage } from './measurement-correctness';
 
 function awakeCoverageText(coverage: AwakeCoverage): string {
   if (coverage.invalidCount > 0 && coverage.presentCount === 0) {
@@ -68,27 +68,45 @@ export function initSleepPage(): void {
       ]);
       if (seq !== loadSeq) return;
       const rawSessions = Array.isArray(sleepHistory.sessions) ? sleepHistory.sessions as SleepHistorySession[] : [];
+      const canonicalSessions = dedupeProvenanceRecords(rawSessions).records as SleepHistorySession[];
       const sessionTime = (session: SleepHistorySession): number => parseQualifiedInstant(session.end) ?? parseQualifiedInstant(session.start) ?? 0;
-      const sessions = rawSessions
-        .filter((session) => typeof session === 'object' && session !== null && withinCivilRange(session.date, endDate, days))
+      const sessions = canonicalSessions
+        .filter((session) => typeof session === 'object' && session !== null && withinCivilRange(sleepRecordCivilDate(session).date || session.date, endDate, days))
         .slice()
         .sort((a, b) => sessionTime(a) - sessionTime(b));
       const durationCoverage = normalizeSleepDurationSeries(sleepHistory.sessions, days, endDate);
       const latest = sessions[sessions.length - 1] ?? null;
+      const latestCivilDate = latest ? sleepRecordCivilDate(latest).date ?? latest.date : null;
+      const latestRow = latestCivilDate ? durationCoverage.rows.find((row) => row.date === latestCivilDate) : undefined;
+      const latestConflictRow = latestRow?.conflict ? latestRow : undefined;
+      const latestUnavailableReason = latestRow?.conflict
+        ? 'conflict'
+        : latestRow?.unavailableReason ?? (!latestRow && latest ? 'invalid' : null);
+      const displayLatest = latest && !latestUnavailableReason ? latest : null;
       const source = connectionSource(deviceList[0]);
-      const latestAsleep = latest ? (latest.asleepMinutes ?? parseNumber(latest.summary?.minutesAsleep)) : null;
-      const latestPeriod = latest ? (latest.minutesInSleepPeriod ?? parseNumber(latest.summary?.minutesInSleepPeriod) ?? (typeof latest.seconds === 'number' ? latest.seconds / 60 : null)) : null;
-      const awakeCoverage = awakeMinutesCoverage(latest);
+      const latestAsleep = displayLatest ? (displayLatest.asleepMinutes ?? parseNumber(displayLatest.summary?.minutesAsleep)) : null;
+      const latestPeriod = displayLatest ? (displayLatest.minutesInSleepPeriod ?? parseNumber(displayLatest.summary?.minutesInSleepPeriod) ?? (typeof displayLatest.seconds === 'number' ? displayLatest.seconds / 60 : null)) : null;
+      const awakeCoverage = awakeMinutesCoverage(displayLatest);
       const latestAwake = awakeCoverage.minutes;
 
       setFact('[data-sleep-source]', source);
-      setFact('[data-sleep-date]', latest?.date ? dateText(latest.date) : uiText('latest night', 'последняя ночь'));
-      setFact('[data-sleep-duration]', latestAsleep === null ? uiText('No data', 'Нет данных') : minutesText(latestAsleep));
+      setFact('[data-sleep-date]', latestCivilDate ? dateText(latestCivilDate) : uiText('latest night', 'последняя ночь'));
+      setFact('[data-sleep-duration]', latestAsleep === null
+        ? latestUnavailableReason ? uiText('Unavailable', 'Недоступно') : uiText('No data', 'Нет данных')
+        : minutesText(latestAsleep));
       setFact('[data-sleep-note]', latestAsleep === null
-        ? uiText('No sleep duration data in this range', 'Нет данных о длительности сна в этом диапазоне')
+        ? latestUnavailableReason === 'conflict'
+          ? uiText('Overlapping sessions from multiple sources conflict; no side is preferred', 'Пересекающиеся сессии из разных источников конфликтуют; ни одна сторона не выбрана')
+          : latestUnavailableReason === 'unknown-timezone'
+            ? uiText('Sleep civil date unavailable: unknown source timezone', 'Календарная дата сна недоступна: неизвестный часовой пояс источника')
+            : latestUnavailableReason === 'invalid-provenance'
+              ? uiText('Latest sleep provenance is malformed; not shown as a valid measurement', 'Принадлежность последнего сна ошибочна; он не показан как корректное измерение')
+              : latestUnavailableReason === 'invalid' || latestUnavailableReason === 'missing-duration'
+                ? uiText('Latest sleep duration unavailable', 'Длительность последнего сна недоступна')
+                : uiText('No sleep duration data in this range', 'Нет данных о длительности сна в этом диапазоне')
         : `${latestPeriod === null ? uiText('Sleep-period duration unavailable', 'Длительность периода сна недоступна') : `${minutesText(latestPeriod)} ${uiText('in sleep period', 'в периоде сна')}`} · ${uiText('not a quality score', 'не оценка качества')}`);
-      setFact('[data-sleep-bedtime]', latest?.start ? timeText(latest.start) : uiText('No data', 'Нет данных'));
-      setFact('[data-sleep-wake]', latest?.end ? timeText(latest.end) : uiText('No data', 'Нет данных'));
+      setFact('[data-sleep-bedtime]', displayLatest?.start ? timeText(displayLatest.start) : uiText('No data', 'Нет данных'));
+      setFact('[data-sleep-wake]', displayLatest?.end ? timeText(displayLatest.end) : uiText('No data', 'Нет данных'));
       setFact('[data-sleep-awake]', latestAwake === null ? uiText('No data', 'Нет данных') : minutesText(latestAwake));
       setFact('[data-sleep-nights]', `${durationCoverage.measuredDays}/${durationCoverage.totalDays}`);
 
@@ -96,24 +114,38 @@ export function initSleepPage(): void {
         label: dateText(point.date),
         value: point.value,
         partial: point.partial,
-        status: point.partial
-          ? uiText('partial session duration coverage', 'частичное покрытие длительности')
-          : point.unavailableReason === 'invalid'
+        status: point.conflict
+          ? uiText('Overlapping source sessions conflict', 'Пересекающиеся сессии источников конфликтуют')
+          : point.partial
+            ? uiText('partial session duration coverage', 'частичное покрытие длительности')
+            : point.unavailableReason === 'invalid'
             ? uiText('Invalid sleep duration rows', 'Ошибочные строки длительности сна')
-            : point.unavailableReason === 'missing-duration'
-              ? uiText('Sleep duration unavailable', 'Длительность сна недоступна')
-              : undefined,
+            : point.unavailableReason === 'unknown-timezone'
+              ? uiText('Sleep civil date unavailable: unknown source timezone', 'Календарная дата сна недоступна: неизвестный часовой пояс источника')
+              : point.unavailableReason === 'missing-duration'
+                ? uiText('Sleep duration unavailable', 'Длительность сна недоступна')
+                : undefined,
+        source: point.sources?.join(', '),
       })), { unit: 'min', color: 'var(--sleep-ink)' });
-      renderSleepStages('sleep-stage-detail', latest);
+      renderSleepStages('sleep-stage-detail', displayLatest, latestUnavailableReason === 'conflict'
+        ? uiText('Overlapping sessions from multiple sources conflict; no side is preferred', 'Пересекающиеся сессии из разных источников конфликтуют; ни одна сторона не выбрана')
+        : latestUnavailableReason === 'unknown-timezone'
+          ? uiText('Sleep civil date unavailable: unknown source timezone', 'Календарная дата сна недоступна: неизвестный часовой пояс источника')
+          : latestUnavailableReason === 'invalid-provenance'
+            ? uiText('Latest sleep provenance is malformed; not shown as a valid measurement', 'Принадлежность последнего сна ошибочна; он не показан как корректное измерение')
+            : latestUnavailableReason === 'invalid' || latestUnavailableReason === 'missing-duration'
+              ? uiText('Latest sleep duration unavailable', 'Длительность последнего сна недоступна')
+              : undefined);
 
       renderSummaryList('sleep-recap', [
         [uiText('Range', 'Диапазон'), `${sleepHistory.startDate ?? '—'} – ${sleepHistory.endDate ?? endDate}`],
-        [uiText('Latest bedtime', 'Последний отбой'), latest?.start ? timeText(latest.start) : uiText('No data', 'Нет данных')],
-        [uiText('Latest wake time', 'Последний подъём'), latest?.end ? timeText(latest.end) : uiText('No data', 'Нет данных')],
-        [uiText('Source UTC offsets', 'UTC-смещения источника'), latest ? `${latest.startUtcOffset ?? '—'} / ${latest.endUtcOffset ?? '—'}` : uiText('No data', 'Нет данных')],
-        [uiText('Nights with data', 'Ночи с данными'), `${durationCoverage.measuredDays}/${durationCoverage.totalDays}${durationCoverage.multiSessionDays ? ` · ${durationCoverage.multiSessionDays} ${uiText('multi-session days aggregated', 'дней с несколькими сессиями агрегировано')}` : ''}${durationCoverage.partialDays ? ` · ${durationCoverage.partialDays} ${uiText('partial', 'частично')}` : ''}${durationCoverage.invalidSessions ? ` · ${durationCoverage.invalidSessions} ${uiText('invalid', 'ошибочно')}` : ''}`],
+        [uiText('Latest bedtime', 'Последний отбой'), displayLatest?.start ? timeText(displayLatest.start) : uiText('No data', 'Нет данных')],
+        [uiText('Latest wake time', 'Последний подъём'), displayLatest?.end ? timeText(displayLatest.end) : uiText('No data', 'Нет данных')],
+        [uiText('Source UTC offsets', 'UTC-смещения источника'), displayLatest ? `${displayLatest.startUtcOffset ?? '—'} / ${displayLatest.endUtcOffset ?? '—'}` : uiText('No data', 'Нет данных')],
+        [uiText('Nights with data', 'Ночи с данными'), `${durationCoverage.measuredDays}/${durationCoverage.totalDays}${durationCoverage.multiSessionDays ? ` · ${durationCoverage.multiSessionDays} ${uiText('multi-session days aggregated', 'дней с несколькими сессиями агрегировано')}` : ''}${durationCoverage.partialDays ? ` · ${durationCoverage.partialDays} ${uiText('partial', 'частично')}` : ''}${durationCoverage.invalidSessions ? ` · ${durationCoverage.invalidSessions} ${uiText('invalid', 'ошибочно')}` : ''}${durationCoverage.conflictDays ? ` · ${durationCoverage.conflictDays} ${uiText('conflicting days', 'конфликтующих дней')}` : ''}${durationCoverage.unknownTimezoneSessions ? ` · ${durationCoverage.unknownTimezoneSessions} ${uiText('unknown timezone', 'неизвестный часовой пояс')}` : ''}`],
         [uiText('Awake duration coverage', 'Покрытие длительности бодрствования'), awakeCoverageText(awakeCoverage)],
-        [uiText('Comparison note', 'Примечание к сравнению'), uiText('Bars compare recorded civil-date totals in the selected range; multiple sessions on one date are aggregated from valid durations only, missing or invalid portions are not zero, and no target or health judgment is applied.', 'Сравниваются записанные итоги по календарным датам в выбранном диапазоне; несколько сессий в одну дату агрегируются только из корректных длительностей, отсутствующие или ошибочные части не становятся нулём, цели и оценки здоровья не применяются.')],
+        [uiText('Comparison note', 'Примечание к сравнению'), uiText('Bars compare recorded civil-date totals in the selected range; only non-overlapping sessions on one date are aggregated from valid durations, exact/revised duplicates are not double-counted, overlapping source coverage is explicit conflict, missing or invalid portions are not zero, and no target or health judgment is applied.', 'Сравниваются записанные итоги по календарным датам в выбранном диапазоне; агрегируются только непересекающиеся сессии одной даты с корректными длительностями, точные и обновлённые дубликаты не суммируются повторно, пересечения источников являются явным конфликтом, отсутствующие или ошибочные части не становятся нулём, цели и оценки здоровья не применяются.')],
+        [uiText('Measurement provenance', 'Принадлежность измерений'), latestConflictRow?.sources?.length ? `${uiText('Conflicting overlapping sources', 'Конфликтующие пересекающиеся источники')}: ${latestConflictRow.sources.join(', ')}` : displayLatest && sourceLabelsForRecord(displayLatest).length ? sourceLabelsForRecord(displayLatest).join(', ') : uiText('unattributed or unavailable', 'не указана или недоступна')],
         [uiText('Source', 'Источник'), source],
       ]);
     } catch (error) {

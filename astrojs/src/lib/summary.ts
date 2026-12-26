@@ -7,6 +7,7 @@
  * (like Rust: `if let Ok(v) = ...`).
  */
 import { buildDayFilter, nextDay } from './filters';
+import { hasProvenanceFields, provenanceFields } from './provenance';
 import { GhError } from './gh-client';
 import type { DaySummary, ExerciseMetrics, ListResponse, RollupResponse, SleepStage, SleepSummary } from './gh-types';
 
@@ -83,6 +84,7 @@ export async function buildSummary(
 ): Promise<DaySummary> {
   const next = nextDay(date);
   const summary: DaySummary = { date };
+  const provenance: Record<string, unknown> = {};
 
   const tasks: (() => Promise<void>)[] = [];
   const errors: unknown[] = [];
@@ -93,10 +95,12 @@ export async function buildSummary(
     tasks.push(async () => {
       try {
         const v = await client.dailyRollUp(dt, date, next);
-        const val = v.rollupDataPoints?.[0]?.[field];
+        const point = v.rollupDataPoints?.[0];
+        const val = point?.[field];
         if (val !== undefined && val !== null) {
           (summary as unknown as Record<string, unknown>)[key] = val;
         }
+        if (hasProvenanceFields(point)) provenance[key as string] = provenanceFields(point);
       } catch (e) {
         /* no data or API error — field absent */
         onFail(e);
@@ -109,10 +113,12 @@ export async function buildSummary(
     tasks.push(async () => {
       try {
         const v = await client.list(dt, buildDayFilter(dt, date), 1);
-        const val = v.dataPoints?.[0]?.[field];
+        const point = v.dataPoints?.[0];
+        const val = point?.[field];
         if (val !== undefined && val !== null) {
           (summary as unknown as Record<string, unknown>)[key] = val;
         }
+        if (hasProvenanceFields(point)) provenance[key as string] = provenanceFields(point);
       } catch (e) {
         onFail(e);
       }
@@ -124,10 +130,12 @@ export async function buildSummary(
     tasks.push(async () => {
       try {
         const v = await client.list(dt, buildDayFilter(dt, date), 1);
-        const val = v.dataPoints?.[0]?.[field];
+        const point = v.dataPoints?.[0];
+        const val = point?.[field];
         if (val !== undefined && val !== null) {
           (summary as unknown as Record<string, unknown>)[key] = val;
         }
+        if (hasProvenanceFields(point)) provenance[key as string] = provenanceFields(point);
       } catch (e) {
         onFail(e);
       }
@@ -138,12 +146,11 @@ export async function buildSummary(
   tasks.push(async () => {
     try {
       const v = await client.list('sleep', buildDayFilter('sleep', date), 25);
-      const sleeps = (v.dataPoints ?? [])
-        .map((p) => p.sleep as Record<string, unknown> | undefined)
-        .filter((s): s is Record<string, unknown> => Boolean(s))
-        .map((s) => {
-          const interval = (s.interval ?? {}) as Record<string, unknown>;
-          return {
+      const sleeps = (v.dataPoints ?? []).flatMap((p) => {
+        const s = p.sleep as Record<string, unknown> | undefined;
+        if (!s) return [];
+        const interval = (s.interval ?? {}) as Record<string, unknown>;
+        return [{
             start: (interval.startTime as string) ?? null,
             end: (interval.endTime as string) ?? null,
             startUtcOffset: (interval.startUtcOffset as string) ?? null,
@@ -152,8 +159,9 @@ export async function buildSummary(
             stages: (s.stages as SleepStage[] | undefined) ?? null,
             summary: (s.summary as SleepSummary | undefined) ?? null,
             metadata: s.metadata ?? null,
-          };
-        });
+            ...provenanceFields(p),
+          }];
+      });
       if (sleeps.length > 0) summary.sleep = sleeps;
     } catch (e) {
       onFail(e);
@@ -184,6 +192,7 @@ export async function buildSummary(
             duration: (e.activeDuration as string) ?? null,
             metrics: (e.metricsSummary as ExerciseMetrics | undefined) ?? null,
             metadata: e.exerciseMetadata ?? null,
+            ...provenanceFields(p),
           };
         })
         .filter((e): e is NonNullable<typeof e> => e !== null);
@@ -218,5 +227,6 @@ export async function buildSummary(
     throw gh ?? errors[0] ?? new GhError('summary: all requests failed', 502);
   }
 
+  if (Object.keys(provenance).length > 0) summary.provenance = provenance;
   return summary;
 }

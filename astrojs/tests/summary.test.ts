@@ -116,6 +116,47 @@ describe('buildSummary', () => {
     expect(s.swim_lengths).toBeUndefined();
   });
 
+
+  it('preserves exact metric and session provenance without changing metric values', async () => {
+    const client = mockClient({
+      rollups: {
+        steps: {
+          rollupDataPoints: [{
+            steps: { countSum: '700' },
+            name: 'users/me/dataTypes/steps/dataPoints/steps-a',
+            dataSource: { name: 'watch-a' },
+            updateTime: '2026-07-22T09:00:00Z',
+          }],
+        },
+      },
+      lists: {
+        sleep: {
+          dataPoints: [{
+            name: 'users/me/dataTypes/sleep/dataPoints/sleep-a',
+            dataSource: { name: 'watch-b' },
+            updateTime: '2026-07-22T10:00:00Z',
+            sleep: {
+              interval: { startTime: '2026-07-21T23:00:00Z', endTime: '2026-07-22T07:00:00Z' },
+              summary: { minutesAsleep: '420' },
+            },
+          }],
+        },
+      },
+    });
+    const s = await buildSummary('2026-07-22', client);
+    expect(s.steps).toEqual({ countSum: '700' });
+    expect(s.provenance?.steps).toMatchObject({
+      recordName: 'users/me/dataTypes/steps/dataPoints/steps-a',
+      dataSource: { name: 'watch-a' },
+      updateTime: '2026-07-22T09:00:00Z',
+    });
+    expect(s.sleep?.[0]).toMatchObject({
+      recordName: 'users/me/dataTypes/sleep/dataPoints/sleep-a',
+      dataSource: { name: 'watch-b' },
+      updateTime: '2026-07-22T10:00:00Z',
+    });
+  });
+
   it('makes 20 rollup + 13 list requests', async () => {
     const client = mockClient({});
     await buildSummary('2026-07-22', client);

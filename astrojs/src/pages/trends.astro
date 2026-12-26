@@ -277,6 +277,7 @@ const start30Iso = isoLocal(start30);
       } from '@lib/stats';
       import { $, countUp, fetchJson, fmt, fmtDuration, initReveal, setChartSummary } from '@lib/ui';
       import {
+        provenanceExportFields,
         downloadMeta,
         toCsv,
         toJson,
@@ -285,7 +286,7 @@ const start30Iso = isoLocal(start30);
 
       initReveal();
 
-      interface Pt { date?: string; avg?: number; sum?: number }
+      interface Pt { date?: string; avg?: number; sum?: number; recordName?: string; dataSource?: unknown; createTime?: string; updateTime?: string }
       interface SeriesResp { points: Pt[] }
       interface SleepSession {
         date: string;
@@ -305,6 +306,10 @@ const start30Iso = isoLocal(start30);
         hasStages: boolean;
         stages: unknown;
         metadata: unknown;
+        recordName?: string;
+        dataSource?: unknown;
+        createTime?: string;
+        updateTime?: string;
       }
       interface ExerciseSess {
         date: string;
@@ -1070,12 +1075,12 @@ const start30Iso = isoLocal(start30);
         if (!spec) return;
         const stem = `googlehealth-${spec.label}-${todayStr}`;
         try {
-          const resp = await fetchJson<{ points?: { date?: string; sum?: number; avg?: number }[]; sessions?: { date?: string; asleepMinutes?: number | null }[] }>(
+          const resp = await fetchJson<{ points?: Pt[]; sessions?: SleepSession[] }>(
             `/api/history?type=${spec.type}&days=${days}&date=${endDate}`,
           );
           if (spec.type === 'sleep') {
             downloadRows(
-              (resp.sessions ?? []).map((s) => ({ date: s.date, asleepMinutes: s.asleepMinutes ?? null })),
+              (resp.sessions ?? []).map((s) => ({ date: s.date, asleepMinutes: s.asleepMinutes ?? null, ...provenanceExportFields(s as unknown as Record<string, unknown>) })),
               stem,
               v.endsWith('-json') ? 'json' : 'csv',
             );
@@ -1088,6 +1093,7 @@ const start30Iso = isoLocal(start30);
                   spec.type === 'weight' && p[field] != null
                     ? (p[field] as number) / 1000
                     : (p[field] ?? null),
+                ...provenanceExportFields(p as unknown as Record<string, unknown>),
               })),
               stem,
               v.endsWith('-json') ? 'json' : 'csv',
