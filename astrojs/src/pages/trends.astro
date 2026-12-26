@@ -15,6 +15,7 @@ import '../styles/global.css';
 
 import TopBar from '../components/TopBar.astro';
 import DevicesFooter from '../components/DevicesFooter.astro';
+import ApiError from '../components/canvas/ApiError.astro';
 const now = new Date();
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const isoLocal = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
@@ -41,6 +42,7 @@ const start30Iso = isoLocal(start30);
     <div class="health-shell">
     <TopBar page="trends" />
     <main class="wrap" id="main-content">
+      <ApiError id="trends-api-error" />
       <div class="trends-head reveal" style="--i:0">
         <span class="card-title dim" id="tr-title">30-day summary ending {endIso}</span>
         <div class="tr-actions">
@@ -57,15 +59,26 @@ const start30Iso = isoLocal(start30);
             <button id="trend-apply" type="button">Apply</button>
           </div>
           <label class="export-wrap">
+            <span class="label export-label" id="tr-source-label">Series source</span>
+            <select id="tr-source-filter" aria-label="Filter detailed trend series and exports by source">
+              <option value="all">All sources</option>
+            </select>
+          </label>
+          <label class="export-wrap">
             <span class="label export-label" id="gh-export-label">Export</span>
             <select id="gh-export-select" aria-label="Export the selected period">
               <option value="">—</option>
-              <option value="steps-csv">Steps · CSV</option>
-              <option value="steps-json">Steps · JSON</option>
-              <option value="heart-json">Heart · JSON</option>
-              <option value="hrv-csv">HRV · CSV</option>
-              <option value="sleep-csv">Sleep · CSV</option>
-              <option value="weight-csv">Weight · CSV</option>
+              <option value="steps-csv">Steps raw · CSV</option>
+              <option value="steps-json">Steps raw · JSON</option>
+              <option value="steps-daily-csv">Steps daily · CSV</option>
+              <option value="steps-daily-json">Steps daily · JSON</option>
+              <option value="heart-json">Heart raw · JSON</option>
+              <option value="hrv-csv">HRV raw · CSV</option>
+              <option value="sleep-csv">Sleep raw · CSV</option>
+              <option value="sleep-json">Sleep raw · JSON</option>
+              <option value="sleep-daily-csv">Sleep daily · CSV</option>
+              <option value="sleep-daily-json">Sleep daily · JSON</option>
+              <option value="weight-csv">Weight raw · CSV</option>
             </select>
           </label>
         </div>
@@ -179,6 +192,7 @@ const start30Iso = isoLocal(start30);
           <div class="chart chart-sleep-trend" id="chart-sleep-nights" role="img" aria-label="Sleep duration and bedtime by night">
             <span class="chart-sr visually-hidden">No sleep data.</span>
           </div>
+          <details class="exact-data"><summary>Exact sleep data</summary><div id="sleep-exact-data" class="exact-data-scroll"></div></details>
           <div class="rhythm-note" id="slp-rhythm"></div>
         </section>
 
@@ -190,6 +204,7 @@ const start30Iso = isoLocal(start30);
           <div class="chart chart-steps-trend" id="chart-steps" role="img" aria-label="Steps by day with 10,000 goal">
             <span class="chart-sr visually-hidden">No steps data.</span>
           </div>
+          <details class="exact-data"><summary>Exact steps data</summary><div id="steps-exact-data" class="exact-data-scroll"></div></details>
           <div class="streak-note" id="steps-streak"></div>
         </section>
 
@@ -276,7 +291,17 @@ const start30Iso = isoLocal(start30);
         weekOverWeekPct,
       } from '@lib/stats';
       import { $, countUp, fetchJson, fmt, fmtDuration, initReveal, setChartSummary } from '@lib/ui';
+      import { hideApiError, showApiError } from '@lib/canvas/core';
       import {
+        dedupeProvenanceRecords,
+        normalizeCivilSeries,
+        normalizeSleepDurationSeries,
+        provenanceOfRecord,
+        sleepRecordCivilDate,
+      } from '@lib/canvas/measurement-correctness';
+      import {
+        canonicalSeriesExportRows,
+        canonicalSleepExportRows,
         provenanceExportFields,
         downloadMeta,
         toCsv,
@@ -286,7 +311,12 @@ const start30Iso = isoLocal(start30);
 
       initReveal();
 
-      interface Pt { date?: string; avg?: number; sum?: number; recordName?: string; dataSource?: unknown; createTime?: string; updateTime?: string }
+      const cssColor = (name: string, fallback: string): string =>
+        getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+      const TEXT_CHART_COLOR = cssColor('--text', WHITE);
+      const SUBTLE_BAR_COLOR = cssColor('--text-dim', '#2b2b2b');
+
+      interface Pt { date?: string; avg?: number; sum?: number; state?: string; partial?: boolean; sources?: string[]; recordName?: string; dataSource?: unknown; createTime?: string; updateTime?: string }
       interface SeriesResp { points: Pt[] }
       interface SleepSession {
         date: string;
@@ -306,6 +336,9 @@ const start30Iso = isoLocal(start30);
         hasStages: boolean;
         stages: unknown;
         metadata: unknown;
+        state?: string;
+        partial?: boolean;
+        sources?: string[];
         recordName?: string;
         dataSource?: unknown;
         createTime?: string;
@@ -424,7 +457,126 @@ const start30Iso = isoLocal(start30);
         if (hint) hint.style.display = hm.scrollWidth > hm.clientWidth ? 'block' : 'none';
       }
 
-      async function loadAll(days: number, endDate: string): Promise<void> {
+      function canonicalProvenanceEntries<T>(records: readonly T[]): T[] {
+        const dedupe = dedupeProvenanceRecords(records);
+        const unresolved = new Set(dedupe.unresolvedRecordIds);
+        return dedupe.records.filter((record) => {
+          const provenance = provenanceOfRecord(record);
+          return !provenance.malformed && !(provenance.recordId && unresolved.has(provenance.recordId));
+        });
+      }
+
+      let sourceFilter = 'all';
+
+      function provenanceLabel(value: unknown): string | null {
+        const provenance = provenanceOfRecord(value);
+        return provenance.sourceLabel ?? provenance.sourceId;
+      }
+
+      function filterBySource<T>(records: readonly T[]): T[] {
+        if (sourceFilter === 'all') return [...records];
+        return records.filter((record) => provenanceLabel(record) === sourceFilter);
+      }
+
+      function updateSourceOptions(records: unknown[]): void {
+        const select = document.getElementById('tr-source-filter') as HTMLSelectElement | null;
+        if (!select) return;
+        const labels = [...new Set(records.map((record) => provenanceLabel(record)).filter((label): label is string => label !== null))].sort();
+        const signature = labels.join('\n');
+        if (select.dataset.sources !== signature) {
+          const options = [new Option('All sources', 'all'), ...labels.map((label) => new Option(label, label))];
+          select.replaceChildren(...options);
+          select.dataset.sources = signature;
+        }
+        select.value = labels.includes(sourceFilter) || sourceFilter === 'all' ? sourceFilter : 'all';
+        sourceFilter = select.value;
+      }
+
+      function canonicalSeriesPoints(
+        points: unknown,
+        rangeDays: number,
+        rangeEnd: string,
+        aggregation: 'total' | 'average',
+        transform: (value: number) => number = (value) => value,
+      ): Pt[] {
+        return normalizeCivilSeries(points, rangeDays, rangeEnd, aggregation).rows.map((row) => ({
+          date: row.date,
+          ...(aggregation === 'total'
+            ? { sum: row.value === null ? undefined : transform(row.value) }
+            : { avg: row.value === null ? undefined : transform(row.value) }),
+          state: row.value !== null ? 'measured' : row.conflict ? 'conflict' : row.unavailableReason ?? 'missing',
+          partial: row.partial === true,
+          ...(row.sources?.length ? { sources: row.sources } : {}),
+        }));
+      }
+
+      function canonicalSleepRows(sessions: SleepSession[], rangeDays: number, rangeEnd: string): SleepSession[] {
+        const coverage = normalizeSleepDurationSeries(sessions, rangeDays, rangeEnd);
+        const validSessions = canonicalProvenanceEntries(sessions);
+        const byDate = new Map<string, SleepSession[]>();
+        for (const session of validSessions) {
+          const date = sleepRecordCivilDate(session).date;
+          if (!date) continue;
+          const group = byDate.get(date) ?? [];
+          group.push(session);
+          byDate.set(date, group);
+        }
+        return coverage.rows.map((row) => {
+          const candidates = row.conflict ? [] : (byDate.get(row.date) ?? []);
+          const primary = candidates
+            .filter((session) => typeof session.asleepMinutes === 'number')
+            .sort((a, b) => (b.asleepMinutes ?? 0) - (a.asleepMinutes ?? 0))[0];
+          return {
+            date: row.date,
+            start: primary?.start ?? null,
+            end: primary?.end ?? null,
+            startUtcOffset: primary?.startUtcOffset ?? null,
+            endUtcOffset: primary?.endUtcOffset ?? null,
+            bedTime: primary?.bedTime ?? null,
+            bedHours: primary?.bedHours ?? null,
+            seconds: row.value === null ? null : row.value * 60,
+            type: primary?.type ?? null,
+            asleepMinutes: row.value,
+            awakeMinutes: primary?.awakeMinutes ?? null,
+            minutesInSleepPeriod: primary?.minutesInSleepPeriod ?? null,
+            minutesToFallAsleep: primary?.minutesToFallAsleep ?? null,
+            stagesSummary: primary?.stagesSummary ?? null,
+            hasStages: primary?.hasStages ?? false,
+            stages: primary?.stages ?? null,
+            metadata: primary?.metadata ?? null,
+            state: row.value !== null ? 'measured' : row.conflict ? 'conflict' : row.unavailableReason ?? 'missing',
+            partial: row.partial === true,
+            ...(row.sources?.length ? { sources: row.sources } : {}),
+            ...(primary?.recordName ? { recordName: primary.recordName } : {}),
+            ...(primary?.dataSource !== undefined ? { dataSource: primary.dataSource } : {}),
+            ...(primary?.createTime ? { createTime: primary.createTime } : {}),
+            ...(primary?.updateTime ? { updateTime: primary.updateTime } : {}),
+          };
+        });
+      }
+
+      function escapeHtml(value: unknown): string {
+        return String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
+      }
+
+      function paintExactTable(
+        id: string,
+        rows: { date?: string; value: number | null | undefined; state?: string; partial?: boolean; sources?: string[] }[],
+        formatValue: (value: number) => string,
+      ): void {
+        const host = $(id);
+        if (!host) return;
+        host.innerHTML = `<table><thead><tr><th scope="col">Date</th><th scope="col">Value</th><th scope="col">State</th><th scope="col">Partial</th><th scope="col">Sources</th></tr></thead><tbody>${rows.map((row) => {
+          const value = row.value === null || row.value === undefined ? '—' : formatValue(row.value);
+          const state = row.state ?? (value === '—' ? 'missing' : 'measured');
+          const numericValue = row.value === null || row.value === undefined ? '' : String(row.value);
+          return `<tr data-value="${escapeHtml(numericValue)}" data-state="${escapeHtml(state)}"><td>${escapeHtml(row.date ?? '—')}</td><td>${escapeHtml(value)}</td><td>${escapeHtml(state)}</td><td>${row.partial ? 'yes' : 'no'}</td><td>${escapeHtml(row.sources?.join(' | ') ?? 'unattributed')}</td></tr>`;
+        }).join('')}</tbody></table>`;
+      }
+
+      let loadGeneration = 0;
+
+      async function loadAll(days: number, endDate: string, forceRefresh = false): Promise<void> {
         $('#tr-title')!.textContent = `${days}-day summary ending ${endDate}`;
         const ndPeriod = $('#nd-period');
         if (ndPeriod) ndPeriod.textContent = `${days} days`;
@@ -433,45 +585,87 @@ const start30Iso = isoLocal(start30);
         const heatmapTitle = $('#heatmap-title');
         if (heatmapTitle) heatmapTitle.textContent = `steps for 90 days ending ${endDate}`;
         const dateStr = endDate;
+        const generation = ++loadGeneration;
+        const fetchOpts = forceRefresh ? { bypassCache: true } : {};
 
         const [sleep, steps, hrv, rhr, spo2, weight, kcal, ex, steps90, hrvSamples] =
           await Promise.allSettled([
-            fetchJson<SessionsResp>(`/api/history?type=sleep&days=${days}&date=${dateStr}`),
-            fetchJson<SeriesResp>(`/api/history?type=steps&days=${days}&date=${dateStr}`),
-            fetchJson<SeriesResp>(`/api/history?type=daily-heart-rate-variability&days=${days}&date=${dateStr}`),
-            fetchJson<SeriesResp>(`/api/history?type=daily-resting-heart-rate&days=${days}&date=${dateStr}`),
-            fetchJson<SeriesResp>(`/api/history?type=daily-oxygen-saturation&days=${days}&date=${dateStr}`),
-            fetchJson<SeriesResp>(`/api/history?type=weight&days=${days}&date=${dateStr}`),
-            fetchJson<SeriesResp>(`/api/history?type=active-energy-burned&days=${days}&date=${dateStr}`),
-            fetchJson<ExResp>(`/api/history?type=exercise&days=${days}&date=${dateStr}`),
-            fetchJson<SeriesResp>(`/api/history?type=steps&days=90&date=${dateStr}`),
-            fetchJson<SamplesResp>(`/api/samples?type=heart-rate-variability&days=${days}&date=${dateStr}`),
+            fetchJson<SessionsResp>(`/api/history?type=sleep&days=${days}&date=${dateStr}`, fetchOpts),
+            fetchJson<SeriesResp>(`/api/history?type=steps&days=${days}&date=${dateStr}`, fetchOpts),
+            fetchJson<SeriesResp>(`/api/history?type=daily-heart-rate-variability&days=${days}&date=${dateStr}`, fetchOpts),
+            fetchJson<SeriesResp>(`/api/history?type=daily-resting-heart-rate&days=${days}&date=${dateStr}`, fetchOpts),
+            fetchJson<SeriesResp>(`/api/history?type=daily-oxygen-saturation&days=${days}&date=${dateStr}`, fetchOpts),
+            fetchJson<SeriesResp>(`/api/history?type=weight&days=${days}&date=${dateStr}`, fetchOpts),
+            fetchJson<SeriesResp>(`/api/history?type=active-energy-burned&days=${days}&date=${dateStr}`, fetchOpts),
+            fetchJson<ExResp>(`/api/history?type=exercise&days=${days}&date=${dateStr}`, fetchOpts),
+            fetchJson<SeriesResp>(`/api/history?type=steps&days=90&date=${dateStr}`, fetchOpts),
+            fetchJson<SamplesResp>(`/api/samples?type=heart-rate-variability&days=${days}&date=${dateStr}`, fetchOpts),
           ]);
+        if (generation !== loadGeneration) return;
 
         const val = <T,>(r: PromiseSettledResult<T>): T | null =>
           r.status === 'fulfilled' ? r.value : null;
+        const sourceNames = ['sleep', 'steps', 'HRV', 'resting HR', 'SpO₂', 'weight', 'active calories', 'exercise', '90-day steps', 'HRV samples'];
+        const failedSources = [sleep, steps, hrv, rhr, spo2, weight, kcal, ex, steps90, hrvSamples]
+          .map((result, index) => (result.status === 'rejected' ? sourceNames[index] : null))
+          .filter((name): name is string => name !== null);
+        if (failedSources.length) {
+          showApiError(
+            'trends-api-error',
+            `${failedSources.length === 1 ? 'One trend source is' : 'Some trend sources are'} unavailable: ${failedSources.join(', ')}. Available data remains shown.`,
+            () => void loadAll(days, endDate, true),
+          );
+        } else {
+          hideApiError('trends-api-error');
+        }
 
-        const sleepS = val(sleep)?.sessions ?? [];
-        const stepsP = val(steps)?.points ?? [];
-        const hrvP = val(hrv)?.points ?? [];
-        const rhrP = val(rhr)?.points ?? [];
-        const spo2P = val(spo2)?.points ?? [];
-        const weightP = (val(weight)?.points ?? []).map((p) => ({
-          date: p.date,
-          avg: p.avg !== undefined ? p.avg / 1000 : undefined,
-        }));
-        const kcalP = val(kcal)?.points ?? [];
-        const exS = val(ex)?.sessions ?? [];
-        const steps90P = val(steps90)?.points ?? [];
-        const hrvSamplesP = val(hrvSamples)?.points ?? [];
+        const allRawRecords = [
+          ...(val(sleep)?.sessions ?? []),
+          ...(val(steps)?.points ?? []),
+          ...(val(hrv)?.points ?? []),
+          ...(val(rhr)?.points ?? []),
+          ...(val(spo2)?.points ?? []),
+          ...(val(weight)?.points ?? []),
+          ...(val(kcal)?.points ?? []),
+          ...(val(ex)?.sessions ?? []),
+        ];
+        updateSourceOptions(allRawRecords);
+        const rawSleepS = filterBySource(val(sleep)?.sessions ?? []);
+        const rawStepsP = filterBySource(val(steps)?.points ?? []);
+        const rawHrvP = filterBySource(val(hrv)?.points ?? []);
+        const rawRhrP = filterBySource(val(rhr)?.points ?? []);
+        const rawSpo2P = filterBySource(val(spo2)?.points ?? []);
+        const rawWeightP = filterBySource(val(weight)?.points ?? []);
+        const rawKcalP = filterBySource(val(kcal)?.points ?? []);
+        const rawExS = filterBySource(val(ex)?.sessions ?? []);
+        const rawSteps90P = filterBySource(val(steps90)?.points ?? []);
+        const sleepS = canonicalSleepRows(rawSleepS, days, endDate);
+        const measuredSleepS = sleepS.filter((entry) => entry.asleepMinutes !== null);
+        const stepsP = canonicalSeriesPoints(rawStepsP, days, endDate, 'total');
+        const measuredStepsP = stepsP.filter((entry) => entry.sum !== undefined);
+        const hrvP = canonicalSeriesPoints(rawHrvP, days, endDate, 'average');
+        const measuredHrvP = hrvP.filter((entry) => entry.avg !== undefined);
+        const rhrP = canonicalSeriesPoints(rawRhrP, days, endDate, 'average');
+        const measuredRhrP = rhrP.filter((entry) => entry.avg !== undefined);
+        const spo2P = canonicalSeriesPoints(rawSpo2P, days, endDate, 'average');
+        const measuredSpo2P = spo2P.filter((entry) => entry.avg !== undefined);
+        const weightP = canonicalSeriesPoints(rawWeightP, days, endDate, 'average', (value) => value / 1000);
+        const kcalP = canonicalSeriesPoints(rawKcalP, days, endDate, 'total');
+        const measuredKcalP = kcalP.filter((entry) => entry.sum !== undefined);
+        const exS = canonicalProvenanceEntries(rawExS);
+        const steps90P = canonicalSeriesPoints(rawSteps90P, 90, endDate, 'total');
+        const hrvSamplesP = filterBySource(val(hrvSamples)?.points ?? []);
+
+        paintExactTable('#steps-exact-data', stepsP.map((row) => ({ ...row, value: row.sum ?? null })), (value) => `${fmt(value)} steps`);
+        paintExactTable('#sleep-exact-data', sleepS.map((row) => ({ ...row, value: row.asleepMinutes })), (value) => fmtDuration(value * 60));
 
         // ── Summary strip ──
-        countUp($('#sum-rhr')!, mean(rhrP.map((p) => p.avg).filter((v): v is number => v !== undefined)));
-        countUp($('#sum-hrv')!, mean(hrvP.map((p) => p.avg).filter((v): v is number => v !== undefined)));
-        countUp($('#sum-spo2')!, mean(spo2P.map((p) => p.avg).filter((v): v is number => v !== undefined)));
-        countUp($('#sum-steps')!, stepsP.reduce((a, p) => a + (p.sum ?? 0), 0) || null);
-        const sleepHours = sleepS.reduce((a, s) => a + (s.asleepMinutes ?? (s.seconds ?? 0) / 60) / 60, 0);
-        countUp($('#sum-sleep')!, sleepS.length ? Math.round(sleepHours * 10) / 10 : null, { digits: 1 });
+        countUp($('#sum-rhr')!, mean(measuredRhrP.map((p) => p.avg as number)));
+        countUp($('#sum-hrv')!, mean(measuredHrvP.map((p) => p.avg as number)));
+        countUp($('#sum-spo2')!, mean(measuredSpo2P.map((p) => p.avg as number)));
+        countUp($('#sum-steps')!, measuredStepsP.length ? measuredStepsP.reduce((a, p) => a + (p.sum ?? 0), 0) : null);
+        const sleepHours = measuredSleepS.reduce((a, entry) => a + ((entry.asleepMinutes ?? 0) / 60), 0);
+        countUp($('#sum-sleep')!, measuredSleepS.length ? Math.round(sleepHours * 10) / 10 : null, { digits: 1 });
         countUp($('#sum-ex')!, exS.length || null);
 
         // ── Week over week ──
@@ -503,7 +697,7 @@ const start30Iso = isoLocal(start30);
 
         // ── Heatmap + streaks ──
         const stepsByDate = new Map<string, number>();
-        for (const p of steps90P) if (p.date) stepsByDate.set(p.date, p.sum ?? 0);
+        for (const p of steps90P) if (p.date && p.sum !== undefined) stepsByDate.set(p.date, p.sum);
         paintHeatmap(stepsByDate, endDate);
         const sk = computeStreaks(
           steps90P.map((p) => ({ date: p.date ?? '', value: p.sum ?? 0 })).filter((e) => e.date),
@@ -606,12 +800,12 @@ const start30Iso = isoLocal(start30);
         // ── Records ──
         $('#rec-period')!.textContent = `${days} days`;
         const recs: { icon: string; label: string; value: string; date: string }[] = [];
-        const bestStep = stepsP.reduce<Pt | null>((best, p) =>
+        const bestStep = measuredStepsP.reduce<Pt | null>((best, p) =>
           (p.sum ?? 0) > (best?.sum ?? 0) ? p : best, null);
         if (bestStep?.date) {
           recs.push({ icon: 'STP', label: 'Steps', value: `${fmt(bestStep.sum ?? 0)}`, date: short(bestStep.date) });
         }
-        const bestSleep = sleepS.reduce<SleepSession | null>(
+        const bestSleep = measuredSleepS.reduce<SleepSession | null>(
           (best, s) => ((s.asleepMinutes ?? 0) > (best?.asleepMinutes ?? 0) ? s : best),
           null,
         );
@@ -623,7 +817,7 @@ const start30Iso = isoLocal(start30);
         if (bestHrv?.date) {
           recs.push({ icon: 'HRV', label: 'HRV', value: `${fmt(bestHrv.avg ?? 0)} ms`, date: short(bestHrv.date) });
         }
-        const bestKcal = kcalP.reduce<Pt | null>((best, p) =>
+        const bestKcal = measuredKcalP.reduce<Pt | null>((best, p) =>
           (p.sum ?? 0) > (best?.sum ?? 0) ? p : best, null);
         if (bestKcal?.date) {
           recs.push({ icon: 'KCAL', label: 'Kcal', value: `${fmt(bestKcal.sum ?? 0)}`, date: short(bestKcal.date) });
@@ -729,10 +923,10 @@ const start30Iso = isoLocal(start30);
               name: 'sleep',
               type: 'bar',
               data: sleepS.map((s) =>
-                Math.round(((s.asleepMinutes ?? 0) || (s.seconds ?? 0) / 60) / 60 * 10) / 10,
+                s.asleepMinutes === null ? null : Math.round((s.asleepMinutes / 60) * 10) / 10,
               ),
               barWidth: '55%',
-              itemStyle: { color: '#b3b3b3', borderRadius: [2, 2, 0, 0] },
+              itemStyle: { color: SUBTLE_BAR_COLOR, borderRadius: [2, 2, 0, 0] },
             },
             {
               name: 'bedtime',
@@ -741,16 +935,16 @@ const start30Iso = isoLocal(start30);
               data: sleepS.map((s) => s.bedHours),
               symbol: 'circle',
               symbolSize: 5,
-              lineStyle: { color: WHITE, width: 1.4, type: 'dashed' },
-              itemStyle: { color: WHITE },
+              lineStyle: { color: TEXT_CHART_COLOR, width: 1.4, type: 'dashed' },
+              itemStyle: { color: TEXT_CHART_COLOR },
             },
           ],
         }, true);
 
         setChartSummary(
           $('#chart-sleep-nights'),
-          sleepS.length
-            ? `Sleep by night: ${sleepS.length} nights, average ${fmt(sleepS.reduce((a, s) => a + ((s.asleepMinutes ?? 0) / 60), 0) / sleepS.length, 1)} hours.`
+          measuredSleepS.length
+            ? `Sleep by night: ${measuredSleepS.length} nights, average ${fmt(measuredSleepS.reduce((a, s) => a + ((s.asleepMinutes ?? 0) / 60), 0) / measuredSleepS.length, 1)} hours.`
             : 'No sleep data for this period.',
         );
 
@@ -773,15 +967,15 @@ const start30Iso = isoLocal(start30);
           series: [
             {
               type: 'bar',
-              data: stepsP.map((p) => p.sum ?? 0),
+              data: stepsP.map((p) => p.sum ?? null),
               barWidth: '55%',
               itemStyle: {
-                color: (p: { value: number }) => (p.value >= 10000 ? WHITE : '#2b2b2b'),
+                color: (p: { value: number }) => (p.value >= 10000 ? TEXT_CHART_COLOR : SUBTLE_BAR_COLOR),
                 borderRadius: [2, 2, 0, 0],
               },
               markLine: {
                 symbol: 'none',
-                lineStyle: { color: WHITE, type: 'dashed', opacity: 0.5 },
+                lineStyle: { color: TEXT_CHART_COLOR, type: 'dashed', opacity: 0.5 },
                 label: { color: LABEL_COLOR, fontSize: 9, formatter: '10k' },
                 data: [{ yAxis: 10000 }],
               },
@@ -791,27 +985,27 @@ const start30Iso = isoLocal(start30);
 
         setChartSummary(
           $('#chart-steps'),
-          stepsP.length
-            ? `Steps by day: total ${fmt(stepsP.reduce((a, p) => a + (p.sum ?? 0), 0))} over ${stepsP.length} days.`
+          measuredStepsP.length
+            ? `Steps by day: total ${fmt(measuredStepsP.reduce((a, p) => a + (p.sum ?? 0), 0))} over ${measuredStepsP.length} measured days.`
             : 'No steps data for this period.',
         );
 
         // ── Trend trio ──
         hrvChart.setOption(lineOpts(hrvP.map((p) => p.date ?? ''), hrvP.map((p) => p.avg ?? null), GRAY_LT, 'ms'), true);
         rhrChart.setOption(lineOpts(rhrP.map((p) => p.date ?? ''), rhrP.map((p) => p.avg ?? null), RED, 'bpm'), true);
-        spo2Chart.setOption(lineOpts(spo2P.map((p) => p.date ?? ''), spo2P.map((p) => p.avg ?? null), WHITE, '%'), true);
+        spo2Chart.setOption(lineOpts(spo2P.map((p) => p.date ?? ''), spo2P.map((p) => p.avg ?? null), TEXT_CHART_COLOR, '%'), true);
         const avgOf = (pts: Pt[]) => mean(pts.map((p) => p.avg).filter((v): v is number => v !== undefined));
         setChartSummary(
           $('#chart-hrv'),
-          hrvP.length ? `Heart rate variability: average ${fmt(avgOf(hrvP), 1)} ms over ${hrvP.length} days.` : 'No HRV data for this period.',
+          measuredHrvP.length ? `Heart rate variability: average ${fmt(avgOf(measuredHrvP), 1)} ms over ${measuredHrvP.length} measured days.` : 'No HRV data for this period.',
         );
         setChartSummary(
           $('#chart-rhr'),
-          rhrP.length ? `Resting heart rate: average ${fmt(avgOf(rhrP))} bpm over ${rhrP.length} days.` : 'No resting heart rate data for this period.',
+          measuredRhrP.length ? `Resting heart rate: average ${fmt(avgOf(measuredRhrP))} bpm over ${measuredRhrP.length} measured days.` : 'No resting heart rate data for this period.',
         );
         setChartSummary(
           $('#chart-spo2'),
-          spo2P.length ? `Blood oxygen saturation: average ${fmt(avgOf(spo2P), 1)}% over ${spo2P.length} days.` : 'No oxygen saturation data for this period.',
+          measuredSpo2P.length ? `Blood oxygen saturation: average ${fmt(avgOf(measuredSpo2P), 1)}% over ${measuredSpo2P.length} measured days.` : 'No oxygen saturation data for this period.',
         );
 
         // ── Load ──
@@ -833,7 +1027,7 @@ const start30Iso = isoLocal(start30);
           series: [
             {
               type: 'bar',
-              data: kcalP.map((p) => Math.round(p.sum ?? 0)),
+              data: kcalP.map((p) => (p.sum === undefined ? null : Math.round(p.sum))),
               barWidth: '55%',
               itemStyle: { color: GRAY, borderRadius: [2, 2, 0, 0] },
             },
@@ -841,8 +1035,8 @@ const start30Iso = isoLocal(start30);
         }, true);
         setChartSummary(
           $('#chart-load'),
-          kcalP.length
-            ? `Load: total ${fmt(kcalP.reduce((a, p) => a + (p.sum ?? 0), 0))} active kcal over ${kcalP.length} days.`
+          measuredKcalP.length
+            ? `Load: total ${fmt(measuredKcalP.reduce((a, p) => a + (p.sum ?? 0), 0))} active kcal over ${measuredKcalP.length} measured days.`
             : 'No load data for this period.',
         );
 
@@ -871,8 +1065,8 @@ const start30Iso = isoLocal(start30);
               data: wPts.map((p) => Math.round(p.avg * 10) / 10),
               symbol: 'circle',
               symbolSize: 7,
-              lineStyle: { color: WHITE, width: 1.6 },
-              itemStyle: { color: WHITE },
+              lineStyle: { color: TEXT_CHART_COLOR, width: 1.6 },
+              itemStyle: { color: TEXT_CHART_COLOR },
             },
           ],
         }, true);
@@ -907,6 +1101,11 @@ const start30Iso = isoLocal(start30);
           b.setAttribute('aria-pressed', 'false');
         });
       };
+      document.getElementById('tr-source-filter')?.addEventListener('change', (event) => {
+        sourceFilter = (event.target as HTMLSelectElement).value || 'all';
+        void loadAll(days, endDate).then(() => void loadInsights());
+      });
+
       $('#tr-range')!.addEventListener('click', (e) => {
         const btn = (e.target as HTMLElement).closest('button');
         if (!btn) return;
@@ -1050,13 +1249,18 @@ const start30Iso = isoLocal(start30);
       }
 
       // ── Export (CSV / JSON) ──
-      const EXPORT_MAP: Record<string, { type: string; field: string; label: string }> = {
-        'steps-csv': { type: 'steps', field: 'sum', label: 'steps' },
-        'steps-json': { type: 'steps', field: 'sum', label: 'steps' },
-        'hrv-csv': { type: 'daily-heart-rate-variability', field: 'avg', label: 'hrv' },
-        'heart-json': { type: 'daily-heart-rate-variability', field: 'avg', label: 'hrv' },
-        'sleep-csv': { type: 'sleep', field: 'asleepMinutes', label: 'sleep' },
-        'weight-csv': { type: 'weight', field: 'avg', label: 'weight' },
+      const EXPORT_MAP: Record<string, { type: string; field: string; label: string; canonical: boolean }> = {
+        'steps-csv': { type: 'steps', field: 'sum', label: 'steps', canonical: false },
+        'steps-json': { type: 'steps', field: 'sum', label: 'steps', canonical: false },
+        'steps-daily-csv': { type: 'steps', field: 'sum', label: 'steps-daily', canonical: true },
+        'steps-daily-json': { type: 'steps', field: 'sum', label: 'steps-daily', canonical: true },
+        'hrv-csv': { type: 'daily-heart-rate-variability', field: 'avg', label: 'hrv', canonical: false },
+        'heart-json': { type: 'daily-heart-rate-variability', field: 'avg', label: 'hrv', canonical: false },
+        'sleep-csv': { type: 'sleep', field: 'asleepMinutes', label: 'sleep', canonical: false },
+        'sleep-json': { type: 'sleep', field: 'asleepMinutes', label: 'sleep', canonical: false },
+        'sleep-daily-csv': { type: 'sleep', field: 'asleepMinutes', label: 'sleep-daily', canonical: true },
+        'sleep-daily-json': { type: 'sleep', field: 'asleepMinutes', label: 'sleep-daily', canonical: true },
+        'weight-csv': { type: 'weight', field: 'avg', label: 'weight', canonical: false },
       };
       function downloadRows(rows: unknown[], stem: string, format: 'csv' | 'json'): void {
         const meta = downloadMeta(format);
@@ -1080,14 +1284,22 @@ const start30Iso = isoLocal(start30);
           );
           if (spec.type === 'sleep') {
             downloadRows(
-              (resp.sessions ?? []).map((s) => ({ date: s.date, asleepMinutes: s.asleepMinutes ?? null, ...provenanceExportFields(s as unknown as Record<string, unknown>) })),
+              spec.canonical
+                ? canonicalSleepExportRows(filterBySource(resp.sessions ?? []), days, endDate, 'asleepMinutes')
+                : filterBySource(resp.sessions ?? []).map((s) => ({ date: s.date, asleepMinutes: s.asleepMinutes ?? null, ...provenanceExportFields(s as unknown as Record<string, unknown>) })),
+              stem,
+              v.endsWith('-json') ? 'json' : 'csv',
+            );
+          } else if (spec.canonical) {
+            downloadRows(
+              canonicalSeriesExportRows(filterBySource(resp.points ?? []), days, endDate, 'steps', 'total'),
               stem,
               v.endsWith('-json') ? 'json' : 'csv',
             );
           } else {
             const field = spec.field as 'sum' | 'avg';
             downloadRows(
-              (resp.points ?? []).map((p) => ({
+              filterBySource(resp.points ?? []).map((p) => ({
                 date: p.date,
                 [spec.label]:
                   spec.type === 'weight' && p[field] != null
@@ -1146,7 +1358,7 @@ const start30Iso = isoLocal(start30);
       }
       .custom-range button {
         background: var(--text);
-        color: #000;
+        color: var(--canvas);
         border: 0;
         border-radius: 2px;
         padding: 6px 9px;
@@ -1154,6 +1366,12 @@ const start30Iso = isoLocal(start30);
         font-size: 10px;
         cursor: pointer;
       }
+      .exact-data { margin-top: 8px; font-size: 11px; }
+      .exact-data summary { cursor: pointer; color: var(--text-dim); font-family: var(--font-mono); }
+      .exact-data-scroll { overflow-x: auto; margin-top: 8px; }
+      .exact-data table { width: 100%; border-collapse: collapse; min-width: 520px; }
+      .exact-data th, .exact-data td { text-align: left; padding: 5px 7px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+      .exact-data th { color: var(--text-dim); font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; }
       @media (max-width: 700px) {
         .tr-actions, .custom-range { width: 100%; }
         .custom-range input[type="date"] { flex: 1 1 130px; max-width: none; min-width: 0; }
@@ -1188,7 +1406,7 @@ const start30Iso = isoLocal(start30);
       }
       .run-btn {
         background: var(--text);
-        color: #000;
+        color: var(--canvas);
         font-family: var(--font-mono);
         font-size: 10px;
         font-weight: 600;

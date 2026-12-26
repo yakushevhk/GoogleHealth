@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { GhError, ghBase, assertResourceName, assertSegment, ghBaseForType } from '@lib/gh-client';
+import { GhError, ghBase, assertResourceName, assertSegment, ghBaseForType, ghListAll } from '@lib/gh-client';
 
 describe('GhError', () => {
   it('has status and message properties', () => {
@@ -95,6 +95,34 @@ describe('path safety — assertSegment / assertResourceName', () => {
         expect(e).toBeInstanceOf(GhError);
         expect((e as GhError).status).toBe(400);
       }
+    }
+  });
+});
+
+
+describe('bounded pagination completeness', () => {
+  it('ghListAll fails explicitly instead of silently dropping rows after the page cap', async () => {
+    process.env.GOOGLE_CLIENT_ID = 'test-id';
+    process.env.GOOGLE_CLIENT_SECRET = 'test-secret';
+    process.env.GOOGLE_REFRESH_TOKEN = 'test-refresh';
+    let listRequests = 0;
+    const fetchMock = vi.fn(async (url: string | URL) => {
+      const u = String(url);
+      if (u.startsWith('https://oauth2.googleapis.com/token')) {
+        return new Response(JSON.stringify({ access_token: 'test-token', expires_in: 3600 }), { status: 200 });
+      }
+      listRequests += 1;
+      return new Response(JSON.stringify({ dataPoints: [], nextPageToken: `page-${listRequests}` }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      await expect(ghListAll('steps', null, 1000)).rejects.toMatchObject({
+        name: 'GhError',
+        status: 413,
+      });
+      expect(listRequests).toBe(100);
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 });

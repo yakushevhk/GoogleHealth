@@ -1,0 +1,285 @@
+{
+  "generatedAt": "2026-12-26T12:00:14.397Z",
+  "synthetic": true,
+  "endDate": "2026-03-31",
+  "dashboardUrl": "http://127.0.0.1:4333",
+  "consistency": {
+    "steps": "3 200",
+    "sleep": "12,5",
+    "exercise": "1",
+    "stepSummary": "Steps by day: total 3 200 over 5 measured days.",
+    "expectedSteps": 3200,
+    "pass": true,
+    "issues": []
+  },
+  "outOfOrder": {
+    "title": "7-day summary ending 2026-03-31",
+    "steps": "449 230",
+    "summary": "Steps by day: total 449 230 over 6 measured days.",
+    "expectedSteps7": 449230,
+    "elapsedMs": 2143.36,
+    "pass": true,
+    "issues": []
+  },
+  "retry": {
+    "before": {
+      "errorVisible": true,
+      "errorText": "One trend source is unavailable: HRV. Available data remains shown.",
+      "sleep": "50,7",
+      "steps": "484 899"
+    },
+    "after": {
+      "errorVisible": false,
+      "sleep": "50,7",
+      "steps": "484 899"
+    },
+    "expectedSteps": 484899,
+    "successfulNeighborRequests": 2,
+    "pass": true,
+    "issues": []
+  },
+  "sourceFilter": {
+    "value": "watch-a",
+    "options": [
+      "all",
+      "watch-a",
+      "watch-b"
+    ],
+    "steps": "261 595",
+    "summary": "Steps by day: total 261 595 over 30 measured days.",
+    "expectedStepsWatchA": 261595,
+    "pass": true,
+    "issues": []
+  },
+  "performance": [
+    {
+      "count": 1000,
+      "load": {
+        "p50Ms": 167.51,
+        "p95Ms": 177.15,
+        "minMs": 155.97,
+        "maxMs": 177.15,
+        "runs": 3
+      },
+      "interaction": {
+        "p50Ms": 208.82,
+        "p95Ms": 288.22,
+        "minMs": 193.85,
+        "maxMs": 288.22,
+        "runs": 3
+      },
+      "cpuMs": {
+        "p50Ms": 20,
+        "p95Ms": 30,
+        "minMs": 20,
+        "maxMs": 30,
+        "runs": 3
+      },
+      "rssBytes": {
+        "p50Ms": 82235392,
+        "p95Ms": 82731008,
+        "minMs": 82206720,
+        "maxMs": 82731008,
+        "runs": 3
+      },
+      "lastState": {
+        "steps": "449 230",
+        "summary": "Steps by day: total 449 230 over 6 measured days.",
+        "heap": 14147492,
+        "expectedSteps7": 449230,
+        "exactConsistency": true
+      }
+    },
+    {
+      "count": 10000,
+      "load": {
+        "p50Ms": 394.42,
+        "p95Ms": 426.52,
+        "minMs": 384.44,
+        "maxMs": 426.52,
+        "runs": 3
+      },
+      "interaction": {
+        "p50Ms": 386.55,
+        "p95Ms": 392.74,
+        "minMs": 380.75,
+        "maxMs": 392.74,
+        "runs": 3
+      },
+      "cpuMs": {
+        "p50Ms": 20,
+        "p95Ms": 30,
+        "minMs": 10,
+        "maxMs": 30,
+        "runs": 3
+      },
+      "rssBytes": {
+        "p50Ms": 82284544,
+        "p95Ms": 82317312,
+        "minMs": 82280448,
+        "maxMs": 82317312,
+        "runs": 3
+      },
+      "lastState": {
+        "steps": "783 376",
+        "summary": "Steps by day: total 783 376 over 6 measured days.",
+        "heap": 16601592,
+        "expectedSteps7": 783376,
+        "exactConsistency": true
+      }
+    },
+    {
+      "count": 50000,
+      "load": {
+        "p50Ms": 909.7,
+        "p95Ms": 1818.38,
+        "minMs": 748.07,
+        "maxMs": 1818.38,
+        "runs": 3
+      },
+      "interaction": {
+        "p50Ms": 1285.36,
+        "p95Ms": 1669.15,
+        "minMs": 1168.56,
+        "maxMs": 1669.15,
+        "runs": 3
+      },
+      "cpuMs": {
+        "p50Ms": 20,
+        "p95Ms": 20,
+        "minMs": 20,
+        "maxMs": 20,
+        "runs": 3
+      },
+      "rssBytes": {
+        "p50Ms": 82235392,
+        "p95Ms": 82247680,
+        "minMs": 82096128,
+        "maxMs": 82247680,
+        "runs": 3
+      },
+      "lastState": {
+        "steps": "769 009",
+        "summary": "Steps by day: total 769 009 over 6 measured days.",
+        "heap": 149515377,
+        "expectedSteps7": 769009,
+        "exactConsistency": true
+      }
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "large-volume-trends-320-dark-ru.png",
+      "width": 320,
+      "height": 720,
+      "theme": "dark",
+      "lang": "ru",
+      "mobile": true,
+      "accessibility": {
+        "unlabeled": [],
+        "positiveTabIndex": 0,
+        "skipLink": true,
+        "rangeGroup": "group",
+        "pressedStates": [
+          "false",
+          "false",
+          "true",
+          "false"
+        ],
+        "exportLabel": "Export the selected period",
+        "stepsTableRows": 30,
+        "stepsTableMeasuredSum": 484899,
+        "sleepTableRows": 30,
+        "stepsCounter": "484 899",
+        "axeViolations": []
+      },
+      "issues": [],
+      "pass": true
+    },
+    {
+      "name": "large-volume-trends-390-light-en.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "lang": "en",
+      "mobile": true,
+      "accessibility": {
+        "unlabeled": [],
+        "positiveTabIndex": 0,
+        "skipLink": true,
+        "rangeGroup": "group",
+        "pressedStates": [
+          "false",
+          "false",
+          "true",
+          "false"
+        ],
+        "exportLabel": "Export the selected period",
+        "stepsTableRows": 30,
+        "stepsTableMeasuredSum": 484899,
+        "sleepTableRows": 30,
+        "stepsCounter": "484 899",
+        "axeViolations": []
+      },
+      "issues": [],
+      "pass": true
+    },
+    {
+      "name": "large-volume-trends-1440-dark-en.png",
+      "width": 1440,
+      "height": 900,
+      "theme": "dark",
+      "lang": "en",
+      "mobile": false,
+      "accessibility": {
+        "unlabeled": [],
+        "positiveTabIndex": 0,
+        "skipLink": true,
+        "rangeGroup": "group",
+        "pressedStates": [
+          "false",
+          "false",
+          "true",
+          "false"
+        ],
+        "exportLabel": "Export the selected period",
+        "stepsTableRows": 30,
+        "stepsTableMeasuredSum": 484899,
+        "sleepTableRows": 30,
+        "stepsCounter": "484 899",
+        "axeViolations": []
+      },
+      "issues": [],
+      "pass": true
+    },
+    {
+      "name": "large-volume-trends-1440-light-ru.png",
+      "width": 1440,
+      "height": 900,
+      "theme": "light",
+      "lang": "ru",
+      "mobile": false,
+      "accessibility": {
+        "unlabeled": [],
+        "positiveTabIndex": 0,
+        "skipLink": true,
+        "rangeGroup": "group",
+        "pressedStates": [
+          "false",
+          "false",
+          "true",
+          "false"
+        ],
+        "exportLabel": "Export the selected period",
+        "stepsTableRows": 30,
+        "stepsTableMeasuredSum": 484899,
+        "sleepTableRows": 30,
+        "stepsCounter": "484 899",
+        "axeViolations": []
+      },
+      "issues": [],
+      "pass": true
+    }
+  ],
+  "pass": true
+}

@@ -16,6 +16,7 @@ import { buildRangeFilter, nextDay } from '@lib/filters';
 import { ghListAll, GhError } from '@lib/gh-client';
 import { ghDailyRollUpRange } from '@lib/rollup';
 import { collectInsights, type Insight } from '@lib/insights';
+import { canonicalSleepSeries } from '@lib/canonical-sleep';
 
 interface Series {
   date: string;
@@ -86,43 +87,21 @@ export const GET: APIRoute = async ({ request }) => {
           }));
         };
 
-        const sleepRows = async (): Promise<SleepRow[]> => {
+        const sleepRows = async (): Promise<{ rows: SleepRow[]; bedHours: number[] }> => {
           const points = await ghListAll(
             'sleep',
             buildRangeFilter('sleep', startDate, endEx),
             25,
           );
-          return points
-            .map((p) => {
-              const s = (p.sleep ?? {}) as {
-                interval?: Record<string, string>;
-                summary?: Record<string, string>;
-              };
-              const end = s.interval?.endTime;
-              const off = s.interval?.endUtcOffset;
-              const start = s.interval?.startTime;
-              const local = (iso: string | undefined): number | null => {
-                if (!iso) return null;
-                const t = Date.parse(iso);
-                if (Number.isNaN(t)) return null;
-                const shift = off ? parseInt(off, 10) || 0 : 0;
-                const d = new Date(t + shift * 1000);
-                return d.getUTCHours() + d.getUTCMinutes() / 60;
-              };
-              const date = end
-                ? off
-                  ? new Date(Date.parse(end) + (parseInt(off, 10) || 0) * 1000)
-                      .toISOString()
-                      .slice(0, 10)
-                  : end.slice(0, 10)
-                : '';
-              return {
-                date,
-                asleepMinutes: toNumber(s.summary?.minutesAsleep) ?? null,
-                bedHours: local(start),
-              };
-            })
-            .filter((s) => s.date);
+          const canonical = canonicalSleepSeries(points, days, endDate);
+          return {
+            rows: canonical.rows.map((row) => ({
+              date: row.date,
+              asleepMinutes: row.asleepMinutes,
+              bedHours: null,
+            })),
+            bedHours: canonical.bedHours,
+          };
         };
 
         // Collect per-series failures so a TOTAL upstream failure (dead token /
@@ -152,6 +131,10 @@ export const GET: APIRoute = async ({ request }) => {
             })(),
           })).catch(sink),
         ]);
+        const sleepData = Array.isArray(sleep)
+          ? { rows: [] as SleepRow[], bedHours: [] as number[] }
+          : sleep;
+
         // Only a TOTAL upstream failure (all fetches) is an account/network
         // problem, not "no insights". Reuse the analytics convention and keep
         // the threshold tied to the actual fetch count (mirrors summary.ts).
@@ -178,15 +161,14 @@ export const GET: APIRoute = async ({ request }) => {
           return Math.sqrt(vals.reduce((a, v) => a + (v - m) * (v - m), 0) / vals.length);
         };
 
-        const nights = sleep.filter((s) => s.asleepMinutes !== null);
+        const nights = sleepData.rows.filter((s) => s.asleepMinutes !== null);
         const avgSleepMin = nights.length
           ? nights.reduce((a, s) => a + (s.asleepMinutes as number), 0) / nights.length
           : null;
         // bedHour is fractional hours (0–24); normalize late bedtimes (> 12) as
         // minutes-from-midnight variance across nights (feed bedtimeInsight).
-        const bedVals = sleep
-          .map((s) => s.bedHours)
-          .filter((h): h is number => h !== null && Number.isFinite(h))
+        const bedVals = sleepData.bedHours
+          .filter((h): h is number => Number.isFinite(h))
           .map((h) => (h < 12 ? h + 24 : h) * 60);
 
         const insights = collectInsights({

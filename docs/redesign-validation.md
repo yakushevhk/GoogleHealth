@@ -291,6 +291,111 @@ node scripts/capture-dashboard-screenshots.mjs
 
 Machine-readable output is `provenance-matrix.json` in the chosen screenshot directory. Selected final evidence is copied to `docs/assets/dashboard-provenance-*.png` and `docs/assets/dashboard-provenance-matrix.json` after the exact final validation run.
 
+## Large-volume dashboard/export consistency checkpoint
+
+Date: 2026-12-26. Base: exact merged main `9dc20227bf0b60877f12cc666477c962e5372716`. Scope: synthetic large-volume correctness and accessibility of the existing Trends dashboard, explicit exports, shared normalization, bounded pagination, and server-side derived sleep inputs. It does not reopen PR60 provenance scope, Android/backend implementations, visual redesign, OAuth, live personal health data, credentials, backend writes, deployment, paid services, or clinical interpretation.
+
+### Reproduced fail-before findings
+
+The milestone started with source-level audit and reproducible synthetic failures rather than assumed defects:
+
+| Finding | Fail-before evidence |
+|---|---|
+| Trends raw rows were not the same contract as canonical daily semantics | A deterministic duplicate/revision/conflict fixture displayed **5,700** steps while the documented canonical total is **3,200** |
+| Pairwise overlap detection was quadratic on dense multi-source days | The same benchmark harness measured about **10.26 s p50** for 50,000 one-day rows before the sorted sweep |
+| Exact repeated timed coverage could false-conflict neighboring disjoint intervals | Large 10k/50k fixtures marked every week/month day conflict before exact coverage was collapsed once |
+| Bounded pagination silently returned the first 100 pages | `ghListAll`/rollup pagination retained a residual `nextPageToken` without an error |
+| Range/source concurrency and partial failure states were inconsistent | Delayed older responses could overwrite newer state and one failed trend source had no scoped visible retry |
+| Lazy ECharts initialization destroyed the hidden exact chart summary | Browser evidence initially timed out waiting for the accessibility summary |
+| Light-theme inactive range/export labels failed axe contrast | axe reported `color-contrast` violations before the token correction |
+| Light-theme Trends chart series used hardcoded dark-page colors | The actual 390px light capture made goal-reaching white step bars and white line series effectively invisible on the light card |
+| Server-side comparison/insights consumed raw sleep envelopes directly | Duplicate/revised/overlapping sleep rows could affect derived values without the canonical sleep contract |
+
+### Implemented scoped corrections
+
+- Trends counters, chart series, exact tables and new explicit `daily` CSV/JSON export choices now consume the same canonical duplicate/revision/conflict-aware rows; existing raw CSV/JSON exports remain separate and explicitly labeled raw.
+- Exact repeated timed step/pulse/sleep coverage is counted once before overlap detection; genuinely different overlapping coverage remains an explicit conflict. Sorted interval sweeps preserve the same semantics without quadratic pairwise scans.
+- Source labels are sorted metadata so retries/pages arriving out of order do not change export/table ordering; no source identity is invented for unattributed rows.
+- Trends uses generation-fenced loading, scoped partial-source error retry, a detailed-series source filter, null rather than zero for missing chart values, measured-day chart summaries, and exact state/partial/source tables.
+- `ghListAll` and rollup pagination now fail explicitly with 413 when the bounded page window is exhausted instead of silently truncating records.
+- Analytics comparison and insights now flatten upstream sleep envelopes into the same canonical sleep input contract before deriving duration/bedtime inputs.
+- Lazy chart initialization preserves visually hidden exact summaries; light-theme foreground contrast uses theme tokens with sufficient contrast, and Trends chart goal/line colors now derive from the active foreground/outline tokens instead of assuming a dark canvas.
+
+### Deterministic fixture and consistency coverage
+
+`scripts/large-volume-fixture.mjs` generates reproducible 1k/10k/50k rows for day/week/month views with two synthetic watch sources, deterministic disjoint coverage slots, exact repeated coverage, revisions, malformed provenance, missing values, explicit zero, mixed UTC offsets including the March 2026 DST boundary, malformed offsets, rare overlap probes, out-of-order late responses, 503 retry recovery, and source-filter switching. No row represents a real person.
+
+The intentional one-day overlap probe correctly makes the single day a conflict (`measuredDays: 0`), while week/month fixtures retain six/twenty-nine measured days plus one explicit conflict day. This is evidence of non-silent conflict handling, not dropped data.
+
+### Validation results
+
+| Validation | Result |
+|---|---|
+| Focused canonical/provenance/export/pagination tests | PASS — 60/60 across canonical sleep, cross-source provenance, export, and pagination client tests; final export file **17/17** |
+| `npm run check` | PASS — 0 errors, 0 warnings, 0 hints across 114 files |
+| `npm test` | PASS — 24 files passed, 1 skipped; **447 tests passed, 10 pre-existing skipped**; no new skips |
+| `npm run build` | PASS — production server build completed and the evidence server was restarted from that exact build |
+| `npm audit --audit-level=moderate` | PASS — 0 vulnerabilities |
+| Large-volume browser evidence | PASS — consistency, out-of-order race, 503 retry, source filter, performance and all four accessibility screenshots |
+| Exact consistency | PASS — synthetic duplicate/revision/conflict total is **3,200**, not the fail-before **5,700**; 1k/10k/50k counters equal independent canonical normalization |
+| Retry evidence | PASS — partial HRV 503 keeps valid neighboring cards visible, then retry reaches exact **484,899** steps; the already successful `steps:30` neighbor is requested a second time, proving bypass-cache fresh retry rather than 6s stale substitution |
+| Source-filter evidence | PASS — `watch-a` filter reaches exact **261,595** steps and preserves both source options |
+| Large-volume screenshots/axe | PASS — 4/4 captures at 320 dark RU, 390 light EN, 1440 dark EN, 1440 light RU; unlabeled controls 0, positive tabindex 0, exact tables 30+30 rows, axe violations 0 |
+| Existing browser matrices on final build | PASS — provenance **32/32**, normalization **12/12**, resilience **17/17**, UX **40/40**, responsive correctness **48/48** captures |
+| Docs/diff/secrets | PASS — `python3 scripts/check-docs.py`, `git diff --check`, and credential scan found no real credential material (only explicit dummy test env values) |
+| Android offline preview | PASS by audit/no change — it remains offline-only, has no `INTERNET`, documents overlap as invalid fixture state, and does not claim OAuth/Health Connect/live data |
+
+### Synthetic benchmark results
+
+Node-side canonical normalization/export benchmark (`scripts/benchmark-large-volume.mjs`, the repository TypeScript implementation through Vite SSR, final artifact `docs/assets/large-volume-benchmark.json`):
+
+| Rows | View | Steps normalize p50/p95 ms | Canonical rows p50 ms | Sleep normalize p50 ms | Measured/conflict days |
+|---:|---|---:|---:|---:|---:|
+| 1,000 | day | 8.6 / 28.7 | 6.3 | 1.3 | 0/1 |
+| 1,000 | week | 9.5 / 10.3 | 6.1 | 1.8 | 6/1 |
+| 1,000 | month | 6.9 / 14.9 | 6.8 | 1.1 | 29/1 |
+| 10,000 | day | 70.9 / 94.8 | 79.4 | 8.9 | 0/1 |
+| 10,000 | week | 81.3 / 85.3 | 61.6 | 9.6 | 6/1 |
+| 10,000 | month | 60.5 / 82.3 | 63.4 | 9.7 | 29/1 |
+| 50,000 | day | 440.6 / 448.5 | 362.5 | 49.4 | 0/1 |
+| 50,000 | week | 476.8 / 510.8 | 357.5 | 51.0 | 6/1 |
+| 50,000 | month | 388.5 / 437.7 | 351.7 | 53.2 | 29/1 |
+
+Browser evidence (`docs/assets/large-volume-browser-evidence.json`, Chromium production build, three runs per size; load and interaction are p50/p95 ms, RSS is renderer-process approximation, heap is final JS heap):
+
+| Rows | Load p50/p95 ms | Interaction p50/p95 ms | CPU p50/p95 ms | RSS p50 MiB | Final JS heap MiB | Exact counter |
+|---:|---:|---:|---:|---:|---:|---|
+| 1,000 | 167.5 / 177.2 | 208.8 / 288.2 | 20 / 30 | 78.4 | 13.5 | PASS |
+| 10,000 | 394.4 / 426.5 | 386.6 / 392.7 | 20 / 30 | 78.5 | 15.8 | PASS |
+| 50,000 | 909.7 / 1,818.4 | 1,285.4 / 1,669.2 | 20 / 20 | 78.4 | 142.6 | PASS |
+
+### Evidence artifacts
+
+| Artifact | SHA-256 |
+|---|---|
+| `docs/assets/large-volume-browser-evidence.json` | `557b3bfc8522f190ed0a78a8dc5c590f9add5469152b52a8a2d332cd7f83b990` |
+| `docs/assets/large-volume-benchmark.json` | `dae03994129c7937390a02ab2a5e4c104d253946a8449623ea2139cdd78411ff` |
+| `docs/assets/large-volume-steps-1000-month.csv` | `b1f3b61988df94eb2f0a3d1125d7c4dc8be87fb1b0f55ceee784211cc5d877ae` |
+| `docs/assets/large-volume-steps-1000-month.json` | `26c3e36a9e6173aef96d7a16584584cd8b4d081f0b1d51787eef669b29b4333e` |
+| `docs/assets/large-volume-trends-{320-dark-ru,390-light-en,1440-dark-en,1440-light-ru}.png` | Four actual full-page synthetic captures; filenames are literal individual files, not a glob generated at view time |
+
+Reproduce the evidence locally against a production build on `127.0.0.1:4333` and Chromium CDP on `127.0.0.1:29229`:
+
+```bash
+BENCH_ARTIFACT_DIR=/tmp/gh-large-artifacts BENCH_OUT=/tmp/gh-large-benchmark.json node scripts/benchmark-large-volume.mjs
+
+DASHBOARD_URL=http://127.0.0.1:4333 CDP_URL=http://127.0.0.1:29229 node scripts/large-volume-evidence.mjs
+```
+
+### Large-volume limitations
+
+- Evidence is deterministic local synthetic Chromium evidence only; no live upstream, OAuth, personal health records, external service, backend write, deployment, medical recommendation, Firefox/WebKit claim, or assistive-technology certification.
+- Browser CPU/RSS are coarse Chromium renderer-process measurements because tabs can share processes; JS heap is the more precise memory signal in the artifact.
+- Server rollups remain upstream-derived aggregates. When upstream rollup rows do not expose per-device raw interval provenance, the dashboard cannot reconstruct that omitted provenance; the series source control is therefore labeled for detailed series/exports rather than claiming it can rewrite rollup provenance.
+- The production evidence server was restarted from the exact final build before browser validation. This validates restart recovery of the static/server process, not upstream failover.
+- Android was audited but intentionally unchanged: its offline fixture contract already treats overlap as invalid and its preview does not share this large-volume web export path.
+- Russian/English large-volume captures validate shell language, layout, semantics and screenshot stability; the legacy Trends editorial surface remains English-first as documented in the general limitations.
+
 ## Lighthouse
 
 Final valid runs used explicit matching emulation flags: mobile routes used `--form-factor=mobile --screenEmulation.mobile`; desktop used `--form-factor=desktop --screenEmulation.mobile=false`, fixing the earlier CLI emulation mismatch rather than hiding it.
@@ -320,6 +425,9 @@ The deliberate `Cache-Control: no-store` policy limits back/forward-cache eligib
 | Resilience partial-error and retry states | `docs/assets/dashboard-resilience-partial-today-320.png`, `docs/assets/dashboard-resilience-partial-health-320.png`, `docs/assets/dashboard-resilience-partial-health-390-ru-dark.png`, `docs/assets/dashboard-resilience-retry-health-390-ru-dark.png` |
 | Resilience stale-race, wrong-date and 200% zoom states | `docs/assets/dashboard-resilience-stale-race-768.png`, `docs/assets/dashboard-resilience-wrong-date-390.png`, `docs/assets/dashboard-resilience-zoom200.png` |
 | Fitness resilience states | `docs/assets/dashboard-resilience-partial-fitness-390.png`, `docs/assets/dashboard-resilience-partial-fitness-steps-390-ru-dark.png`, `docs/assets/dashboard-resilience-fitness-retry-390.png`, `docs/assets/dashboard-resilience-fitness-step-retry-390.png`, `docs/assets/dashboard-resilience-fitness-stale-race-1440.png` |
+| Large-volume browser machine-readable evidence | `docs/assets/large-volume-browser-evidence.json` |
+| Large-volume benchmark and canonical export evidence | `docs/assets/large-volume-benchmark.json`, `docs/assets/large-volume-steps-1000-month.csv`, `docs/assets/large-volume-steps-1000-month.json` |
+| Large-volume full-page screenshots | `docs/assets/large-volume-trends-320-dark-ru.png`, `docs/assets/large-volume-trends-390-light-en.png`, `docs/assets/large-volume-trends-1440-dark-en.png`, `docs/assets/large-volume-trends-1440-light-ru.png` |
 | Normalization matrix machine-readable evidence | `docs/assets/dashboard-normalization-matrix.json` |
 | Normalization Today/Fitness/Sleep states | `docs/assets/dashboard-normalization-today-320-light.png`, `docs/assets/dashboard-normalization-fitness-320-light.png`, `docs/assets/dashboard-normalization-sleep-1440-light.png`, `docs/assets/dashboard-normalization-sleep-320-dark.png` |
 | Silent walkthrough (27.0 s, 245 KiB) | `docs/assets/health-canvas-walkthrough.mp4` |

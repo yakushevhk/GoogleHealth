@@ -9,6 +9,13 @@
  * a JSON string.
  */
 
+import {
+  normalizeCivilSeries,
+  normalizeSleepDurationSeries,
+  sleepRecordCivilDate,
+  type CivilSeriesAggregation,
+} from './canvas/measurement-correctness';
+
 export interface DatePoint {
   date: string;
   [key: string]: unknown;
@@ -37,6 +44,98 @@ export function provenanceExportFields(row: Record<string, unknown>): Record<str
     if (row[key] !== null && row[key] !== undefined) provenance[key] = row[key];
   }
   return Object.keys(provenance).length ? { provenance } : {};
+}
+
+
+export type CanonicalExportState =
+  | 'measured'
+  | 'missing'
+  | 'conflict'
+  | 'invalid'
+  | 'missing-duration'
+  | 'invalid-provenance'
+  | 'unknown-timezone';
+
+export interface CanonicalExportRow extends DatePoint {
+  state: CanonicalExportState;
+  partial: boolean;
+  rawRows: number;
+  sources?: string;
+}
+
+function canonicalState(row: {
+  value: number | null;
+  conflict?: boolean;
+  unavailableReason?: 'invalid' | 'missing-duration' | 'invalid-provenance' | 'unknown-timezone';
+}): CanonicalExportState {
+  if (row.value !== null) return 'measured';
+  if (row.conflict) return 'conflict';
+  return row.unavailableReason ?? 'missing';
+}
+
+function rawCountByDate(rows: unknown[], dateOf: (row: unknown) => string): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const date = dateOf(row);
+    if (!date) continue;
+    counts.set(date, (counts.get(date) ?? 0) + 1);
+  }
+  return counts;
+}
+
+function canonicalExportRow(
+  row: {
+    date: string;
+    value: number | null;
+    conflict?: boolean;
+    unavailableReason?: 'invalid' | 'missing-duration' | 'invalid-provenance' | 'unknown-timezone';
+    partial?: boolean;
+    sources?: string[];
+  },
+  label: string,
+  rawRows: number,
+  transform: (value: number) => number,
+): CanonicalExportRow {
+  return {
+    date: row.date,
+    [label]: row.value === null ? null : transform(row.value),
+    state: canonicalState(row),
+    partial: row.partial === true,
+    rawRows,
+    ...(row.sources?.length ? { sources: row.sources.join(' | ') } : {}),
+  };
+}
+
+/** Dashboard-canonical daily series rows for export. These are the exact rows
+ * used for counters/charts after duplicate/revision/conflict normalization;
+ * raw API rows remain available through the existing raw export options. */
+export function canonicalSeriesExportRows(
+  points: unknown,
+  days: number,
+  endDate: string,
+  label: string,
+  aggregation: CivilSeriesAggregation,
+  transform: (value: number) => number = (value) => value,
+): CanonicalExportRow[] {
+  const coverage = normalizeCivilSeries(points, days, endDate, aggregation);
+  const rawCounts = rawCountByDate(Array.isArray(points) ? points : [], (row) => {
+    const record = typeof row === 'object' && row !== null ? row as { date?: unknown } : null;
+    return typeof record?.date === 'string' ? record.date : '';
+  });
+  return coverage.rows.map((row) => canonicalExportRow(row, label, rawCounts.get(row.date) ?? 0, transform));
+}
+
+/** Dashboard-canonical nightly sleep rows for export, using the same civil
+ * timezone/date, revision, overlap and missing-duration rules as the UI. */
+export function canonicalSleepExportRows(
+  sessions: unknown,
+  days: number,
+  endDate: string,
+  label = 'asleepMinutes',
+): CanonicalExportRow[] {
+  const coverage = normalizeSleepDurationSeries(sessions, days, endDate);
+  const rawCounts = rawCountByDate(Array.isArray(sessions) ? sessions : [], (row) => sleepRecordCivilDate(row).date);
+  return coverage.rows.map((row) => canonicalExportRow(row, label, rawCounts.get(row.date) ?? 0, (value) => value));
 }
 
 /** Escape a single CSV field (quotes doubled, RFC-4180), no other transform. */

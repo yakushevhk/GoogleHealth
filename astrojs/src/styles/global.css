@@ -17,7 +17,7 @@
   --outline-strong: #b9c9be;
   --ink: #17251e;
   --muted: #58645a;
-  --faint: #708078;
+  --faint: #5d6d64;
   --primary: #27674b;
   --primary-ink: #ffffff;
   --primary-container: #d4efe0;
@@ -546,7 +546,7 @@ body {
 .range-toggle button:hover { color: var(--text); }
 .range-toggle button.on {
   background: var(--text);
-  color: #000;
+  color: var(--canvas);
 }
 
 /* ─── Activity ───────────────────────────────────────────────────────────── */
@@ -1521,7 +1521,7 @@ body {
 
 /* On smartphones :hover doesn't fire; :active gives feedback on press. */
 .tb-btn:active,
-.range-toggle button:active { background: var(--text); color: #000; }
+.range-toggle button:active { background: var(--text); color: var(--canvas); }
 .vital:active { background: rgba(242, 242, 242, 0.045); }
 .retry-btn:active { background: var(--border); }
 

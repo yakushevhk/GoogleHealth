@@ -50,6 +50,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -101,6 +102,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -152,6 +154,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -203,6 +206,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -254,6 +258,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -305,6 +310,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -356,6 +362,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -407,6 +414,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -436,7 +444,7 @@
           "Dec 25\tNo data",
           "Dec 26\tConflicting source rows"
         ],
-        "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 1 duplicate rows · 2 conflicting rows\nStatus\nMetric request completed\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
+        "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 2 conflicting rows\nStatus\nMetric request completed\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
         "firstPointTitle": "",
@@ -458,6 +466,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -487,7 +496,7 @@
           "Dec 25\tNo data",
           "Dec 26\tConflicting source rows"
         ],
-        "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 1 duplicate rows · 2 conflicting rows\nStatus\nMetric request completed\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
+        "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 2 conflicting rows\nStatus\nMetric request completed\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
         "firstPointTitle": "",
@@ -509,6 +518,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -538,7 +548,7 @@
           "Dec 25\tNo data",
           "Dec 26\tConflicting source rows"
         ],
-        "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 1 duplicate rows · 2 conflicting rows\nStatus\nMetric request completed\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
+        "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 2 conflicting rows\nStatus\nMetric request completed\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
         "firstPointTitle": "",
@@ -560,6 +570,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -589,7 +600,7 @@
           "Dec 25\tNo data",
           "Dec 26\tConflicting source rows"
         ],
-        "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 1 duplicate rows · 2 conflicting rows\nStatus\nMetric request completed\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
+        "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 2 conflicting rows\nStatus\nMetric request completed\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
         "firstPointTitle": "",
@@ -611,6 +622,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -640,7 +652,7 @@
           "Dec 25\tNo data",
           "Dec 26\tConflicting source rows"
         ],
-        "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 1 duplicate rows · 2 conflicting rows\nStatus\nMetric request completed\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
+        "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 2 conflicting rows\nStatus\nMetric request completed\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
         "firstPointTitle": "",
@@ -662,6 +674,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -691,7 +704,7 @@
           "Dec 25\tNo data",
           "Dec 26\tConflicting source rows"
         ],
-        "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 1 duplicate rows · 2 conflicting rows\nStatus\nMetric request completed\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
+        "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 2 conflicting rows\nStatus\nMetric request completed\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
         "firstPointTitle": "",
@@ -713,6 +726,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -742,7 +756,7 @@
           "Dec 25\tNo data",
           "Dec 26\tConflicting source rows"
         ],
-        "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 1 duplicate rows · 2 conflicting rows\nStatus\nMetric request completed\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
+        "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 2 conflicting rows\nStatus\nMetric request completed\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
         "firstPointTitle": "",
@@ -764,6 +778,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -793,7 +808,7 @@
           "Dec 25\tNo data",
           "Dec 26\tConflicting source rows"
         ],
-        "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 1 duplicate rows · 2 conflicting rows\nStatus\nMetric request completed\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
+        "coverageText": "Metric\nResting heart rate\nLatest value\nNo data\nLatest date\nNo data\nCoverage\n0/7 measured · 6 missing · 2 conflicting rows\nStatus\nMetric request completed\nInterpretation\nMeasurement series only; the dashboard does not score or diagnose health.",
         "exactOutput": "Hover or focus a point for the exact value.",
         "unitChip": "bpm",
         "firstPointTitle": "",
@@ -815,6 +830,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -889,6 +905,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -963,6 +980,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -1037,6 +1055,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -1111,6 +1130,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -1185,6 +1205,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -1259,6 +1280,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -1333,6 +1355,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -1407,6 +1430,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -1465,6 +1489,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -1523,6 +1548,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -1581,6 +1607,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -1639,6 +1666,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -1697,6 +1725,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -1755,6 +1784,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -1813,6 +1843,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -1871,6 +1902,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -1998,6 +2030,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -2125,6 +2158,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -2252,6 +2286,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -2379,6 +2414,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -2506,6 +2542,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -2633,6 +2670,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -2760,6 +2798,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     },
@@ -2887,6 +2926,7 @@
       },
       "normAudit": null,
       "resilienceAudit": null,
+      "provenanceAudit": null,
       "axeViolations": [],
       "failures": []
     }

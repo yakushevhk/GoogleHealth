@@ -343,6 +343,9 @@ export async function ghListAll(
     pageToken = resp.nextPageToken;
     pages++;
   } while (pageToken && pages < MAX_PAGES);
+  if (pageToken) {
+    throw new GhError(`Data volume exceeds the bounded ${MAX_PAGES}-page ${pageSize}-row read window; narrow the range instead of silently truncating records`, 413);
+  }
   return allPoints;
 }
 
@@ -393,6 +396,9 @@ export async function ghRollUpAll(
     pageToken = resp.nextPageToken;
     pages++;
   } while (pageToken && pages < MAX_PAGES);
+  if (pageToken) {
+    throw new GhError(`Rollup volume exceeds the bounded ${MAX_PAGES}-page read window; use a wider aggregation window instead of silently truncating records`, 413);
+  }
   return all;
 }
 

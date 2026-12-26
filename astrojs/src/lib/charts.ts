@@ -116,7 +116,11 @@ export function initChart(el: HTMLElement): ECharts {
     realPromise ??= afterCriticalPaint().then(loadEcharts)
       .then((echarts) => {
         if (disposed) return null;
+        const sr = el.querySelector('.chart-sr');
         real = echarts.init(el);
+        // ECharts owns the host content, but the hidden exact-value summary is
+        // part of the accessible chart contract rather than a canvas child.
+        if (sr) el.appendChild(sr);
         attach(real);
         for (const args of queued.splice(0)) real.setOption(...args);
         return real;
@@ -132,8 +136,11 @@ export function initChart(el: HTMLElement): ECharts {
   const lazy = {
     setOption(...args: Parameters<ECharts['setOption']>): void {
       if (disposed) return;
-      // Remove a cheap empty-state label when real series arrive.
-      el.textContent = '';
+      // Remove a cheap empty-state text label when real series arrive while
+      // preserving the visually hidden exact chart summary used by assistive tech.
+      for (const node of [...el.childNodes]) {
+        if (node.nodeType === Node.TEXT_NODE) node.remove();
+      }
       if (real) {
         real.setOption(...args);
         return;
@@ -174,7 +181,9 @@ export function paintEmpty(chart: ECharts, label = 'no data'): void {
   const lazyProbe = chart as ECharts & { __ghIsReal?: () => boolean; __ghHost?: HTMLElement };
   if (lazyProbe.__ghIsReal && !lazyProbe.__ghIsReal() && lazyProbe.__ghHost) {
     // Do not download the whole chart library only to render a text empty state.
+    const sr = lazyProbe.__ghHost.querySelector('.chart-sr');
     lazyProbe.__ghHost.textContent = label;
+    if (sr) lazyProbe.__ghHost.appendChild(sr);
     return;
   }
   chart.setOption(
