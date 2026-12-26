@@ -209,28 +209,47 @@ function invalidResponse(label: string): Error {
   return new Error(`Invalid structured ${label} response`);
 }
 
-export async function history(type: string, days: number, endDate = getDate()): Promise<HistoryResponse> {
-  const body = await fetchJson<HistoryResponse>(`/api/history?type=${encodeURIComponent(type)}&days=${days}&date=${encodeURIComponent(endDate)}`);
+function invalidResponseMessage(label: string): string {
+  return invalidResponse(label).message;
+}
+
+function validateHistoryBody(type: string, body: unknown): string | null {
   const sessionType = type === 'sleep' || type === 'exercise';
-  if (sessionType ? !Array.isArray(body.sessions) : !Array.isArray(body.points)) throw invalidResponse('history');
+  const candidate = body as HistoryResponse;
+  return (sessionType ? Array.isArray(candidate?.sessions) : Array.isArray(candidate?.points)) ? null : invalidResponseMessage('history');
+}
+
+export async function history(type: string, days: number, endDate = getDate()): Promise<HistoryResponse> {
+  const body = await fetchJson<HistoryResponse>(`/api/history?type=${encodeURIComponent(type)}&days=${days}&date=${encodeURIComponent(endDate)}`, {
+    validate: (candidate) => validateHistoryBody(type, candidate),
+  });
+  if (validateHistoryBody(type, body)) throw invalidResponse('history');
   return body;
 }
 
 export async function samples(type: string, days: number, endDate = getDate()): Promise<SampleResponse> {
-  const body = await fetchJson<SampleResponse>(`/api/samples?type=${encodeURIComponent(type)}&days=${days}&date=${encodeURIComponent(endDate)}`);
-  if (!Array.isArray(body.points)) throw invalidResponse('samples');
+  const validate = (candidate: unknown): string | null => Array.isArray((candidate as SampleResponse)?.points) ? null : invalidResponseMessage('samples');
+  const body = await fetchJson<SampleResponse>(`/api/samples?type=${encodeURIComponent(type)}&days=${days}&date=${encodeURIComponent(endDate)}`, { validate });
+  if (validate(body)) throw invalidResponse('samples');
   return body;
 }
 
 export async function summary(date = getDate()): Promise<DaySummary> {
-  const body = await fetchJson<DaySummary>(`/api/summary?date=${encodeURIComponent(date)}`, { bypassCache: true });
-  if (!body || typeof body.date !== 'string') throw invalidResponse('summary');
+  const validate = (candidate: unknown): string | null => {
+    const body = candidate as DaySummary;
+    if (!body || typeof body.date !== 'string') return invalidResponseMessage('summary');
+    if (body.date !== date) return `Summary response date ${body.date} does not match selected date ${date}`;
+    return null;
+  };
+  const body = await fetchJson<DaySummary>(`/api/summary?date=${encodeURIComponent(date)}`, { bypassCache: true, validate });
+  if (validate(body)) throw invalidResponse('summary');
   return body;
 }
 
 export async function devices(): Promise<PairedDevice[]> {
-  const body = await fetchJson<{ pairedDevices?: PairedDevice[] }>('/api/devices');
-  if (!Array.isArray(body.pairedDevices)) throw invalidResponse('devices');
+  const validate = (candidate: unknown): string | null => Array.isArray((candidate as { pairedDevices?: PairedDevice[] })?.pairedDevices) ? null : invalidResponseMessage('devices');
+  const body = await fetchJson<{ pairedDevices?: PairedDevice[] }>('/api/devices', { validate });
+  if (validate(body) || !Array.isArray(body.pairedDevices)) throw invalidResponse('devices');
   return body.pairedDevices;
 }
 

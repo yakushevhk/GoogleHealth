@@ -514,6 +514,26 @@
   .sync-status { max-width: none; }
 }
 
+/* Today connection/API recovery behaves as a Material-style snackbar: visible
+   recovery must not push the already rendered overview down and create CLS. */
+#today-connection:not([hidden]),
+#today-api-error:not([hidden]) {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 90;
+  width: min(680px, calc(100vw - 24px));
+  transform: translateX(-50%);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.18);
+}
+
+@media (max-width: 820px) {
+  #today-connection:not([hidden]),
+  #today-api-error:not([hidden]) {
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 /* Critique pass 1: shared sync provenance belongs in the top bar, not on
    every consumer hero, and compact controls should read as one glanceable row. */
 .today-activity-card .card-source,

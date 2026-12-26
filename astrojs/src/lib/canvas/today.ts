@@ -57,6 +57,10 @@ function stepHistoryFailedText(): string {
   return uiText('Step history request failed; retry is available', 'Запрос истории шагов не удался; доступен повтор');
 }
 
+function summaryRequestCompactText(): string {
+  return uiText('Summary unavailable', 'Сводка недоступна');
+}
+
 function unavailableValueText(): string {
   return uiText('Error', 'Ошибка');
 }
@@ -124,7 +128,7 @@ export function initTodayPage(): void {
     setText('[data-today-sleep-source]', source);
     setText('[data-hero-steps]', summaryFailed ? unavailableValueText() : steps === null ? uiText('No data', 'Нет данных') : numberText(steps));
     setText('[data-hero-distance]', summaryFailed
-      ? summaryRequestFailedText()
+      ? summaryRequestCompactText()
       : steps === null
         ? uiText('No step measurement for this date', 'Нет измерения шагов за эту дату')
         : distanceKm === null
@@ -134,7 +138,7 @@ export function initTodayPage(): void {
     setText('[data-hero-bedtime]', summaryFailed ? unavailableValueText() : sleep?.start ? timeText(sleep.start) : uiText('No data', 'Нет данных'));
     setText('[data-hero-wake]', summaryFailed ? unavailableValueText() : sleep?.end ? timeText(sleep.end) : uiText('No data', 'Нет данных'));
     setText('[data-hero-sleep-meta]', summaryFailed
-      ? summaryRequestFailedText()
+      ? summaryRequestCompactText()
       : asleepMinutes === null
         ? uiText('No sleep session for this night', 'Нет записи сна за эту ночь')
         : `${sleep?.start && sleep?.end ? `${timeText(sleep.start)}–${timeText(sleep.end)} · ` : ''}${uiText('recorded duration, not a quality score', 'записанная длительность, не оценка качества')}`);
@@ -147,7 +151,7 @@ export function initTodayPage(): void {
       'activity',
       summaryFailed ? unavailableValueText() : activeCalories === null ? null : numberText(activeCalories),
       summaryFailed
-        ? summaryRequestFailedText()
+        ? summaryRequestCompactText()
         : activeCalories === null
           ? uiText('No active-energy measurement', 'Нет измерения активной энергии')
           : `${uiText('Total', 'Всего')} ${totalCalories === null ? '—' : numberText(totalCalories)} kcal`,
@@ -157,7 +161,7 @@ export function initTodayPage(): void {
       'distance',
       summaryFailed ? unavailableValueText() : distanceKm === null ? null : numberText(distanceKm, 2),
       summaryFailed
-        ? summaryRequestFailedText()
+        ? summaryRequestCompactText()
         : distanceKm === null
           ? uiText('No distance measurement', 'Нет измерения дистанции')
           : uiText('Recorded distance', 'Записанная дистанция'),
@@ -167,7 +171,7 @@ export function initTodayPage(): void {
       'heart',
       summaryFailed ? unavailableValueText() : heartAverage === null ? null : numberText(heartAverage),
       summaryFailed
-        ? summaryRequestFailedText()
+        ? summaryRequestCompactText()
         : heartAverage === null
           ? uiText('No heart-rate average', 'Нет среднего пульса')
           : `${uiText('Average', 'Среднее')}${hrv === null ? ` ${uiText('heart rate', 'пульс')}` : ` · HRV ${numberText(hrv, 0)} ms`}`,
@@ -177,7 +181,7 @@ export function initTodayPage(): void {
       'workouts',
       summaryFailed ? unavailableValueText() : exerciseCount === null ? null : numberText(exerciseCount ?? 0),
       summaryFailed
-        ? summaryRequestFailedText()
+        ? summaryRequestCompactText()
         : exerciseCount === null
           ? uiText('No exercise measurement', 'Нет измерения тренировок')
           : exerciseCount === 0

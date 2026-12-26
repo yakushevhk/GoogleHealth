@@ -197,6 +197,27 @@ node scripts/capture-dashboard-screenshots.mjs
 
 The 200% check uses Chromium layout-equivalent emulation (`1440px` at zoom 2 represented as a `720 CSS px` layout viewport); it verifies responsive wrapping, horizontal-overflow absence, touch-sized retry controls and low layout shift rather than claiming pixel-identical browser-chrome zoom. Machine-readable assertions are in `docs/assets/dashboard-resilience-matrix.json`; selected captures are listed below. Axe-core 4.11.1 was injected into each resilience capture and reported zero violations.
 
+## Validate-before-cache and selected-date checkpoint
+
+This final bounded checkpoint reproduces two synthetic defects without live upstream data: an HTTP-200 object with the wrong structural shape must not be reused by a retry during the short GET-cache lifetime, and a summary for the wrong civil date must never populate the selected day. Response validation now runs before cache storage, expired or contract-invalid cache hits are evicted, validated callers sharing an in-flight response reject and evict invalid values, and summary responses must carry the exact requested civil date. Independent cards, successful empty states and true-zero values are unchanged.
+
+The retry regression uses an intentionally valid-JSON but structurally invalid object (`{type: historyType}`), not merely malformed JSON, so it specifically exercises the pre-fix object-caching path. The wrong-date browser fixture delays a summary whose `date` points to a different civil day and whose step count is `999999`; assertions require card-local retry, valid neighboring step history, explicit summary failure text, and no `999999` substitution.
+
+| Checkpoint validation | Result |
+|---|---|
+| Focused resilience unit tests | PASS — 12/12 deterministic malformed/invalid object, cache-hit eviction, fresh retry success, wrong-date rejection, concurrency, TTL/bounds, freshness and neighbor-preservation tests |
+| `npm run check` | PASS — 0 errors, 0 warnings, 0 hints across 110 files |
+| `npm test` | PASS — 22 files passed, 1 skipped; **407 tests passed, 10 pre-existing skipped**; no new skips |
+| `npm run build` | PASS — production server build completed and the evidence server was restarted from that exact build |
+| `python3 scripts/check-docs.py` | PASS — required files, links/assets/env/golden validation |
+| Resilience matrix | PASS — **12/12** captures, adding the delayed wrong-date scenario and changing the retry fixture to an invalid structured HTTP-200 object |
+| Normalization matrix | PASS — **12/12** captures on the final build |
+| UX matrix | PASS — **40/40** captures on the final build |
+| Correctness capture matrix | PASS — **48/48** captures on the final build: Today/Sleep/Health × 320/390/768/1440 × light/dark × English/Russian |
+| Today CLS reproduction/fix | PASS — reproduced `section.today-bento` CLS **0.236** when the late connection recovery card pushed content down; after rendering Today connection/API recovery as a Material-style fixed snackbar outside layout flow, Lighthouse reported performance 90/accessibility 100/best-practices 96/SEO 100 and CLS **0.031** in the same synthetic environment |
+| Lighthouse emulation limitation | The current CLI still reports width 412 even with `--form-factor=desktop --screenEmulation.mobile=false`; the result is a consistent synthetic checkpoint, not a wide-desktop certification |
+| Live network/upstream/credentials | Not used |
+
 ## Lighthouse
 
 Final valid runs used explicit matching emulation flags: mobile routes used `--form-factor=mobile --screenEmulation.mobile`; desktop used `--form-factor=desktop --screenEmulation.mobile=false`, fixing the earlier CLI emulation mismatch rather than hiding it.
@@ -222,7 +243,7 @@ The deliberate `Cache-Control: no-store` policy limits back/forward-cache eligib
 | UX one-point/sparse calendar states | `docs/assets/dashboard-ux-one-point-320-dark.png`, `docs/assets/dashboard-ux-sparse-multi-390-dark.png`, `docs/assets/dashboard-ux-sparse-multi-1440-light.png` |
 | Resilience matrix machine-readable evidence | `docs/assets/dashboard-resilience-matrix.json` |
 | Resilience partial-error and retry states | `docs/assets/dashboard-resilience-partial-today-320.png`, `docs/assets/dashboard-resilience-partial-health-320.png`, `docs/assets/dashboard-resilience-partial-health-390-ru-dark.png`, `docs/assets/dashboard-resilience-retry-health-390-ru-dark.png` |
-| Resilience stale-race and 200% zoom states | `docs/assets/dashboard-resilience-stale-race-768.png`, `docs/assets/dashboard-resilience-zoom200.png` |
+| Resilience stale-race, wrong-date and 200% zoom states | `docs/assets/dashboard-resilience-stale-race-768.png`, `docs/assets/dashboard-resilience-wrong-date-390.png`, `docs/assets/dashboard-resilience-zoom200.png` |
 | Normalization matrix machine-readable evidence | `docs/assets/dashboard-normalization-matrix.json` |
 | Normalization Today/Fitness/Sleep states | `docs/assets/dashboard-normalization-today-320-light.png`, `docs/assets/dashboard-normalization-fitness-320-light.png`, `docs/assets/dashboard-normalization-sleep-1440-light.png`, `docs/assets/dashboard-normalization-sleep-320-dark.png` |
 | Silent walkthrough (27.0 s, 245 KiB) | `docs/assets/health-canvas-walkthrough.mp4` |
