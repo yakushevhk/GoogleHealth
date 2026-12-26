@@ -148,9 +148,12 @@ async function fetchVital(config: VitalConfig, days: number, endDate: string): P
       value: point.value === null ? null : (config.transform ? config.transform(point.value) : point.value),
       status: point.conflict
         ? uiText('Conflicting source rows', 'Конфликтующие строки источника')
-        : point.unavailableReason === 'invalid'
-          ? uiText('Invalid source rows', 'Ошибочные строки источника')
-          : undefined,
+        : point.unavailableReason === 'invalid-provenance'
+          ? uiText('Invalid source provenance', 'Ошибочная принадлежность источнику')
+          : point.unavailableReason === 'invalid'
+            ? uiText('Invalid source rows', 'Ошибочные строки источника')
+            : undefined,
+      source: point.sources?.join(', '),
     }));
     return {
       config,

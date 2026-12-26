@@ -27,6 +27,18 @@ export function toRows<T extends Record<string, unknown>>(
   ) as unknown as DatePoint[];
 }
 
+
+/** Keep exact provenance/revision metadata in exports when the API returned it.
+ * Missing provenance stays absent rather than being invented; CSV serialization
+ * below represents the object as JSON in a stable column. */
+export function provenanceExportFields(row: Record<string, unknown>): Record<string, unknown> {
+  const provenance: Record<string, unknown> = {};
+  for (const key of ['recordName', 'dataSource', 'source', 'provenance', 'createTime', 'updateTime']) {
+    if (row[key] !== null && row[key] !== undefined) provenance[key] = row[key];
+  }
+  return Object.keys(provenance).length ? { provenance } : {};
+}
+
 /** Escape a single CSV field (quotes doubled, RFC-4180), no other transform. */
 export function csvField(v: unknown): string {
   if (v === null || v === undefined) return '';

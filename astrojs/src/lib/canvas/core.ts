@@ -14,6 +14,12 @@ export interface HistoryPoint {
   min?: number;
   max?: number;
   zones?: Record<string, number>;
+  start?: string;
+  end?: string;
+  recordName?: string;
+  dataSource?: unknown;
+  createTime?: string;
+  updateTime?: string;
 }
 
 export interface ExerciseHistorySession {
@@ -31,6 +37,10 @@ export interface ExerciseHistorySession {
     averageHeartRateBeatsPerMinute?: string;
     activeZoneMinutes?: string;
   } | null;
+  recordName?: string;
+  dataSource?: unknown;
+  createTime?: string;
+  updateTime?: string;
 }
 
 export interface SleepHistorySession extends SleepSession {
@@ -40,6 +50,10 @@ export interface SleepHistorySession extends SleepSession {
   awakeMinutes?: number | null;
   minutesInSleepPeriod?: number | null;
   stagesSummary?: { type: string; minutes: string; count: string }[] | null;
+  recordName?: string;
+  dataSource?: unknown;
+  createTime?: string;
+  updateTime?: string;
 }
 
 interface HistoryResponse {
@@ -340,6 +354,7 @@ export interface ChartRow {
   value: number | null | undefined;
   status?: string;
   partial?: boolean;
+  source?: string;
 }
 
 
@@ -387,6 +402,7 @@ function installChartKeyboardNavigation(host: HTMLElement): void {
       const items = chartFocusItems(host);
       if (!items.length) return;
       event.preventDefault();
+      event.stopPropagation();
       const active = document.activeElement instanceof SVGElement ? document.activeElement : null;
       let index = active ? items.indexOf(active) : -1;
       if (index < 0) index = Number(host.dataset.chartActiveIndex ?? -1);
@@ -479,11 +495,12 @@ function renderTrendTable(details: HTMLElement | null, rows: ChartRow[], options
     details.hidden = true;
     return;
   }
-  wrap.innerHTML = `<table><thead><tr><th>${esc(uiText('Date', 'Дата'))}</th><th>${esc(uiText('Value', 'Значение'))} (${esc(options.unit)})</th></tr></thead><tbody>${rows.map((row) => {
+  const showSource = rows.some((row) => row.source);
+  wrap.innerHTML = `<table><thead><tr><th>${esc(uiText('Date', 'Дата'))}</th><th>${esc(uiText('Value', 'Значение'))} (${esc(options.unit)})</th>${showSource ? `<th>${esc(uiText('Source', 'Источник'))}</th>` : ''}</tr></thead><tbody>${rows.map((row) => {
     const value = hasValue(row)
       ? `${numberText(row.value, options.digits ?? 0)}${row.partial ? ` · ${uiText('partial coverage', 'частичное покрытие')}` : ''}`
       : (row.status ?? uiText('No data', 'Нет данных'));
-    return `<tr><td>${esc(row.label)}</td><td>${esc(value)}</td></tr>`;
+    return `<tr><td>${esc(row.label)}</td><td>${esc(value)}</td>${showSource ? `<td>${esc(row.source ?? '—')}</td>` : ''}</tr>`;
   }).join('')}</tbody></table>`;
   details.hidden = false;
 }
@@ -536,7 +553,7 @@ export function renderTrendChart(id: string, rows: ChartRow[], options: { unit: 
   }).join('');
   const circles = rows.map((row, index) => {
     if (!hasValue(row)) return '';
-    const exact = `${row.label}: ${numberText(row.value, options.digits ?? 0)} ${options.unit}${row.partial ? ` · ${uiText('partial coverage', 'частичное покрытие')}` : ''}`;
+    const exact = `${row.label}: ${numberText(row.value, options.digits ?? 0)} ${options.unit}${row.partial ? ` · ${uiText('partial coverage', 'частичное покрытие')}` : ''}${row.source ? ` · ${uiText('sources', 'источники')}: ${row.source}` : ''}`;
     return `<circle cx="${x(index)}" cy="${y(row.value)}" r="4.5" class="chart-point" tabindex="-1" data-chart-point role="img" aria-label="${esc(exact)}"><title>${esc(exact)}</title></circle>`;
   }).join('');
   const first = esc(rows[0]?.label ?? '');
@@ -593,7 +610,7 @@ export function renderSparkline(id: string, rows: ChartRow[], options: { unit: s
   const path = segments.join(' ');
   const points = rows.map((row, index) => {
     if (!hasValue(row)) return '';
-    const exact = `${row.label}: ${numberText(row.value, options.digits ?? 0)} ${options.unit}${row.partial ? ` · ${uiText('partial coverage', 'частичное покрытие')}` : ''}`;
+    const exact = `${row.label}: ${numberText(row.value, options.digits ?? 0)} ${options.unit}${row.partial ? ` · ${uiText('partial coverage', 'частичное покрытие')}` : ''}${row.source ? ` · ${uiText('sources', 'источники')}: ${row.source}` : ''}`;
     return `<circle cx="${x(index)}" cy="${y(row.value)}" r="4" class="chart-point" tabindex="-1" data-chart-point role="img" aria-label="${esc(exact)}"><title>${esc(exact)}</title></circle>`;
   }).join('');
   host.innerHTML = `<svg class="sparkline-svg" viewBox="0 0 ${width} ${height}" style="--chart-color:${esc(options.color)}"><path d="${path}" class="chart-line"/>${points}</svg>`;
@@ -749,6 +766,7 @@ export function installRadioArrowKeys(host: HTMLElement): void {
     const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
     if (current < 0 || !buttons.length) return;
     event.preventDefault();
+    event.stopPropagation();
     const nextIndex = event.key === 'Home'
       ? 0
       : event.key === 'End'

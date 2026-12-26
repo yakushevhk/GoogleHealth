@@ -27,7 +27,7 @@ import {
   uiText,
   updateSyncStatus,
 } from './core';
-import { exerciseDurationAggregate, normalizeCivilSeries } from './measurement-correctness';
+import { exerciseDurationAggregate, normalizeCivilSeries, sourceLabelsForRecord } from './measurement-correctness';
 
 type SummaryResult = Awaited<ReturnType<typeof summary>>;
 type HistoryResult = Awaited<ReturnType<typeof history>>;
@@ -119,9 +119,12 @@ export function initTodayPage(): void {
         ? uiText('Step history request failed', 'Запрос истории шагов не удался')
         : point.conflict
           ? uiText('Conflicting source rows', 'Конфликтующие строки источника')
-          : point.unavailableReason === 'invalid'
-            ? uiText('Invalid source rows', 'Ошибочные строки источника')
-            : undefined,
+          : point.unavailableReason === 'invalid-provenance'
+            ? uiText('Invalid source provenance', 'Ошибочная принадлежность источнику')
+            : point.unavailableReason === 'invalid'
+              ? uiText('Invalid source rows', 'Ошибочные строки источника')
+              : undefined,
+      source: point.sources?.join(', '),
     }));
 
     setText('[data-today-source]', source);
@@ -191,16 +194,31 @@ export function initTodayPage(): void {
     setMetricRetry('workouts', retrySummaryForCard);
     setInlineRetry('[data-step-history-retry]', state.stepError ? () => void retryStepHistory(loadSeq, state.date) : undefined);
 
+    const stepConflictDays = stepCoverage.rows.filter((point) => point.conflict).length;
+    const stepInvalidProvenanceRows = stepCoverage.rows.filter((point) => point.unavailableReason === 'invalid-provenance').length;
+    const stepHistoryCoverage = state.stepError
+      ? stepHistoryFailedText()
+      : [
+          uiText('request completed', 'запрос выполнен'),
+          stepConflictDays ? `${stepConflictDays} ${uiText('conflicting source days', 'конфликтующих дней источника')}` : '',
+          stepInvalidProvenanceRows ? `${stepInvalidProvenanceRows} ${uiText('invalid provenance rows', 'строк с ошибочной принадлежностью')}` : '',
+        ].filter(Boolean).join(' · ');
+
     renderSleepStages(
       'today-sleep-stages',
       !summaryFailed && sleep ? { ...sleep, date } : null,
       summaryFailed ? summaryRequestFailedText() : undefined,
     );
 
+    const measurementSources = [...new Set([
+      ...stepCoverage.rows.flatMap((point) => point.sources ?? []),
+      ...(sleep ? sourceLabelsForRecord(sleep) : []),
+      ...(Array.isArray(day?.exercise) ? day.exercise.flatMap((entry) => sourceLabelsForRecord(entry)) : []),
+    ])];
     renderSummaryList('today-recap', [
       [uiText('Date', 'Дата'), `${dateText(date)} (${date})`],
       [uiText('Selected-day summary', 'Сводка выбранного дня'), summaryFailed ? summaryRequestFailedText() : uiText('request completed', 'запрос выполнен')],
-      [uiText('Step history', 'История шагов'), state.stepError ? stepHistoryFailedText() : uiText('request completed', 'запрос выполнен')],
+      [uiText('Step history', 'История шагов'), stepHistoryCoverage],
       [uiText('Steps', 'Шаги'), summaryFailed || steps === null ? uiText('No data', 'Нет данных') : `${numberText(steps)} steps`],
       [uiText('Distance', 'Дистанция'), summaryFailed || distanceKm === null ? uiText('No data', 'Нет данных') : `${numberText(distanceKm, 2)} km`],
       [uiText('Sleep', 'Сон'), summaryFailed || asleepMinutes === null ? uiText('No data', 'Нет данных') : minutesText(asleepMinutes)],
@@ -209,6 +227,7 @@ export function initTodayPage(): void {
         : exerciseCount === 0
           ? uiText('Zero recorded workouts', 'Записано 0 тренировок')
           : `${exerciseCount} · ${exerciseDurationText ?? uiText('duration unavailable', 'длительность недоступна')} · ${exerciseCoverage}`],
+      [uiText('Measurement provenance', 'Принадлежность измерений'), measurementSources.length ? measurementSources.join(', ') : uiText('unattributed upstream aggregate or unavailable', 'агрегат upstream без указания источника или недоступен')],
       [uiText('Data freshness', 'Свежесть данных'), source],
       [uiText('Time zone', 'Часовой пояс'), uiText('Times are shown in the browser local time zone; source UTC offsets remain visible in raw data.', 'Время показано в локальном часовом поясе браузера; исходные UTC-смещения видны в raw-данных.')],
       [uiText('Privacy', 'Конфиденциальность'), uiText('Dashboard data stays in this local deployment; demo screenshots use synthetic data.', 'Данные остаются в этом локальном развёртывании; демонстрационные снимки используют синтетические данные.')],

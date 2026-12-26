@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   csvField,
+  provenanceExportFields,
   downloadMeta,
   exportStem,
   toCsv,
@@ -54,6 +55,71 @@ describe('toCsv', () => {
     expect(csv).toContain('d2,"{""REM"":3}",x');
   });
 });
+
+
+  it('keeps exact provenance fields as a stable export column', () => {
+    const rows = [{
+      date: '2026-08-01',
+      steps: 700,
+      ...provenanceExportFields({
+        recordName: 'users/me/dataTypes/steps/dataPoints/steps-a',
+        dataSource: { name: 'watch-a' },
+        updateTime: '2026-08-01T09:00:00Z',
+      }),
+    }];
+    const csv = toCsv(rows);
+    expect(csv).toContain('date,steps,provenance');
+    expect(csv).toContain('steps-a');
+    expect(csv).toContain('watch-a');
+    expect(csv).toContain('2026-08-01T09:00:00Z');
+    expect(JSON.parse(toJson(rows))[0].provenance.dataSource.name).toBe('watch-a');
+  });
+
+  it('keeps duplicate/revised records as separate attributable export rows instead of summing them', () => {
+    const rows = toRows([
+      {
+        date: '2026-08-01',
+        steps: 700,
+        ...provenanceExportFields({
+          recordName: 'users/me/dataTypes/steps/dataPoints/steps-revised',
+          dataSource: { name: 'watch-a' },
+          updateTime: '2026-08-01T09:00:00Z',
+        }),
+      },
+      {
+        date: '2026-08-01',
+        steps: 900,
+        ...provenanceExportFields({
+          recordName: 'users/me/dataTypes/steps/dataPoints/steps-revised',
+          dataSource: { name: 'watch-a' },
+          updateTime: '2026-08-01T10:00:00Z',
+        }),
+      },
+    ]);
+
+    expect(rows).toHaveLength(2);
+    const csv = toCsv(rows);
+    expect(csv).toContain('2026-08-01,700');
+    expect(csv).toContain('2026-08-01,900');
+    expect(csv).not.toContain('2026-08-01,1600');
+    expect(csv.match(/steps-revised/g)?.length).toBe(2);
+  });
+
+  it('does not invent provenance when the source response omitted it', () => {
+    expect(provenanceExportFields({ date: '2026-08-01', sum: 700 })).toEqual({});
+  });
+
+  it('preserves alternate exact source/provenance fields instead of dropping them', () => {
+    expect(provenanceExportFields({
+      source: 'watch-a',
+      provenance: { source: { name: 'watch-a' }, updateTime: '2026-08-01T09:00:00Z' },
+    })).toEqual({
+      provenance: {
+        source: 'watch-a',
+        provenance: { source: { name: 'watch-a' }, updateTime: '2026-08-01T09:00:00Z' },
+      },
+    });
+  });
 
 describe('toRows / toJson / helpers', () => {
   it('sorts by date by default and filters non-objects', () => {

@@ -1,0 +1,2454 @@
+{
+  "passed": 32,
+  "total": 32,
+  "results": [
+    {
+      "file": "provenance-today-390-light-en.png",
+      "scenario": "provenance",
+      "width": 390,
+      "theme": "light",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "DateDec 26 (2026-12-26)Selected-day summaryrequest completedStep historyrequest completed · 1 conflicting source days · 1 invalid provenance rowsStepsNo dataDistance6.79 kmSleepNo dataWorkouts1 · 2 h 19 min · 1/1 durations measuredMeasurement provenancewatch-a, watch-bData freshnessGoogle Health API · synced 8 min agoTime zoneTimes are shown in the browser local time zone; source UTC offsets remain visible in raw data.PrivacyDashboard data stays in this local deployment; demo screenshots use synthetic data.",
+        "todayPointLabels": [
+          "Dec 20: 600 steps · sources: watch-a",
+          "Dec 21: 900 steps · sources: watch-a",
+          "Dec 22: 800 steps · sources: watch-a, watch-b",
+          "Dec 23: 0 steps · sources: watch-a"
+        ],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "Dec 20: 600 steps · sources: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-today-390-light-ru.png",
+      "scenario": "provenance",
+      "width": 390,
+      "theme": "light",
+      "lang": "ru",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "Дата26 дек. (2026-12-26)Сводка выбранного днязапрос выполненИстория шаговзапрос выполнен · 1 конфликтующих дней источника · 1 строк с ошибочной принадлежностьюШагиНет данныхДистанция6,79 kmСонНет данныхТренировки1 · 2 ч 19 мин · 1/1 длительностей измереноПринадлежность измеренийwatch-a, watch-bСвежесть данныхGoogle Health API · синхронизировано 8 мин назадЧасовой поясВремя показано в локальном часовом поясе браузера; исходные UTC-смещения видны в raw-данных.КонфиденциальностьДанные остаются в этом локальном развёртывании; демонстрационные снимки используют синтетические данные.",
+        "todayPointLabels": [
+          "20 дек.: 600 шагов · источники: watch-a",
+          "21 дек.: 900 шагов · источники: watch-a",
+          "22 дек.: 800 шагов · источники: watch-a, watch-b",
+          "23 дек.: 0 шагов · источники: watch-a"
+        ],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "20 дек.: 600 шагов · источники: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-today-390-dark-en.png",
+      "scenario": "provenance",
+      "width": 390,
+      "theme": "dark",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "DateDec 26 (2026-12-26)Selected-day summaryrequest completedStep historyrequest completed · 1 conflicting source days · 1 invalid provenance rowsStepsNo dataDistance6.79 kmSleepNo dataWorkouts1 · 2 h 19 min · 1/1 durations measuredMeasurement provenancewatch-a, watch-bData freshnessGoogle Health API · synced 8 min agoTime zoneTimes are shown in the browser local time zone; source UTC offsets remain visible in raw data.PrivacyDashboard data stays in this local deployment; demo screenshots use synthetic data.",
+        "todayPointLabels": [
+          "Dec 20: 600 steps · sources: watch-a",
+          "Dec 21: 900 steps · sources: watch-a",
+          "Dec 22: 800 steps · sources: watch-a, watch-b",
+          "Dec 23: 0 steps · sources: watch-a"
+        ],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "Dec 20: 600 steps · sources: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-today-390-dark-ru.png",
+      "scenario": "provenance",
+      "width": 390,
+      "theme": "dark",
+      "lang": "ru",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "Дата26 дек. (2026-12-26)Сводка выбранного днязапрос выполненИстория шаговзапрос выполнен · 1 конфликтующих дней источника · 1 строк с ошибочной принадлежностьюШагиНет данныхДистанция6,79 kmСонНет данныхТренировки1 · 2 ч 19 мин · 1/1 длительностей измереноПринадлежность измеренийwatch-a, watch-bСвежесть данныхGoogle Health API · синхронизировано 8 мин назадЧасовой поясВремя показано в локальном часовом поясе браузера; исходные UTC-смещения видны в raw-данных.КонфиденциальностьДанные остаются в этом локальном развёртывании; демонстрационные снимки используют синтетические данные.",
+        "todayPointLabels": [
+          "20 дек.: 600 шагов · источники: watch-a",
+          "21 дек.: 900 шагов · источники: watch-a",
+          "22 дек.: 800 шагов · источники: watch-a, watch-b",
+          "23 дек.: 0 шагов · источники: watch-a"
+        ],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "20 дек.: 600 шагов · источники: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-today-1440-light-en.png",
+      "scenario": "provenance",
+      "width": 1440,
+      "theme": "light",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "DateDec 26 (2026-12-26)Selected-day summaryrequest completedStep historyrequest completed · 1 conflicting source days · 1 invalid provenance rowsStepsNo dataDistance6.79 kmSleepNo dataWorkouts1 · 2 h 19 min · 1/1 durations measuredMeasurement provenancewatch-a, watch-bData freshnessGoogle Health API · synced 8 min agoTime zoneTimes are shown in the browser local time zone; source UTC offsets remain visible in raw data.PrivacyDashboard data stays in this local deployment; demo screenshots use synthetic data.",
+        "todayPointLabels": [
+          "Dec 20: 600 steps · sources: watch-a",
+          "Dec 21: 900 steps · sources: watch-a",
+          "Dec 22: 800 steps · sources: watch-a, watch-b",
+          "Dec 23: 0 steps · sources: watch-a"
+        ],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "Dec 20: 600 steps · sources: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-today-1440-light-ru.png",
+      "scenario": "provenance",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "Дата26 дек. (2026-12-26)Сводка выбранного днязапрос выполненИстория шаговзапрос выполнен · 1 конфликтующих дней источника · 1 строк с ошибочной принадлежностьюШагиНет данныхДистанция6,79 kmСонНет данныхТренировки1 · 2 ч 19 мин · 1/1 длительностей измереноПринадлежность измеренийwatch-a, watch-bСвежесть данныхGoogle Health API · синхронизировано 8 мин назадЧасовой поясВремя показано в локальном часовом поясе браузера; исходные UTC-смещения видны в raw-данных.КонфиденциальностьДанные остаются в этом локальном развёртывании; демонстрационные снимки используют синтетические данные.",
+        "todayPointLabels": [
+          "20 дек.: 600 шагов · источники: watch-a",
+          "21 дек.: 900 шагов · источники: watch-a",
+          "22 дек.: 800 шагов · источники: watch-a, watch-b",
+          "23 дек.: 0 шагов · источники: watch-a"
+        ],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "20 дек.: 600 шагов · источники: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-today-1440-dark-en.png",
+      "scenario": "provenance",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "DateDec 26 (2026-12-26)Selected-day summaryrequest completedStep historyrequest completed · 1 conflicting source days · 1 invalid provenance rowsStepsNo dataDistance6.79 kmSleepNo dataWorkouts1 · 2 h 19 min · 1/1 durations measuredMeasurement provenancewatch-a, watch-bData freshnessGoogle Health API · synced 8 min agoTime zoneTimes are shown in the browser local time zone; source UTC offsets remain visible in raw data.PrivacyDashboard data stays in this local deployment; demo screenshots use synthetic data.",
+        "todayPointLabels": [
+          "Dec 20: 600 steps · sources: watch-a",
+          "Dec 21: 900 steps · sources: watch-a",
+          "Dec 22: 800 steps · sources: watch-a, watch-b",
+          "Dec 23: 0 steps · sources: watch-a"
+        ],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "Dec 20: 600 steps · sources: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-today-1440-dark-ru.png",
+      "scenario": "provenance",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "Дата26 дек. (2026-12-26)Сводка выбранного днязапрос выполненИстория шаговзапрос выполнен · 1 конфликтующих дней источника · 1 строк с ошибочной принадлежностьюШагиНет данныхДистанция6,79 kmСонНет данныхТренировки1 · 2 ч 19 мин · 1/1 длительностей измереноПринадлежность измеренийwatch-a, watch-bСвежесть данныхGoogle Health API · синхронизировано 8 мин назадЧасовой поясВремя показано в локальном часовом поясе браузера; исходные UTC-смещения видны в raw-данных.КонфиденциальностьДанные остаются в этом локальном развёртывании; демонстрационные снимки используют синтетические данные.",
+        "todayPointLabels": [
+          "20 дек.: 600 шагов · источники: watch-a",
+          "21 дек.: 900 шагов · источники: watch-a",
+          "22 дек.: 800 шагов · источники: watch-a, watch-b",
+          "23 дек.: 0 шагов · источники: watch-a"
+        ],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "20 дек.: 600 шагов · источники: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-fitness-390-light-en.png",
+      "scenario": "provenance",
+      "width": 390,
+      "theme": "light",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [
+          [
+            "Dec 20",
+            "600",
+            "watch-a"
+          ],
+          [
+            "Dec 21",
+            "900",
+            "watch-a"
+          ],
+          [
+            "Dec 22",
+            "800",
+            "watch-a, watch-b"
+          ],
+          [
+            "Dec 23",
+            "0",
+            "watch-a"
+          ],
+          [
+            "Dec 24",
+            "Invalid source provenance",
+            "—"
+          ],
+          [
+            "Dec 25",
+            "No data",
+            "—"
+          ],
+          [
+            "Dec 26",
+            "Conflicting source rows",
+            "watch-a, watch-b"
+          ]
+        ],
+        "fitnessPointLabels": [
+          "Dec 20: 600 steps · sources: watch-a",
+          "Dec 21: 900 steps · sources: watch-a",
+          "Dec 22: 800 steps · sources: watch-a, watch-b",
+          "Dec 23: 0 steps · sources: watch-a"
+        ],
+        "fitnessCount": "2 workouts",
+        "fitnessDuration": "1 h",
+        "workoutText": "Evening walk6:00 PM–6:20 PM · Dec 2620 min · 1.20 km · 60 kcal estimated · 1,500 steps · source: phone-aRevised run7:00 AM–7:40 AM · Dec 2640 min · 1.40 km · 140 kcal estimated · 1,200 steps · source: watch-a",
+        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyrequest completedStep historyrequest completedWorkouts2 recordedDuration coverage2/2 measuredSelected-date stepsNo dataDistance2.60 kmEnergy200 kcal estimatedDevice syncrequest completedMeasurement provenancephone-a, watch-aSourceGoogle Health API · synced 8 min ago",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "Dec 20: 600 steps · sources: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-fitness-390-light-ru.png",
+      "scenario": "provenance",
+      "width": 390,
+      "theme": "light",
+      "lang": "ru",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [
+          [
+            "20 дек.",
+            "600",
+            "watch-a"
+          ],
+          [
+            "21 дек.",
+            "900",
+            "watch-a"
+          ],
+          [
+            "22 дек.",
+            "800",
+            "watch-a, watch-b"
+          ],
+          [
+            "23 дек.",
+            "0",
+            "watch-a"
+          ],
+          [
+            "24 дек.",
+            "Ошибочная принадлежность источнику",
+            "—"
+          ],
+          [
+            "25 дек.",
+            "Нет данных",
+            "—"
+          ],
+          [
+            "26 дек.",
+            "Конфликтующие строки источника",
+            "watch-a, watch-b"
+          ]
+        ],
+        "fitnessPointLabels": [
+          "20 дек.: 600 шагов · источники: watch-a",
+          "21 дек.: 900 шагов · источники: watch-a",
+          "22 дек.: 800 шагов · источники: watch-a, watch-b",
+          "23 дек.: 0 шагов · источники: watch-a"
+        ],
+        "fitnessCount": "2 тренировок",
+        "fitnessDuration": "1 ч",
+        "workoutText": "Evening walk18:00–18:20 · 26 дек.20 мин · 1,20 km · 60 ккал оценка · 1 500 шагов · источник: phone-aRevised run7:00–7:40 · 26 дек.40 мин · 1,40 km · 140 ккал оценка · 1 200 шагов · источник: watch-a",
+        "fitnessRecap": "Диапазон2026-12-20 – 2026-12-26История тренировокзапрос выполненИстория шаговзапрос выполненТренировки2 записаноПокрытие длительности2/2 измереноШаги за выбранную датуНет данныхДистанция2,60 kmЭнергия200 ккал оценкаСинхронизация устройствазапрос выполненПринадлежность измеренийphone-a, watch-aИсточникGoogle Health API · синхронизировано 8 мин назад",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "20 дек.: 600 шагов · источники: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-fitness-390-dark-en.png",
+      "scenario": "provenance",
+      "width": 390,
+      "theme": "dark",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [
+          [
+            "Dec 20",
+            "600",
+            "watch-a"
+          ],
+          [
+            "Dec 21",
+            "900",
+            "watch-a"
+          ],
+          [
+            "Dec 22",
+            "800",
+            "watch-a, watch-b"
+          ],
+          [
+            "Dec 23",
+            "0",
+            "watch-a"
+          ],
+          [
+            "Dec 24",
+            "Invalid source provenance",
+            "—"
+          ],
+          [
+            "Dec 25",
+            "No data",
+            "—"
+          ],
+          [
+            "Dec 26",
+            "Conflicting source rows",
+            "watch-a, watch-b"
+          ]
+        ],
+        "fitnessPointLabels": [
+          "Dec 20: 600 steps · sources: watch-a",
+          "Dec 21: 900 steps · sources: watch-a",
+          "Dec 22: 800 steps · sources: watch-a, watch-b",
+          "Dec 23: 0 steps · sources: watch-a"
+        ],
+        "fitnessCount": "2 workouts",
+        "fitnessDuration": "1 h",
+        "workoutText": "Evening walk6:00 PM–6:20 PM · Dec 2620 min · 1.20 km · 60 kcal estimated · 1,500 steps · source: phone-aRevised run7:00 AM–7:40 AM · Dec 2640 min · 1.40 km · 140 kcal estimated · 1,200 steps · source: watch-a",
+        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyrequest completedStep historyrequest completedWorkouts2 recordedDuration coverage2/2 measuredSelected-date stepsNo dataDistance2.60 kmEnergy200 kcal estimatedDevice syncrequest completedMeasurement provenancephone-a, watch-aSourceGoogle Health API · synced 8 min ago",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "Dec 20: 600 steps · sources: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-fitness-390-dark-ru.png",
+      "scenario": "provenance",
+      "width": 390,
+      "theme": "dark",
+      "lang": "ru",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [
+          [
+            "20 дек.",
+            "600",
+            "watch-a"
+          ],
+          [
+            "21 дек.",
+            "900",
+            "watch-a"
+          ],
+          [
+            "22 дек.",
+            "800",
+            "watch-a, watch-b"
+          ],
+          [
+            "23 дек.",
+            "0",
+            "watch-a"
+          ],
+          [
+            "24 дек.",
+            "Ошибочная принадлежность источнику",
+            "—"
+          ],
+          [
+            "25 дек.",
+            "Нет данных",
+            "—"
+          ],
+          [
+            "26 дек.",
+            "Конфликтующие строки источника",
+            "watch-a, watch-b"
+          ]
+        ],
+        "fitnessPointLabels": [
+          "20 дек.: 600 шагов · источники: watch-a",
+          "21 дек.: 900 шагов · источники: watch-a",
+          "22 дек.: 800 шагов · источники: watch-a, watch-b",
+          "23 дек.: 0 шагов · источники: watch-a"
+        ],
+        "fitnessCount": "2 тренировок",
+        "fitnessDuration": "1 ч",
+        "workoutText": "Evening walk18:00–18:20 · 26 дек.20 мин · 1,20 km · 60 ккал оценка · 1 500 шагов · источник: phone-aRevised run7:00–7:40 · 26 дек.40 мин · 1,40 km · 140 ккал оценка · 1 200 шагов · источник: watch-a",
+        "fitnessRecap": "Диапазон2026-12-20 – 2026-12-26История тренировокзапрос выполненИстория шаговзапрос выполненТренировки2 записаноПокрытие длительности2/2 измереноШаги за выбранную датуНет данныхДистанция2,60 kmЭнергия200 ккал оценкаСинхронизация устройствазапрос выполненПринадлежность измеренийphone-a, watch-aИсточникGoogle Health API · синхронизировано 8 мин назад",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "20 дек.: 600 шагов · источники: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-fitness-1440-light-en.png",
+      "scenario": "provenance",
+      "width": 1440,
+      "theme": "light",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [
+          [
+            "Dec 20",
+            "600",
+            "watch-a"
+          ],
+          [
+            "Dec 21",
+            "900",
+            "watch-a"
+          ],
+          [
+            "Dec 22",
+            "800",
+            "watch-a, watch-b"
+          ],
+          [
+            "Dec 23",
+            "0",
+            "watch-a"
+          ],
+          [
+            "Dec 24",
+            "Invalid source provenance",
+            "—"
+          ],
+          [
+            "Dec 25",
+            "No data",
+            "—"
+          ],
+          [
+            "Dec 26",
+            "Conflicting source rows",
+            "watch-a, watch-b"
+          ]
+        ],
+        "fitnessPointLabels": [
+          "Dec 20: 600 steps · sources: watch-a",
+          "Dec 21: 900 steps · sources: watch-a",
+          "Dec 22: 800 steps · sources: watch-a, watch-b",
+          "Dec 23: 0 steps · sources: watch-a"
+        ],
+        "fitnessCount": "2 workouts",
+        "fitnessDuration": "1 h",
+        "workoutText": "Evening walk6:00 PM–6:20 PM · Dec 2620 min · 1.20 km · 60 kcal estimated · 1,500 steps · source: phone-aRevised run7:00 AM–7:40 AM · Dec 2640 min · 1.40 km · 140 kcal estimated · 1,200 steps · source: watch-a",
+        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyrequest completedStep historyrequest completedWorkouts2 recordedDuration coverage2/2 measuredSelected-date stepsNo dataDistance2.60 kmEnergy200 kcal estimatedDevice syncrequest completedMeasurement provenancephone-a, watch-aSourceGoogle Health API · synced 8 min ago",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "Dec 20: 600 steps · sources: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-fitness-1440-light-ru.png",
+      "scenario": "provenance",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [
+          [
+            "20 дек.",
+            "600",
+            "watch-a"
+          ],
+          [
+            "21 дек.",
+            "900",
+            "watch-a"
+          ],
+          [
+            "22 дек.",
+            "800",
+            "watch-a, watch-b"
+          ],
+          [
+            "23 дек.",
+            "0",
+            "watch-a"
+          ],
+          [
+            "24 дек.",
+            "Ошибочная принадлежность источнику",
+            "—"
+          ],
+          [
+            "25 дек.",
+            "Нет данных",
+            "—"
+          ],
+          [
+            "26 дек.",
+            "Конфликтующие строки источника",
+            "watch-a, watch-b"
+          ]
+        ],
+        "fitnessPointLabels": [
+          "20 дек.: 600 шагов · источники: watch-a",
+          "21 дек.: 900 шагов · источники: watch-a",
+          "22 дек.: 800 шагов · источники: watch-a, watch-b",
+          "23 дек.: 0 шагов · источники: watch-a"
+        ],
+        "fitnessCount": "2 тренировок",
+        "fitnessDuration": "1 ч",
+        "workoutText": "Evening walk18:00–18:20 · 26 дек.20 мин · 1,20 km · 60 ккал оценка · 1 500 шагов · источник: phone-aRevised run7:00–7:40 · 26 дек.40 мин · 1,40 km · 140 ккал оценка · 1 200 шагов · источник: watch-a",
+        "fitnessRecap": "Диапазон2026-12-20 – 2026-12-26История тренировокзапрос выполненИстория шаговзапрос выполненТренировки2 записаноПокрытие длительности2/2 измереноШаги за выбранную датуНет данныхДистанция2,60 kmЭнергия200 ккал оценкаСинхронизация устройствазапрос выполненПринадлежность измеренийphone-a, watch-aИсточникGoogle Health API · синхронизировано 8 мин назад",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "20 дек.: 600 шагов · источники: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-fitness-1440-dark-en.png",
+      "scenario": "provenance",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [
+          [
+            "Dec 20",
+            "600",
+            "watch-a"
+          ],
+          [
+            "Dec 21",
+            "900",
+            "watch-a"
+          ],
+          [
+            "Dec 22",
+            "800",
+            "watch-a, watch-b"
+          ],
+          [
+            "Dec 23",
+            "0",
+            "watch-a"
+          ],
+          [
+            "Dec 24",
+            "Invalid source provenance",
+            "—"
+          ],
+          [
+            "Dec 25",
+            "No data",
+            "—"
+          ],
+          [
+            "Dec 26",
+            "Conflicting source rows",
+            "watch-a, watch-b"
+          ]
+        ],
+        "fitnessPointLabels": [
+          "Dec 20: 600 steps · sources: watch-a",
+          "Dec 21: 900 steps · sources: watch-a",
+          "Dec 22: 800 steps · sources: watch-a, watch-b",
+          "Dec 23: 0 steps · sources: watch-a"
+        ],
+        "fitnessCount": "2 workouts",
+        "fitnessDuration": "1 h",
+        "workoutText": "Evening walk6:00 PM–6:20 PM · Dec 2620 min · 1.20 km · 60 kcal estimated · 1,500 steps · source: phone-aRevised run7:00 AM–7:40 AM · Dec 2640 min · 1.40 km · 140 kcal estimated · 1,200 steps · source: watch-a",
+        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workout historyrequest completedStep historyrequest completedWorkouts2 recordedDuration coverage2/2 measuredSelected-date stepsNo dataDistance2.60 kmEnergy200 kcal estimatedDevice syncrequest completedMeasurement provenancephone-a, watch-aSourceGoogle Health API · synced 8 min ago",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "Dec 20: 600 steps · sources: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-fitness-1440-dark-ru.png",
+      "scenario": "provenance",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [
+          [
+            "20 дек.",
+            "600",
+            "watch-a"
+          ],
+          [
+            "21 дек.",
+            "900",
+            "watch-a"
+          ],
+          [
+            "22 дек.",
+            "800",
+            "watch-a, watch-b"
+          ],
+          [
+            "23 дек.",
+            "0",
+            "watch-a"
+          ],
+          [
+            "24 дек.",
+            "Ошибочная принадлежность источнику",
+            "—"
+          ],
+          [
+            "25 дек.",
+            "Нет данных",
+            "—"
+          ],
+          [
+            "26 дек.",
+            "Конфликтующие строки источника",
+            "watch-a, watch-b"
+          ]
+        ],
+        "fitnessPointLabels": [
+          "20 дек.: 600 шагов · источники: watch-a",
+          "21 дек.: 900 шагов · источники: watch-a",
+          "22 дек.: 800 шагов · источники: watch-a, watch-b",
+          "23 дек.: 0 шагов · источники: watch-a"
+        ],
+        "fitnessCount": "2 тренировок",
+        "fitnessDuration": "1 ч",
+        "workoutText": "Evening walk18:00–18:20 · 26 дек.20 мин · 1,20 km · 60 ккал оценка · 1 500 шагов · источник: phone-aRevised run7:00–7:40 · 26 дек.40 мин · 1,40 km · 140 ккал оценка · 1 200 шагов · источник: watch-a",
+        "fitnessRecap": "Диапазон2026-12-20 – 2026-12-26История тренировокзапрос выполненИстория шаговзапрос выполненТренировки2 записаноПокрытие длительности2/2 измереноШаги за выбранную датуНет данныхДистанция2,60 kmЭнергия200 ккал оценкаСинхронизация устройствазапрос выполненПринадлежность измеренийphone-a, watch-aИсточникGoogle Health API · синхронизировано 8 мин назад",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "20 дек.: 600 шагов · источники: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-sleep-390-light-en.png",
+      "scenario": "provenance",
+      "width": 390,
+      "theme": "light",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [
+          [
+            "Dec 20",
+            "Sleep civil date unavailable: unknown source timezone",
+            "watch-a, watch-b"
+          ],
+          [
+            "Dec 21",
+            "No data",
+            "—"
+          ],
+          [
+            "Dec 22",
+            "No data",
+            "—"
+          ],
+          [
+            "Dec 23",
+            "410",
+            "watch-a"
+          ],
+          [
+            "Dec 24",
+            "No data",
+            "—"
+          ],
+          [
+            "Dec 25",
+            "450",
+            "watch-a"
+          ],
+          [
+            "Dec 26",
+            "Overlapping source sessions conflict",
+            "watch-a, watch-b"
+          ]
+        ],
+        "sleepPointLabels": [
+          "Dec 23: 410 min · sources: watch-a",
+          "Dec 25: 450 min · sources: watch-a"
+        ],
+        "sleepRecap": "Range2026-12-20 – 2026-12-26Latest bedtimeNo dataLatest wake timeNo dataSource UTC offsetsNo dataNights with data2/7 · 3 multi-session days aggregated · 1 conflicting days · 2 unknown timezoneAwake duration coverageAbsentComparison noteBars compare recorded civil-date totals in the selected range; only non-overlapping sessions on one date are aggregated from valid durations, exact/revised duplicates are not double-counted, overlapping source coverage is explicit conflict, missing or invalid portions are not zero, and no target or health judgment is applied.Measurement provenanceConflicting overlapping sources: watch-a, watch-bSourceGoogle Health API · synced 8 min ago",
+        "sleepEmptyText": "UnavailableOverlapping sessions from multiple sources conflict; no side is preferred",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "2/7",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 2,
+          "first": 0,
+          "end": 1,
+          "home": 0,
+          "exactAfterArrow": "Dec 23: 410 min · sources: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-sleep-390-light-ru.png",
+      "scenario": "provenance",
+      "width": 390,
+      "theme": "light",
+      "lang": "ru",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [
+          [
+            "20 дек.",
+            "Календарная дата сна недоступна: неизвестный часовой пояс источника",
+            "watch-a, watch-b"
+          ],
+          [
+            "21 дек.",
+            "Нет данных",
+            "—"
+          ],
+          [
+            "22 дек.",
+            "Нет данных",
+            "—"
+          ],
+          [
+            "23 дек.",
+            "410",
+            "watch-a"
+          ],
+          [
+            "24 дек.",
+            "Нет данных",
+            "—"
+          ],
+          [
+            "25 дек.",
+            "450",
+            "watch-a"
+          ],
+          [
+            "26 дек.",
+            "Пересекающиеся сессии источников конфликтуют",
+            "watch-a, watch-b"
+          ]
+        ],
+        "sleepPointLabels": [
+          "23 дек.: 410 min · источники: watch-a",
+          "25 дек.: 450 min · источники: watch-a"
+        ],
+        "sleepRecap": "Диапазон2026-12-20 – 2026-12-26Последний отбойНет данныхПоследний подъёмНет данныхUTC-смещения источникаНет данныхНочи с данными2/7 · 3 дней с несколькими сессиями агрегировано · 1 конфликтующих дней · 2 неизвестный часовой поясПокрытие длительности бодрствованияОтсутствуетПримечание к сравнениюСравниваются записанные итоги по календарным датам в выбранном диапазоне; агрегируются только непересекающиеся сессии одной даты с корректными длительностями, точные и обновлённые дубликаты не суммируются повторно, пересечения источников являются явным конфликтом, отсутствующие или ошибочные части не становятся нулём, цели и оценки здоровья не применяются.Принадлежность измеренийКонфликтующие пересекающиеся источники: watch-a, watch-bИсточникGoogle Health API · синхронизировано 8 мин назад",
+        "sleepEmptyText": "НедоступноПересекающиеся сессии из разных источников конфликтуют; ни одна сторона не выбрана",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "2/7",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 2,
+          "first": 0,
+          "end": 1,
+          "home": 0,
+          "exactAfterArrow": "23 дек.: 410 min · источники: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-sleep-390-dark-en.png",
+      "scenario": "provenance",
+      "width": 390,
+      "theme": "dark",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [
+          [
+            "Dec 20",
+            "Sleep civil date unavailable: unknown source timezone",
+            "watch-a, watch-b"
+          ],
+          [
+            "Dec 21",
+            "No data",
+            "—"
+          ],
+          [
+            "Dec 22",
+            "No data",
+            "—"
+          ],
+          [
+            "Dec 23",
+            "410",
+            "watch-a"
+          ],
+          [
+            "Dec 24",
+            "No data",
+            "—"
+          ],
+          [
+            "Dec 25",
+            "450",
+            "watch-a"
+          ],
+          [
+            "Dec 26",
+            "Overlapping source sessions conflict",
+            "watch-a, watch-b"
+          ]
+        ],
+        "sleepPointLabels": [
+          "Dec 23: 410 min · sources: watch-a",
+          "Dec 25: 450 min · sources: watch-a"
+        ],
+        "sleepRecap": "Range2026-12-20 – 2026-12-26Latest bedtimeNo dataLatest wake timeNo dataSource UTC offsetsNo dataNights with data2/7 · 3 multi-session days aggregated · 1 conflicting days · 2 unknown timezoneAwake duration coverageAbsentComparison noteBars compare recorded civil-date totals in the selected range; only non-overlapping sessions on one date are aggregated from valid durations, exact/revised duplicates are not double-counted, overlapping source coverage is explicit conflict, missing or invalid portions are not zero, and no target or health judgment is applied.Measurement provenanceConflicting overlapping sources: watch-a, watch-bSourceGoogle Health API · synced 8 min ago",
+        "sleepEmptyText": "UnavailableOverlapping sessions from multiple sources conflict; no side is preferred",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "2/7",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 2,
+          "first": 0,
+          "end": 1,
+          "home": 0,
+          "exactAfterArrow": "Dec 23: 410 min · sources: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-sleep-390-dark-ru.png",
+      "scenario": "provenance",
+      "width": 390,
+      "theme": "dark",
+      "lang": "ru",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [
+          [
+            "20 дек.",
+            "Календарная дата сна недоступна: неизвестный часовой пояс источника",
+            "watch-a, watch-b"
+          ],
+          [
+            "21 дек.",
+            "Нет данных",
+            "—"
+          ],
+          [
+            "22 дек.",
+            "Нет данных",
+            "—"
+          ],
+          [
+            "23 дек.",
+            "410",
+            "watch-a"
+          ],
+          [
+            "24 дек.",
+            "Нет данных",
+            "—"
+          ],
+          [
+            "25 дек.",
+            "450",
+            "watch-a"
+          ],
+          [
+            "26 дек.",
+            "Пересекающиеся сессии источников конфликтуют",
+            "watch-a, watch-b"
+          ]
+        ],
+        "sleepPointLabels": [
+          "23 дек.: 410 min · источники: watch-a",
+          "25 дек.: 450 min · источники: watch-a"
+        ],
+        "sleepRecap": "Диапазон2026-12-20 – 2026-12-26Последний отбойНет данныхПоследний подъёмНет данныхUTC-смещения источникаНет данныхНочи с данными2/7 · 3 дней с несколькими сессиями агрегировано · 1 конфликтующих дней · 2 неизвестный часовой поясПокрытие длительности бодрствованияОтсутствуетПримечание к сравнениюСравниваются записанные итоги по календарным датам в выбранном диапазоне; агрегируются только непересекающиеся сессии одной даты с корректными длительностями, точные и обновлённые дубликаты не суммируются повторно, пересечения источников являются явным конфликтом, отсутствующие или ошибочные части не становятся нулём, цели и оценки здоровья не применяются.Принадлежность измеренийКонфликтующие пересекающиеся источники: watch-a, watch-bИсточникGoogle Health API · синхронизировано 8 мин назад",
+        "sleepEmptyText": "НедоступноПересекающиеся сессии из разных источников конфликтуют; ни одна сторона не выбрана",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "2/7",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 2,
+          "first": 0,
+          "end": 1,
+          "home": 0,
+          "exactAfterArrow": "23 дек.: 410 min · источники: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-sleep-1440-light-en.png",
+      "scenario": "provenance",
+      "width": 1440,
+      "theme": "light",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [
+          [
+            "Dec 20",
+            "Sleep civil date unavailable: unknown source timezone",
+            "watch-a, watch-b"
+          ],
+          [
+            "Dec 21",
+            "No data",
+            "—"
+          ],
+          [
+            "Dec 22",
+            "No data",
+            "—"
+          ],
+          [
+            "Dec 23",
+            "410",
+            "watch-a"
+          ],
+          [
+            "Dec 24",
+            "No data",
+            "—"
+          ],
+          [
+            "Dec 25",
+            "450",
+            "watch-a"
+          ],
+          [
+            "Dec 26",
+            "Overlapping source sessions conflict",
+            "watch-a, watch-b"
+          ]
+        ],
+        "sleepPointLabels": [
+          "Dec 23: 410 min · sources: watch-a",
+          "Dec 25: 450 min · sources: watch-a"
+        ],
+        "sleepRecap": "Range2026-12-20 – 2026-12-26Latest bedtimeNo dataLatest wake timeNo dataSource UTC offsetsNo dataNights with data2/7 · 3 multi-session days aggregated · 1 conflicting days · 2 unknown timezoneAwake duration coverageAbsentComparison noteBars compare recorded civil-date totals in the selected range; only non-overlapping sessions on one date are aggregated from valid durations, exact/revised duplicates are not double-counted, overlapping source coverage is explicit conflict, missing or invalid portions are not zero, and no target or health judgment is applied.Measurement provenanceConflicting overlapping sources: watch-a, watch-bSourceGoogle Health API · synced 8 min ago",
+        "sleepEmptyText": "UnavailableOverlapping sessions from multiple sources conflict; no side is preferred",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "2/7",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 2,
+          "first": 0,
+          "end": 1,
+          "home": 0,
+          "exactAfterArrow": "Dec 23: 410 min · sources: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-sleep-1440-light-ru.png",
+      "scenario": "provenance",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [
+          [
+            "20 дек.",
+            "Календарная дата сна недоступна: неизвестный часовой пояс источника",
+            "watch-a, watch-b"
+          ],
+          [
+            "21 дек.",
+            "Нет данных",
+            "—"
+          ],
+          [
+            "22 дек.",
+            "Нет данных",
+            "—"
+          ],
+          [
+            "23 дек.",
+            "410",
+            "watch-a"
+          ],
+          [
+            "24 дек.",
+            "Нет данных",
+            "—"
+          ],
+          [
+            "25 дек.",
+            "450",
+            "watch-a"
+          ],
+          [
+            "26 дек.",
+            "Пересекающиеся сессии источников конфликтуют",
+            "watch-a, watch-b"
+          ]
+        ],
+        "sleepPointLabels": [
+          "23 дек.: 410 min · источники: watch-a",
+          "25 дек.: 450 min · источники: watch-a"
+        ],
+        "sleepRecap": "Диапазон2026-12-20 – 2026-12-26Последний отбойНет данныхПоследний подъёмНет данныхUTC-смещения источникаНет данныхНочи с данными2/7 · 3 дней с несколькими сессиями агрегировано · 1 конфликтующих дней · 2 неизвестный часовой поясПокрытие длительности бодрствованияОтсутствуетПримечание к сравнениюСравниваются записанные итоги по календарным датам в выбранном диапазоне; агрегируются только непересекающиеся сессии одной даты с корректными длительностями, точные и обновлённые дубликаты не суммируются повторно, пересечения источников являются явным конфликтом, отсутствующие или ошибочные части не становятся нулём, цели и оценки здоровья не применяются.Принадлежность измеренийКонфликтующие пересекающиеся источники: watch-a, watch-bИсточникGoogle Health API · синхронизировано 8 мин назад",
+        "sleepEmptyText": "НедоступноПересекающиеся сессии из разных источников конфликтуют; ни одна сторона не выбрана",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "2/7",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 2,
+          "first": 0,
+          "end": 1,
+          "home": 0,
+          "exactAfterArrow": "23 дек.: 410 min · источники: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-sleep-1440-dark-en.png",
+      "scenario": "provenance",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [
+          [
+            "Dec 20",
+            "Sleep civil date unavailable: unknown source timezone",
+            "watch-a, watch-b"
+          ],
+          [
+            "Dec 21",
+            "No data",
+            "—"
+          ],
+          [
+            "Dec 22",
+            "No data",
+            "—"
+          ],
+          [
+            "Dec 23",
+            "410",
+            "watch-a"
+          ],
+          [
+            "Dec 24",
+            "No data",
+            "—"
+          ],
+          [
+            "Dec 25",
+            "450",
+            "watch-a"
+          ],
+          [
+            "Dec 26",
+            "Overlapping source sessions conflict",
+            "watch-a, watch-b"
+          ]
+        ],
+        "sleepPointLabels": [
+          "Dec 23: 410 min · sources: watch-a",
+          "Dec 25: 450 min · sources: watch-a"
+        ],
+        "sleepRecap": "Range2026-12-20 – 2026-12-26Latest bedtimeNo dataLatest wake timeNo dataSource UTC offsetsNo dataNights with data2/7 · 3 multi-session days aggregated · 1 conflicting days · 2 unknown timezoneAwake duration coverageAbsentComparison noteBars compare recorded civil-date totals in the selected range; only non-overlapping sessions on one date are aggregated from valid durations, exact/revised duplicates are not double-counted, overlapping source coverage is explicit conflict, missing or invalid portions are not zero, and no target or health judgment is applied.Measurement provenanceConflicting overlapping sources: watch-a, watch-bSourceGoogle Health API · synced 8 min ago",
+        "sleepEmptyText": "UnavailableOverlapping sessions from multiple sources conflict; no side is preferred",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "2/7",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 2,
+          "first": 0,
+          "end": 1,
+          "home": 0,
+          "exactAfterArrow": "Dec 23: 410 min · sources: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-sleep-1440-dark-ru.png",
+      "scenario": "provenance",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [
+          [
+            "20 дек.",
+            "Календарная дата сна недоступна: неизвестный часовой пояс источника",
+            "watch-a, watch-b"
+          ],
+          [
+            "21 дек.",
+            "Нет данных",
+            "—"
+          ],
+          [
+            "22 дек.",
+            "Нет данных",
+            "—"
+          ],
+          [
+            "23 дек.",
+            "410",
+            "watch-a"
+          ],
+          [
+            "24 дек.",
+            "Нет данных",
+            "—"
+          ],
+          [
+            "25 дек.",
+            "450",
+            "watch-a"
+          ],
+          [
+            "26 дек.",
+            "Пересекающиеся сессии источников конфликтуют",
+            "watch-a, watch-b"
+          ]
+        ],
+        "sleepPointLabels": [
+          "23 дек.: 410 min · источники: watch-a",
+          "25 дек.: 450 min · источники: watch-a"
+        ],
+        "sleepRecap": "Диапазон2026-12-20 – 2026-12-26Последний отбойНет данныхПоследний подъёмНет данныхUTC-смещения источникаНет данныхНочи с данными2/7 · 3 дней с несколькими сессиями агрегировано · 1 конфликтующих дней · 2 неизвестный часовой поясПокрытие длительности бодрствованияОтсутствуетПримечание к сравнениюСравниваются записанные итоги по календарным датам в выбранном диапазоне; агрегируются только непересекающиеся сессии одной даты с корректными длительностями, точные и обновлённые дубликаты не суммируются повторно, пересечения источников являются явным конфликтом, отсутствующие или ошибочные части не становятся нулём, цели и оценки здоровья не применяются.Принадлежность измеренийКонфликтующие пересекающиеся источники: watch-a, watch-bИсточникGoogle Health API · синхронизировано 8 мин назад",
+        "sleepEmptyText": "НедоступноПересекающиеся сессии из разных источников конфликтуют; ни одна сторона не выбрана",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "2/7",
+        "healthRows": [],
+        "healthPointLabels": [],
+        "healthCoverage": "",
+        "healthChartAria": "",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 2,
+          "first": 0,
+          "end": 1,
+          "home": 0,
+          "exactAfterArrow": "23 дек.: 410 min · источники: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-health-390-light-en.png",
+      "scenario": "provenance",
+      "width": 390,
+      "theme": "light",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [
+          [
+            "Dec 20",
+            "61",
+            "watch-a"
+          ],
+          [
+            "Dec 21",
+            "64",
+            "watch-a"
+          ],
+          [
+            "Dec 22",
+            "63",
+            "watch-a, watch-b"
+          ],
+          [
+            "Dec 23",
+            "0",
+            "watch-a"
+          ],
+          [
+            "Dec 24",
+            "Invalid source provenance",
+            "—"
+          ],
+          [
+            "Dec 25",
+            "No data",
+            "—"
+          ],
+          [
+            "Dec 26",
+            "Conflicting source rows",
+            "watch-a, watch-b"
+          ]
+        ],
+        "healthPointLabels": [
+          "Dec 20: 61 bpm · sources: watch-a",
+          "Dec 21: 64 bpm · sources: watch-a",
+          "Dec 22: 63 bpm · sources: watch-a, watch-b",
+          "Dec 23: 0 bpm · sources: watch-a"
+        ],
+        "healthCoverage": "MetricResting heart rateLatest value0 bpmLatest dateDec 23Coverage4/7 measured · 1 missing · 1 invalid rows · 2 duplicate rows · 2 conflicting rowsStatusMetric request completedInterpretationMeasurement series only; the dashboard does not score or diagnose health.",
+        "healthChartAria": "4 measurements, 1 missing, 2 unavailable, unit bpm. Use arrow keys, Home and End to inspect exact values.",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "Dec 20: 61 bpm · sources: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-health-390-light-ru.png",
+      "scenario": "provenance",
+      "width": 390,
+      "theme": "light",
+      "lang": "ru",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [
+          [
+            "20 дек.",
+            "61",
+            "watch-a"
+          ],
+          [
+            "21 дек.",
+            "64",
+            "watch-a"
+          ],
+          [
+            "22 дек.",
+            "63",
+            "watch-a, watch-b"
+          ],
+          [
+            "23 дек.",
+            "0",
+            "watch-a"
+          ],
+          [
+            "24 дек.",
+            "Ошибочная принадлежность источнику",
+            "—"
+          ],
+          [
+            "25 дек.",
+            "Нет данных",
+            "—"
+          ],
+          [
+            "26 дек.",
+            "Конфликтующие строки источника",
+            "watch-a, watch-b"
+          ]
+        ],
+        "healthPointLabels": [
+          "20 дек.: 61 bpm · источники: watch-a",
+          "21 дек.: 64 bpm · источники: watch-a",
+          "22 дек.: 63 bpm · источники: watch-a, watch-b",
+          "23 дек.: 0 bpm · источники: watch-a"
+        ],
+        "healthCoverage": "ПоказательПульс покояПоследнее значение0 bpmПоследняя дата23 дек.Покрытие4/7 измерено · 1 отсутствует · 1 ошибочных строк · 2 повторных строк · 2 конфликтующих строкСтатусЗапрос показателя выполненИнтерпретацияТолько серия измерений; дашборд не оценивает и не диагностирует здоровье.",
+        "healthChartAria": "4 измерения, отсутствует: 1, недоступно: 2, единица bpm. Используйте стрелки, Home и End для просмотра точных значений.",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "20 дек.: 61 bpm · источники: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-health-390-dark-en.png",
+      "scenario": "provenance",
+      "width": 390,
+      "theme": "dark",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [
+          [
+            "Dec 20",
+            "61",
+            "watch-a"
+          ],
+          [
+            "Dec 21",
+            "64",
+            "watch-a"
+          ],
+          [
+            "Dec 22",
+            "63",
+            "watch-a, watch-b"
+          ],
+          [
+            "Dec 23",
+            "0",
+            "watch-a"
+          ],
+          [
+            "Dec 24",
+            "Invalid source provenance",
+            "—"
+          ],
+          [
+            "Dec 25",
+            "No data",
+            "—"
+          ],
+          [
+            "Dec 26",
+            "Conflicting source rows",
+            "watch-a, watch-b"
+          ]
+        ],
+        "healthPointLabels": [
+          "Dec 20: 61 bpm · sources: watch-a",
+          "Dec 21: 64 bpm · sources: watch-a",
+          "Dec 22: 63 bpm · sources: watch-a, watch-b",
+          "Dec 23: 0 bpm · sources: watch-a"
+        ],
+        "healthCoverage": "MetricResting heart rateLatest value0 bpmLatest dateDec 23Coverage4/7 measured · 1 missing · 1 invalid rows · 2 duplicate rows · 2 conflicting rowsStatusMetric request completedInterpretationMeasurement series only; the dashboard does not score or diagnose health.",
+        "healthChartAria": "4 measurements, 1 missing, 2 unavailable, unit bpm. Use arrow keys, Home and End to inspect exact values.",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "Dec 20: 61 bpm · sources: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-health-390-dark-ru.png",
+      "scenario": "provenance",
+      "width": 390,
+      "theme": "dark",
+      "lang": "ru",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [
+          [
+            "20 дек.",
+            "61",
+            "watch-a"
+          ],
+          [
+            "21 дек.",
+            "64",
+            "watch-a"
+          ],
+          [
+            "22 дек.",
+            "63",
+            "watch-a, watch-b"
+          ],
+          [
+            "23 дек.",
+            "0",
+            "watch-a"
+          ],
+          [
+            "24 дек.",
+            "Ошибочная принадлежность источнику",
+            "—"
+          ],
+          [
+            "25 дек.",
+            "Нет данных",
+            "—"
+          ],
+          [
+            "26 дек.",
+            "Конфликтующие строки источника",
+            "watch-a, watch-b"
+          ]
+        ],
+        "healthPointLabels": [
+          "20 дек.: 61 bpm · источники: watch-a",
+          "21 дек.: 64 bpm · источники: watch-a",
+          "22 дек.: 63 bpm · источники: watch-a, watch-b",
+          "23 дек.: 0 bpm · источники: watch-a"
+        ],
+        "healthCoverage": "ПоказательПульс покояПоследнее значение0 bpmПоследняя дата23 дек.Покрытие4/7 измерено · 1 отсутствует · 1 ошибочных строк · 2 повторных строк · 2 конфликтующих строкСтатусЗапрос показателя выполненИнтерпретацияТолько серия измерений; дашборд не оценивает и не диагностирует здоровье.",
+        "healthChartAria": "4 измерения, отсутствует: 1, недоступно: 2, единица bpm. Используйте стрелки, Home и End для просмотра точных значений.",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "20 дек.: 61 bpm · источники: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-health-1440-light-en.png",
+      "scenario": "provenance",
+      "width": 1440,
+      "theme": "light",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [
+          [
+            "Dec 20",
+            "61",
+            "watch-a"
+          ],
+          [
+            "Dec 21",
+            "64",
+            "watch-a"
+          ],
+          [
+            "Dec 22",
+            "63",
+            "watch-a, watch-b"
+          ],
+          [
+            "Dec 23",
+            "0",
+            "watch-a"
+          ],
+          [
+            "Dec 24",
+            "Invalid source provenance",
+            "—"
+          ],
+          [
+            "Dec 25",
+            "No data",
+            "—"
+          ],
+          [
+            "Dec 26",
+            "Conflicting source rows",
+            "watch-a, watch-b"
+          ]
+        ],
+        "healthPointLabels": [
+          "Dec 20: 61 bpm · sources: watch-a",
+          "Dec 21: 64 bpm · sources: watch-a",
+          "Dec 22: 63 bpm · sources: watch-a, watch-b",
+          "Dec 23: 0 bpm · sources: watch-a"
+        ],
+        "healthCoverage": "MetricResting heart rateLatest value0 bpmLatest dateDec 23Coverage4/7 measured · 1 missing · 1 invalid rows · 2 duplicate rows · 2 conflicting rowsStatusMetric request completedInterpretationMeasurement series only; the dashboard does not score or diagnose health.",
+        "healthChartAria": "4 measurements, 1 missing, 2 unavailable, unit bpm. Use arrow keys, Home and End to inspect exact values.",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "Dec 20: 61 bpm · sources: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-health-1440-light-ru.png",
+      "scenario": "provenance",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [
+          [
+            "20 дек.",
+            "61",
+            "watch-a"
+          ],
+          [
+            "21 дек.",
+            "64",
+            "watch-a"
+          ],
+          [
+            "22 дек.",
+            "63",
+            "watch-a, watch-b"
+          ],
+          [
+            "23 дек.",
+            "0",
+            "watch-a"
+          ],
+          [
+            "24 дек.",
+            "Ошибочная принадлежность источнику",
+            "—"
+          ],
+          [
+            "25 дек.",
+            "Нет данных",
+            "—"
+          ],
+          [
+            "26 дек.",
+            "Конфликтующие строки источника",
+            "watch-a, watch-b"
+          ]
+        ],
+        "healthPointLabels": [
+          "20 дек.: 61 bpm · источники: watch-a",
+          "21 дек.: 64 bpm · источники: watch-a",
+          "22 дек.: 63 bpm · источники: watch-a, watch-b",
+          "23 дек.: 0 bpm · источники: watch-a"
+        ],
+        "healthCoverage": "ПоказательПульс покояПоследнее значение0 bpmПоследняя дата23 дек.Покрытие4/7 измерено · 1 отсутствует · 1 ошибочных строк · 2 повторных строк · 2 конфликтующих строкСтатусЗапрос показателя выполненИнтерпретацияТолько серия измерений; дашборд не оценивает и не диагностирует здоровье.",
+        "healthChartAria": "4 измерения, отсутствует: 1, недоступно: 2, единица bpm. Используйте стрелки, Home и End для просмотра точных значений.",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "20 дек.: 61 bpm · источники: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-health-1440-dark-en.png",
+      "scenario": "provenance",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "en",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [
+          [
+            "Dec 20",
+            "61",
+            "watch-a"
+          ],
+          [
+            "Dec 21",
+            "64",
+            "watch-a"
+          ],
+          [
+            "Dec 22",
+            "63",
+            "watch-a, watch-b"
+          ],
+          [
+            "Dec 23",
+            "0",
+            "watch-a"
+          ],
+          [
+            "Dec 24",
+            "Invalid source provenance",
+            "—"
+          ],
+          [
+            "Dec 25",
+            "No data",
+            "—"
+          ],
+          [
+            "Dec 26",
+            "Conflicting source rows",
+            "watch-a, watch-b"
+          ]
+        ],
+        "healthPointLabels": [
+          "Dec 20: 61 bpm · sources: watch-a",
+          "Dec 21: 64 bpm · sources: watch-a",
+          "Dec 22: 63 bpm · sources: watch-a, watch-b",
+          "Dec 23: 0 bpm · sources: watch-a"
+        ],
+        "healthCoverage": "MetricResting heart rateLatest value0 bpmLatest dateDec 23Coverage4/7 measured · 1 missing · 1 invalid rows · 2 duplicate rows · 2 conflicting rowsStatusMetric request completedInterpretationMeasurement series only; the dashboard does not score or diagnose health.",
+        "healthChartAria": "4 measurements, 1 missing, 2 unavailable, unit bpm. Use arrow keys, Home and End to inspect exact values.",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "Dec 20: 61 bpm · sources: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    },
+    {
+      "file": "provenance-health-1440-dark-ru.png",
+      "scenario": "provenance",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "uxAudit": null,
+      "normAudit": null,
+      "resilienceAudit": null,
+      "provenanceAudit": {
+        "todayRecap": "",
+        "todayPointLabels": [],
+        "fitnessStepRows": [],
+        "fitnessPointLabels": [],
+        "fitnessCount": "",
+        "fitnessDuration": "",
+        "workoutText": "",
+        "fitnessRecap": "",
+        "sleepRows": [],
+        "sleepPointLabels": [],
+        "sleepRecap": "",
+        "sleepEmptyText": "",
+        "hypnogramSegmentCount": 0,
+        "sleepNights": "",
+        "healthRows": [
+          [
+            "20 дек.",
+            "61",
+            "watch-a"
+          ],
+          [
+            "21 дек.",
+            "64",
+            "watch-a"
+          ],
+          [
+            "22 дек.",
+            "63",
+            "watch-a, watch-b"
+          ],
+          [
+            "23 дек.",
+            "0",
+            "watch-a"
+          ],
+          [
+            "24 дек.",
+            "Ошибочная принадлежность источнику",
+            "—"
+          ],
+          [
+            "25 дек.",
+            "Нет данных",
+            "—"
+          ],
+          [
+            "26 дек.",
+            "Конфликтующие строки источника",
+            "watch-a, watch-b"
+          ]
+        ],
+        "healthPointLabels": [
+          "20 дек.: 61 bpm · источники: watch-a",
+          "21 дек.: 64 bpm · источники: watch-a",
+          "22 дек.: 63 bpm · источники: watch-a, watch-b",
+          "23 дек.: 0 bpm · источники: watch-a"
+        ],
+        "healthCoverage": "ПоказательПульс покояПоследнее значение0 bpmПоследняя дата23 дек.Покрытие4/7 измерено · 1 отсутствует · 1 ошибочных строк · 2 повторных строк · 2 конфликтующих строкСтатусЗапрос показателя выполненИнтерпретацияТолько серия измерений; дашборд не оценивает и не диагностирует здоровье.",
+        "healthChartAria": "4 измерения, отсутствует: 1, недоступно: 2, единица bpm. Используйте стрелки, Home и End для просмотра точных значений.",
+        "keyboard": {
+          "hostTabIndex": "0",
+          "pointTabIndexes": [
+            "-1"
+          ],
+          "pointCount": 4,
+          "first": 0,
+          "end": 3,
+          "home": 0,
+          "exactAfterArrow": "20 дек.: 61 bpm · источники: watch-a",
+          "dateBefore": "2026-12-26",
+          "dateAfter": "2026-12-26"
+        }
+      },
+      "axeViolations": [],
+      "failures": []
+    }
+  ]
+}

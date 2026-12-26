@@ -28,7 +28,7 @@ import {
   updateSyncStatus,
   type ExerciseHistorySession,
 } from './core';
-import { exerciseDurationAggregate, normalizeCivilSeries } from './measurement-correctness';
+import { dedupeProvenanceRecords, exerciseDurationAggregate, normalizeCivilSeries, provenanceOfRecord, sourceLabelsForRecord } from './measurement-correctness';
 
 type SummaryResult = Awaited<ReturnType<typeof summary>>;
 type HistoryResult = Awaited<ReturnType<typeof history>>;
@@ -89,6 +89,7 @@ function workoutRows(sessions: ExerciseHistorySession[]): string {
       distanceKm === null ? null : `${numberText(distanceKm, 2)} km`,
       calories === null ? null : `${numberText(calories)} ${uiText('kcal estimated', 'ккал оценка')}`,
       steps === null ? null : `${numberText(steps)} ${uiText('steps', 'шагов')}`,
+      sourceLabelsForRecord(session).length ? `${uiText('source', 'источник')}: ${sourceLabelsForRecord(session).join(', ')}` : null,
     ].filter(Boolean).join(' · ');
     return `<article class="workout-item"><div class="workout-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="4.5" r="2"/><path d="m5 20 4-6 3 2 3-5 4 2M10 8l4 2 3-3"/></svg></div><div><h3>${escapeHtml(session.name ?? session.type ?? uiText('Workout', 'Тренировка'))}</h3><p>${escapeHtml(timeText(session.start))}–${escapeHtml(timeText(session.end))} · ${escapeHtml(dateText(session.date))}</p><p class="workout-facts">${escapeHtml(facts || uiText('Duration and metrics unavailable', 'Длительность и метрики недоступны'))}</p></div></article>`;
   }).join('');
@@ -125,12 +126,18 @@ export function initFitnessPage(): void {
     const stepsFailed = state.stepError !== null;
     const summaryFailed = state.summaryError !== null;
     const rawSessions = !exerciseFailed && Array.isArray(state.exerciseHistory?.sessions) ? state.exerciseHistory.sessions as ExerciseHistorySession[] : [];
+    const provenanceDedupe = dedupeProvenanceRecords(rawSessions);
+    const unresolvedRecordIds = new Set(provenanceDedupe.unresolvedRecordIds);
+    const canonicalSessions = (provenanceDedupe.records as ExerciseHistorySession[]).filter((session) => {
+      const provenance = provenanceOfRecord(session);
+      return !provenance.malformed && !(provenance.recordId && unresolvedRecordIds.has(provenance.recordId));
+    });
     const sessionTime = (session: ExerciseHistorySession): number => parseQualifiedInstant(session.start) ?? parseQualifiedInstant(session.end) ?? 0;
-    const sessions = rawSessions
+    const sessions = canonicalSessions
       .filter((session) => typeof session === 'object' && session !== null)
       .slice()
       .sort((a, b) => sessionTime(b) - sessionTime(a));
-    const durationAggregate = exerciseDurationAggregate(exerciseFailed ? [] : state.exerciseHistory?.sessions);
+    const durationAggregate = exerciseDurationAggregate(exerciseFailed ? [] : provenanceDedupe.records);
     const durationMinutes = durationAggregate.minutes;
     const hasDistance = sessions.some((session) => parseNumber(session.metrics?.distanceMillimeters) !== null);
     const hasCalories = sessions.some((session) => parseNumber(session.metrics?.caloriesKcal) !== null);
@@ -159,9 +166,12 @@ export function initFitnessPage(): void {
         ? uiText('Step history request failed', 'Запрос истории шагов не удался')
         : point.conflict
           ? uiText('Conflicting source rows', 'Конфликтующие строки источника')
-          : point.unavailableReason === 'invalid'
-            ? uiText('Invalid source rows', 'Ошибочные строки источника')
-            : undefined,
+          : point.unavailableReason === 'invalid-provenance'
+            ? uiText('Invalid source provenance', 'Ошибочная принадлежность источнику')
+            : point.unavailableReason === 'invalid'
+              ? uiText('Invalid source rows', 'Ошибочные строки источника')
+              : undefined,
+      source: point.sources?.join(', '),
     })), {
       unit: uiText('steps', 'шагов'),
       color: 'var(--fitness-ink)',
@@ -178,7 +188,8 @@ export function initFitnessPage(): void {
       ? exerciseHistoryFailedText()
       : sessions.length === 0
         ? uiText('Recorded exercise list: zero entries', 'Записанный список тренировок: 0 записей')
-        : `${durationAggregate.measuredCount}/${durationAggregate.totalCount} ${uiText('measured', 'измерено')}${durationAggregate.missingCount ? ` · ${durationAggregate.missingCount} ${uiText('missing', 'отсутствует')}` : ''}${durationAggregate.invalidCount ? ` · ${durationAggregate.invalidCount} ${uiText('invalid', 'ошибочно')}` : ''}`;
+        : `${durationAggregate.measuredCount}/${durationAggregate.totalCount} ${uiText('measured', 'измерено')}${durationAggregate.missingCount ? ` · ${durationAggregate.missingCount} ${uiText('missing', 'отсутствует')}` : ''}${durationAggregate.invalidCount ? ` · ${durationAggregate.invalidCount} ${uiText('invalid', 'ошибочно')}` : ''}${durationAggregate.revisedRecords ? ` · ${durationAggregate.revisedRecords} ${uiText('superseded revisions excluded', 'устаревших версий исключено')}` : ''}`;
+    const measurementSources = [...new Set(sessions.flatMap((session) => sourceLabelsForRecord(session)))];
     renderSummaryList('fitness-recap', [
       [uiText('Range', 'Диапазон'), `${state.exerciseHistory?.startDate ?? state.stepHistory?.startDate ?? '—'} – ${state.exerciseHistory?.endDate ?? state.stepHistory?.endDate ?? state.endDate}`],
       [uiText('Workout history', 'История тренировок'), exerciseFailed ? exerciseHistoryFailedText() : uiText('request completed', 'запрос выполнен')],
@@ -189,6 +200,7 @@ export function initFitnessPage(): void {
       [uiText('Distance', 'Дистанция'), exerciseFailed ? unavailableValueText() : hasDistance ? `${numberText(distanceKm, 2)} km` : uiText('No data', 'Нет данных')],
       [uiText('Energy', 'Энергия'), exerciseFailed ? unavailableValueText() : hasCalories ? `${numberText(calories)} ${uiText('kcal estimated', 'ккал оценка')}` : uiText('No data', 'Нет данных')],
       [uiText('Device sync', 'Синхронизация устройства'), state.devicesError ? deviceRequestFailedText() : state.deviceList.length ? uiText('request completed', 'запрос выполнен') : uiText('No paired devices returned', 'Подключённые устройства не возвращены')],
+      [uiText('Measurement provenance', 'Принадлежность измерений'), measurementSources.length ? measurementSources.join(', ') : uiText('unattributed or unavailable', 'не указана или недоступна')],
       [uiText('Source', 'Источник'), state.source],
     ]);
   };

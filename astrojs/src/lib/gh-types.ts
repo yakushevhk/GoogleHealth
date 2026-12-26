@@ -289,6 +289,8 @@ export interface ExerciseSession {
 
 export interface DaySummary {
   date: string;
+  /** Exact per-metric source/revision metadata when returned by the upstream point. */
+  provenance?: Record<string, unknown>;
   steps?: { countSum?: string };
   heart_rate?: {
     beatsPerMinuteAvg?: number;
