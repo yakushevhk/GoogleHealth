@@ -76,6 +76,38 @@ describe('browser fetch resilience', () => {
     expect(calls).toBe(before + 1);
   });
 
+  it('does not cache malformed history payloads, so a fresh retry can succeed', async () => {
+    let calls = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      calls += 1;
+      return calls === 1
+        ? jsonResponse({})
+        : jsonResponse({ type: 'steps', days: 7, startDate: '2025-12-28', endDate: '2026-01-03', points: [{ date: '2026-01-03', sum: 0 }] });
+    }));
+    await expect(history('steps', 7, '2026-01-03')).rejects.toThrow('Invalid structured history response');
+    await expect(history('steps', 7, '2026-01-03')).resolves.toMatchObject({ points: [{ date: '2026-01-03', sum: 0 }] });
+    expect(calls).toBe(2);
+  });
+
+  it('evicts a previously cached invalid object when a validated wrapper reads it', async () => {
+    let calls = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      calls += 1;
+      return calls === 1
+        ? jsonResponse({})
+        : jsonResponse({ type: 'steps', days: 7, startDate: '2025-12-29', endDate: '2026-01-04', points: [{ date: '2026-01-04', sum: 0 }] });
+    }));
+    const url = '/api/history?type=steps&days=7&date=2026-01-04';
+    await expect(fetchJson(url)).resolves.toEqual({});
+    await expect(history('steps', 7, '2026-01-04')).resolves.toMatchObject({ points: [{ date: '2026-01-04', sum: 0 }] });
+    expect(calls).toBe(2);
+  });
+
+  it('rejects a summary whose civil date does not match the selected day', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ date: '2026-01-01', steps: { countSum: '999999' } })));
+    await expect(summary('2026-01-02')).rejects.toThrow('does not match selected date');
+  });
+
   it('fails malformed wrapper shapes instead of converting them to successful empty states', async () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);

@@ -48,6 +48,8 @@ function pruneGetCache(now = Date.now()): void {
 export interface FetchOpts {
   /** Disable memoization for this call (skip cache + single-flight). Default false. */
   bypassCache?: boolean;
+  /** Return an error message when the parsed body does not satisfy the caller's contract. */
+  validate?: (body: unknown) => string | null;
 }
 
 const LOCAL_API_PATHS = new Set([
@@ -80,14 +82,29 @@ export async function fetchJson<T>(url: string, opts: FetchOpts = {}): Promise<T
   if (!opts.bypassCache) {
     const now = Date.now();
     const hit = getCache.get(url);
-    if (hit && now < hit.expires) return hit.value as T;
-    if (hit) getCache.delete(url);
+    if (hit && now < hit.expires) {
+      const validationError = opts.validate?.(hit.value);
+      if (!validationError) return hit.value as T;
+      getCache.delete(url);
+    } else if (hit) {
+      getCache.delete(url);
+    }
     pruneGetCache(now);
 
     const pending = inflight.get(url);
-    if (pending) return pending as Promise<T>;
+    if (pending) {
+      if (!opts.validate) return pending as Promise<T>;
+      return (pending as Promise<T>).then((value) => {
+        const validationError = opts.validate?.(value);
+        if (validationError) {
+          getCache.delete(url);
+          throw new Error(validationError);
+        }
+        return value;
+      });
+    }
 
-    const promise: Promise<T> = doFetch<T>(url).then(
+    const promise: Promise<T> = doFetch<T>(url, opts).then(
       (value: T) => {
         getCache.set(url, { value, expires: Date.now() + GET_CACHE_TTL_MS });
         pruneGetCache();
@@ -103,11 +120,11 @@ export async function fetchJson<T>(url: string, opts: FetchOpts = {}): Promise<T
     inflight.set(url, promise);
     return promise;
   }
-  return doFetch(url);
+  return doFetch(url, opts);
 }
 
 /** One real request with the 60s timeout. */
-async function doFetch<T>(url: string): Promise<T> {
+async function doFetch<T>(url: string, opts: FetchOpts = {}): Promise<T> {
   // 60 s: cold load makes ~60 requests to Google through the pool,
   // late ones wait in queue; server retries itself, but can't wait forever
   const ctrl = new AbortController();
@@ -122,6 +139,8 @@ async function doFetch<T>(url: string): Promise<T> {
     }
     if (!resp.ok) throw new Error(body?.error ?? `HTTP ${resp.status}`);
     if (body === null || typeof body !== 'object') throw new Error('Invalid structured response');
+    const validationError = opts.validate?.(body);
+    if (validationError) throw new Error(validationError);
     return body;
   } finally {
     clearTimeout(timer);

@@ -39,15 +39,14 @@
         "fitnessRecap": "",
         "sleepRecap": "",
         "sleepNights": "",
-        "hypnogramSegmentCount": 4,
+        "hypnogramSegmentCount": 3,
         "hypnogramHostTabIndex": "",
         "hypnogramSegmentTabIndexes": [
           "-1",
           "-1",
-          "-1",
           "-1"
         ],
-        "hypnogramText": "Awake REM Light Deep 10:04 PM 1:41 AM 5:19 AM",
+        "hypnogramText": "Awake REM Light Deep 11:10 PM 3:11 AM 7:12 AM",
         "hypnogramKeyboard": {}
       },
       "resilienceAudit": null,
@@ -91,15 +90,14 @@
         "fitnessRecap": "",
         "sleepRecap": "",
         "sleepNights": "",
-        "hypnogramSegmentCount": 4,
+        "hypnogramSegmentCount": 3,
         "hypnogramHostTabIndex": "",
         "hypnogramSegmentTabIndexes": [
           "-1",
           "-1",
-          "-1",
           "-1"
         ],
-        "hypnogramText": "Awake REM Light Deep 10:04 PM 1:41 AM 5:19 AM",
+        "hypnogramText": "Awake REM Light Deep 11:10 PM 3:11 AM 7:12 AM",
         "hypnogramKeyboard": {}
       },
       "resilienceAudit": null,
@@ -143,15 +141,14 @@
         "fitnessRecap": "",
         "sleepRecap": "",
         "sleepNights": "",
-        "hypnogramSegmentCount": 4,
+        "hypnogramSegmentCount": 3,
         "hypnogramHostTabIndex": "",
         "hypnogramSegmentTabIndexes": [
           "-1",
           "-1",
-          "-1",
           "-1"
         ],
-        "hypnogramText": "Awake REM Light Deep 10:04 PM 1:41 AM 5:19 AM",
+        "hypnogramText": "Awake REM Light Deep 11:10 PM 3:11 AM 7:12 AM",
         "hypnogramKeyboard": {}
       },
       "resilienceAudit": null,
@@ -195,15 +192,14 @@
         "fitnessRecap": "",
         "sleepRecap": "",
         "sleepNights": "",
-        "hypnogramSegmentCount": 4,
+        "hypnogramSegmentCount": 3,
         "hypnogramHostTabIndex": "",
         "hypnogramSegmentTabIndexes": [
           "-1",
           "-1",
-          "-1",
           "-1"
         ],
-        "hypnogramText": "Awake REM Light Deep 10:04 PM 1:41 AM 5:19 AM",
+        "hypnogramText": "Awake REM Light Deep 11:10 PM 3:11 AM 7:12 AM",
         "hypnogramKeyboard": {}
       },
       "resilienceAudit": null,
@@ -235,13 +231,13 @@
           "pathSegments": 3,
           "viewBoxWidth": 0,
           "tableRows": [
-            "Dec 191,000",
-            "Dec 20Invalid source rows",
-            "Dec 21No data",
-            "Dec 221,411",
-            "Dec 23No data",
+            "Dec 201,000",
+            "Dec 21Invalid source rows",
+            "Dec 22No data",
+            "Dec 231,411",
             "Dec 24No data",
-            "Dec 251,822"
+            "Dec 25No data",
+            "Dec 261,822"
           ]
         },
         "sleep": {
@@ -252,7 +248,7 @@
           "viewBoxWidth": 0,
           "tableRows": []
         },
-        "fitnessRecap": "Range2026-12-19 – 2026-12-25Workouts4 recordedDuration coverage2/5 measured · 1 missing · 2 invalidSelected-date steps10,579 stepsDistance28.74 kmEnergy1,006 kcal estimatedSourceGoogle Health API · synced 8 min ago",
+        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workouts4 recordedDuration coverage2/5 measured · 1 missing · 2 invalidSelected-date steps8,701 stepsDistance31.49 kmEnergy1,092 kcal estimatedSourceGoogle Health API · synced 8 min ago",
         "sleepRecap": "",
         "sleepNights": "",
         "hypnogramSegmentCount": 0,
@@ -289,13 +285,13 @@
           "pathSegments": 3,
           "viewBoxWidth": 0,
           "tableRows": [
-            "Dec 191,000",
-            "Dec 20Invalid source rows",
-            "Dec 21No data",
-            "Dec 221,411",
-            "Dec 23No data",
+            "Dec 201,000",
+            "Dec 21Invalid source rows",
+            "Dec 22No data",
+            "Dec 231,411",
             "Dec 24No data",
-            "Dec 251,822"
+            "Dec 25No data",
+            "Dec 261,822"
           ]
         },
         "sleep": {
@@ -306,7 +302,7 @@
           "viewBoxWidth": 0,
           "tableRows": []
         },
-        "fitnessRecap": "Range2026-12-19 – 2026-12-25Workouts4 recordedDuration coverage2/5 measured · 1 missing · 2 invalidSelected-date steps10,579 stepsDistance28.74 kmEnergy1,006 kcal estimatedSourceGoogle Health API · synced 8 min ago",
+        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workouts4 recordedDuration coverage2/5 measured · 1 missing · 2 invalidSelected-date steps8,701 stepsDistance31.49 kmEnergy1,092 kcal estimatedSourceGoogle Health API · synced 8 min ago",
         "sleepRecap": "",
         "sleepNights": "",
         "hypnogramSegmentCount": 0,
@@ -343,13 +339,13 @@
           "pathSegments": 3,
           "viewBoxWidth": 0,
           "tableRows": [
-            "Dec 191,000",
-            "Dec 20Invalid source rows",
-            "Dec 21No data",
-            "Dec 221,411",
-            "Dec 23No data",
+            "Dec 201,000",
+            "Dec 21Invalid source rows",
+            "Dec 22No data",
+            "Dec 231,411",
             "Dec 24No data",
-            "Dec 251,822"
+            "Dec 25No data",
+            "Dec 261,822"
           ]
         },
         "sleep": {
@@ -360,7 +356,7 @@
           "viewBoxWidth": 0,
           "tableRows": []
         },
-        "fitnessRecap": "Range2026-12-19 – 2026-12-25Workouts4 recordedDuration coverage2/5 measured · 1 missing · 2 invalidSelected-date steps10,579 stepsDistance28.74 kmEnergy1,006 kcal estimatedSourceGoogle Health API · synced 8 min ago",
+        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workouts4 recordedDuration coverage2/5 measured · 1 missing · 2 invalidSelected-date steps8,701 stepsDistance31.49 kmEnergy1,092 kcal estimatedSourceGoogle Health API · synced 8 min ago",
         "sleepRecap": "",
         "sleepNights": "",
         "hypnogramSegmentCount": 0,
@@ -397,13 +393,13 @@
           "pathSegments": 3,
           "viewBoxWidth": 0,
           "tableRows": [
-            "Dec 191,000",
-            "Dec 20Invalid source rows",
-            "Dec 21No data",
-            "Dec 221,411",
-            "Dec 23No data",
+            "Dec 201,000",
+            "Dec 21Invalid source rows",
+            "Dec 22No data",
+            "Dec 231,411",
             "Dec 24No data",
-            "Dec 251,822"
+            "Dec 25No data",
+            "Dec 261,822"
           ]
         },
         "sleep": {
@@ -414,7 +410,7 @@
           "viewBoxWidth": 0,
           "tableRows": []
         },
-        "fitnessRecap": "Range2026-12-19 – 2026-12-25Workouts4 recordedDuration coverage2/5 measured · 1 missing · 2 invalidSelected-date steps10,579 stepsDistance28.74 kmEnergy1,006 kcal estimatedSourceGoogle Health API · synced 8 min ago",
+        "fitnessRecap": "Range2026-12-20 – 2026-12-26Workouts4 recordedDuration coverage2/5 measured · 1 missing · 2 invalidSelected-date steps8,701 stepsDistance31.49 kmEnergy1,092 kcal estimatedSourceGoogle Health API · synced 8 min ago",
         "sleepRecap": "",
         "sleepNights": "",
         "hypnogramSegmentCount": 0,
@@ -459,17 +455,17 @@
           "pathSegments": 3,
           "viewBoxWidth": 0,
           "tableRows": [
-            "Dec 19555 · partial coverage",
-            "Dec 20Invalid sleep duration rows",
-            "Dec 21No data",
-            "Dec 22432",
-            "Dec 23No data",
+            "Dec 20505 · partial coverage",
+            "Dec 21Invalid sleep duration rows",
+            "Dec 22No data",
+            "Dec 23461",
             "Dec 24No data",
-            "Dec 25404"
+            "Dec 25No data",
+            "Dec 26458"
           ]
         },
         "fitnessRecap": "",
-        "sleepRecap": "Range2026-12-19 – 2026-12-25Latest bedtime10:04 PMLatest wake time5:19 AMSource UTC offsetsPT0S / PT0SNights with data3/7 · 1 multi-session days aggregated · 1 partial · 2 invalidAwake duration coverageExplicit recorded durationComparison noteBars compare recorded civil-date totals in the selected range; multiple sessions on one date are aggregated from valid durations only, missing or invalid portions are not zero, and no target or health judgment is applied.SourceGoogle Health API · synced 8 min ago",
+        "sleepRecap": "Range2026-12-20 – 2026-12-26Latest bedtime11:10 PMLatest wake time7:12 AMSource UTC offsetsPT0S / PT0SNights with data3/7 · 1 multi-session days aggregated · 1 partial · 2 invalidAwake duration coverageExplicit recorded durationComparison noteBars compare recorded civil-date totals in the selected range; multiple sessions on one date are aggregated from valid durations only, missing or invalid portions are not zero, and no target or health judgment is applied.SourceGoogle Health API · synced 8 min ago",
         "sleepNights": "3/7",
         "hypnogramSegmentCount": 6,
         "hypnogramHostTabIndex": "0",
@@ -481,11 +477,11 @@
           "-1",
           "-1"
         ],
-        "hypnogramText": "Awake Out of bed REM Light Deep Unknown 10:04 PM 1:41 AM 5:19 AM",
+        "hypnogramText": "Awake Out of bed REM Light Deep Unknown 11:10 PM 3:11 AM 7:12 AM",
         "hypnogramKeyboard": {
           "first": 0,
-          "firstExact": "Light · 10:04 PM–10:19 PM · 15 min",
-          "directEventExact": "Light · 10:04 PM–10:19 PM · 15 min",
+          "firstExact": "Light · 11:10 PM–11:25 PM · 15 min",
+          "directEventExact": "Light · 11:10 PM–11:25 PM · 15 min",
           "end": 5,
           "home": 0,
           "activeIsSegment": true
@@ -528,17 +524,17 @@
           "pathSegments": 3,
           "viewBoxWidth": 0,
           "tableRows": [
-            "Dec 19555 · partial coverage",
-            "Dec 20Invalid sleep duration rows",
-            "Dec 21No data",
-            "Dec 22432",
-            "Dec 23No data",
+            "Dec 20505 · partial coverage",
+            "Dec 21Invalid sleep duration rows",
+            "Dec 22No data",
+            "Dec 23461",
             "Dec 24No data",
-            "Dec 25404"
+            "Dec 25No data",
+            "Dec 26458"
           ]
         },
         "fitnessRecap": "",
-        "sleepRecap": "Range2026-12-19 – 2026-12-25Latest bedtime10:04 PMLatest wake time5:19 AMSource UTC offsetsPT0S / PT0SNights with data3/7 · 1 multi-session days aggregated · 1 partial · 2 invalidAwake duration coverageExplicit recorded durationComparison noteBars compare recorded civil-date totals in the selected range; multiple sessions on one date are aggregated from valid durations only, missing or invalid portions are not zero, and no target or health judgment is applied.SourceGoogle Health API · synced 8 min ago",
+        "sleepRecap": "Range2026-12-20 – 2026-12-26Latest bedtime11:10 PMLatest wake time7:12 AMSource UTC offsetsPT0S / PT0SNights with data3/7 · 1 multi-session days aggregated · 1 partial · 2 invalidAwake duration coverageExplicit recorded durationComparison noteBars compare recorded civil-date totals in the selected range; multiple sessions on one date are aggregated from valid durations only, missing or invalid portions are not zero, and no target or health judgment is applied.SourceGoogle Health API · synced 8 min ago",
         "sleepNights": "3/7",
         "hypnogramSegmentCount": 6,
         "hypnogramHostTabIndex": "0",
@@ -550,11 +546,11 @@
           "-1",
           "-1"
         ],
-        "hypnogramText": "Awake Out of bed REM Light Deep Unknown 10:04 PM 1:41 AM 5:19 AM",
+        "hypnogramText": "Awake Out of bed REM Light Deep Unknown 11:10 PM 3:11 AM 7:12 AM",
         "hypnogramKeyboard": {
           "first": 0,
-          "firstExact": "Light · 10:04 PM–10:19 PM · 15 min",
-          "directEventExact": "Light · 10:04 PM–10:19 PM · 15 min",
+          "firstExact": "Light · 11:10 PM–11:25 PM · 15 min",
+          "directEventExact": "Light · 11:10 PM–11:25 PM · 15 min",
           "end": 5,
           "home": 0,
           "activeIsSegment": true
@@ -597,17 +593,17 @@
           "pathSegments": 3,
           "viewBoxWidth": 0,
           "tableRows": [
-            "Dec 19555 · partial coverage",
-            "Dec 20Invalid sleep duration rows",
-            "Dec 21No data",
-            "Dec 22432",
-            "Dec 23No data",
+            "Dec 20505 · partial coverage",
+            "Dec 21Invalid sleep duration rows",
+            "Dec 22No data",
+            "Dec 23461",
             "Dec 24No data",
-            "Dec 25404"
+            "Dec 25No data",
+            "Dec 26458"
           ]
         },
         "fitnessRecap": "",
-        "sleepRecap": "Range2026-12-19 – 2026-12-25Latest bedtime10:04 PMLatest wake time5:19 AMSource UTC offsetsPT0S / PT0SNights with data3/7 · 1 multi-session days aggregated · 1 partial · 2 invalidAwake duration coverageExplicit recorded durationComparison noteBars compare recorded civil-date totals in the selected range; multiple sessions on one date are aggregated from valid durations only, missing or invalid portions are not zero, and no target or health judgment is applied.SourceGoogle Health API · synced 8 min ago",
+        "sleepRecap": "Range2026-12-20 – 2026-12-26Latest bedtime11:10 PMLatest wake time7:12 AMSource UTC offsetsPT0S / PT0SNights with data3/7 · 1 multi-session days aggregated · 1 partial · 2 invalidAwake duration coverageExplicit recorded durationComparison noteBars compare recorded civil-date totals in the selected range; multiple sessions on one date are aggregated from valid durations only, missing or invalid portions are not zero, and no target or health judgment is applied.SourceGoogle Health API · synced 8 min ago",
         "sleepNights": "3/7",
         "hypnogramSegmentCount": 6,
         "hypnogramHostTabIndex": "0",
@@ -619,11 +615,11 @@
           "-1",
           "-1"
         ],
-        "hypnogramText": "Awake Out of bed REM Light Deep Unknown 10:04 PM 1:41 AM 5:19 AM",
+        "hypnogramText": "Awake Out of bed REM Light Deep Unknown 11:10 PM 3:11 AM 7:12 AM",
         "hypnogramKeyboard": {
           "first": 0,
-          "firstExact": "Light · 10:04 PM–10:19 PM · 15 min",
-          "directEventExact": "Light · 10:04 PM–10:19 PM · 15 min",
+          "firstExact": "Light · 11:10 PM–11:25 PM · 15 min",
+          "directEventExact": "Light · 11:10 PM–11:25 PM · 15 min",
           "end": 5,
           "home": 0,
           "activeIsSegment": true
@@ -666,17 +662,17 @@
           "pathSegments": 3,
           "viewBoxWidth": 0,
           "tableRows": [
-            "Dec 19555 · partial coverage",
-            "Dec 20Invalid sleep duration rows",
-            "Dec 21No data",
-            "Dec 22432",
-            "Dec 23No data",
+            "Dec 20505 · partial coverage",
+            "Dec 21Invalid sleep duration rows",
+            "Dec 22No data",
+            "Dec 23461",
             "Dec 24No data",
-            "Dec 25404"
+            "Dec 25No data",
+            "Dec 26458"
           ]
         },
         "fitnessRecap": "",
-        "sleepRecap": "Range2026-12-19 – 2026-12-25Latest bedtime10:04 PMLatest wake time5:19 AMSource UTC offsetsPT0S / PT0SNights with data3/7 · 1 multi-session days aggregated · 1 partial · 2 invalidAwake duration coverageExplicit recorded durationComparison noteBars compare recorded civil-date totals in the selected range; multiple sessions on one date are aggregated from valid durations only, missing or invalid portions are not zero, and no target or health judgment is applied.SourceGoogle Health API · synced 8 min ago",
+        "sleepRecap": "Range2026-12-20 – 2026-12-26Latest bedtime11:10 PMLatest wake time7:12 AMSource UTC offsetsPT0S / PT0SNights with data3/7 · 1 multi-session days aggregated · 1 partial · 2 invalidAwake duration coverageExplicit recorded durationComparison noteBars compare recorded civil-date totals in the selected range; multiple sessions on one date are aggregated from valid durations only, missing or invalid portions are not zero, and no target or health judgment is applied.SourceGoogle Health API · synced 8 min ago",
         "sleepNights": "3/7",
         "hypnogramSegmentCount": 6,
         "hypnogramHostTabIndex": "0",
@@ -688,11 +684,11 @@
           "-1",
           "-1"
         ],
-        "hypnogramText": "Awake Out of bed REM Light Deep Unknown 10:04 PM 1:41 AM 5:19 AM",
+        "hypnogramText": "Awake Out of bed REM Light Deep Unknown 11:10 PM 3:11 AM 7:12 AM",
         "hypnogramKeyboard": {
           "first": 0,
-          "firstExact": "Light · 10:04 PM–10:19 PM · 15 min",
-          "directEventExact": "Light · 10:04 PM–10:19 PM · 15 min",
+          "firstExact": "Light · 11:10 PM–11:25 PM · 15 min",
+          "directEventExact": "Light · 11:10 PM–11:25 PM · 15 min",
           "end": 5,
           "home": 0,
           "activeIsSegment": true

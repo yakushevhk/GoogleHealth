@@ -518,7 +518,7 @@ function fixtureCount(fixture, key) {
 }
 
 function syntheticHttpFailure(status) {
-  return { __status: status, __body: { error: `synthetic HTTP ${status}` } };
+  return { __status: status, __rawBody: JSON.stringify({ error: `synthetic HTTP ${status}` }) };
 }
 
 function malformedJson200() {
@@ -545,7 +545,7 @@ function mockApi(rawUrl, scenario = 'normal', headers = {}) {
     }
   }
   if (scenario === 'partial-today') {
-    if (pathName === '/api/summary') return syntheticHttpFailure(503);
+    if (pathName === '/api/summary') return { ...syntheticHttpFailure(503), __delayMs: 1200 };
     if (pathName === '/api/devices') return malformedJson200();
   }
   if (scenario === 'retry-zero' && pathName === '/api/summary') {
@@ -556,9 +556,15 @@ function mockApi(rawUrl, scenario = 'normal', headers = {}) {
   }
   if (scenario === 'retry-health' && pathName === '/api/history' && historyType === 'daily-resting-heart-rate') {
     const count = fixtureCount(fixture, 'resting-hr');
-    if (count === 0) return syntheticHttpFailure(503);
+    if (count === 0) return { type: historyType };
     const days = dateRange(day, Number(url.searchParams.get('days') ?? 7) || 7);
     return { type: historyType, days: days.length, startDate: days[0], endDate: day, points: days.map((date, index) => index === days.length - 1 ? { date, avg: 0 } : { date, avg: null }) };
+  }
+  if (scenario === 'wrong-date' && pathName === '/api/summary') {
+    const body = summaryResponse(day);
+    body.date = dateRange(day, 2)[0];
+    body.steps = { countSum: '999999' };
+    return delayedBody(body, 1500);
   }
   if (scenario === 'stale-race' && pathName === '/api/summary') {
     const count = fixtureCount(fixture, 'stale-summary');
@@ -1155,6 +1161,7 @@ if (process.env.CANVAS_RESILIENCE) {
     ['/', 'resilience-partial-today-320-light-en.png', { width: 320, height: 900, mobile: true, theme: 'light', lang: 'en', scenario: 'partial-today', resilienceAudit: true, expectHttpErrors: true }, ''],
     ['/', 'resilience-partial-today-390-dark-ru.png', { width: 390, height: 1000, mobile: true, theme: 'dark', lang: 'ru', scenario: 'partial-today', resilienceAudit: true, expectHttpErrors: true }, ''],
     ['/', 'resilience-retry-zero-390-light-en.png', { width: 390, height: 1000, mobile: true, theme: 'light', lang: 'en', scenario: 'retry-zero', resilienceAudit: true, expectHttpErrors: true }, retryAction('[data-metric-card="activity"] [data-card-retry]')],
+    ['/', 'resilience-wrong-date-390-light-en.png', { width: 390, height: 1000, mobile: true, theme: 'light', lang: 'en', scenario: 'wrong-date', resilienceAudit: true }, ''],
     ['/health', 'resilience-retry-health-390-dark-ru.png', { width: 390, height: 1000, mobile: true, theme: 'dark', lang: 'ru', scenario: 'retry-health', resilienceAudit: true, expectHttpErrors: true, reducedMotion: true }, retryAction('[data-metric-card="resting-hr"] [data-card-retry]')],
     [`/?date=${daysAgoCivil(2)}`, 'resilience-stale-race-768-light-en.png', { width: 768, height: 1000, mobile: false, theme: 'light', lang: 'en', scenario: 'stale-race', resilienceAudit: true }, ''],
     ['/health', 'resilience-rate-limited-1440-dark-en.png', { width: 1440, height: 1100, mobile: false, theme: 'dark', lang: 'en', scenario: 'rate-limited', resilienceAudit: true, expectHttpErrors: true }, ''],
@@ -1346,6 +1353,14 @@ function evaluateResilienceResult(result) {
     const motionText = String(audit.motionTransition ?? '');
     const motionSeconds = motionText.endsWith('ms') ? Number.parseFloat(motionText) / 1000 : Number.parseFloat(motionText);
     if (motionText !== 'none' && !(Number.isFinite(motionSeconds) && motionSeconds <= 0.001001)) failures.push(`reduced motion transition is not suppressed: ${audit.motionTransition}`);
+  }
+  if (result.scenario === 'wrong-date') {
+    const activity = cards.get('activity') ?? {};
+    if (!activity.retryVisible) failures.push('wrong-date summary did not expose card retry');
+    if ((audit.stepPointCount ?? 0) < 1) failures.push('wrong-date summary failure lost valid neighboring step history');
+    if (!String(audit.todayRecap ?? '').includes('summary request failed')) failures.push('wrong-date summary is not explicit in the recap');
+    if (String(audit.todayRecap ?? '').includes('999,999') || String(audit.todayRecap ?? '').includes('999999')) failures.push('wrong-date summary data was rendered for the selected day');
+    if (audit.errorVisible) failures.push('wrong-date partial failure incorrectly shows global error');
   }
   if (result.scenario === 'stale-race') {
     if (!audit.raceNewDate) failures.push('stale-race fixture did not record the newer date');
