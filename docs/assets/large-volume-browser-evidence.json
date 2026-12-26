@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T12:00:14.397Z",
+  "generatedAt": "2026-12-26T14:48:18.668Z",
   "synthetic": true,
   "endDate": "2026-03-31",
   "dashboardUrl": "http://127.0.0.1:4333",
@@ -17,7 +17,7 @@
     "steps": "449 230",
     "summary": "Steps by day: total 449 230 over 6 measured days.",
     "expectedSteps7": 449230,
-    "elapsedMs": 2143.36,
+    "elapsedMs": 2318.06,
     "pass": true,
     "issues": []
   },
@@ -55,93 +55,17 @@
     {
       "count": 1000,
       "load": {
-        "p50Ms": 167.51,
-        "p95Ms": 177.15,
-        "minMs": 155.97,
-        "maxMs": 177.15,
+        "p50Ms": 154.47,
+        "p95Ms": 189.46,
+        "minMs": 147.07,
+        "maxMs": 189.46,
         "runs": 3
       },
       "interaction": {
-        "p50Ms": 208.82,
-        "p95Ms": 288.22,
-        "minMs": 193.85,
-        "maxMs": 288.22,
-        "runs": 3
-      },
-      "cpuMs": {
-        "p50Ms": 20,
-        "p95Ms": 30,
-        "minMs": 20,
-        "maxMs": 30,
-        "runs": 3
-      },
-      "rssBytes": {
-        "p50Ms": 82235392,
-        "p95Ms": 82731008,
-        "minMs": 82206720,
-        "maxMs": 82731008,
-        "runs": 3
-      },
-      "lastState": {
-        "steps": "449 230",
-        "summary": "Steps by day: total 449 230 over 6 measured days.",
-        "heap": 14147492,
-        "expectedSteps7": 449230,
-        "exactConsistency": true
-      }
-    },
-    {
-      "count": 10000,
-      "load": {
-        "p50Ms": 394.42,
-        "p95Ms": 426.52,
-        "minMs": 384.44,
-        "maxMs": 426.52,
-        "runs": 3
-      },
-      "interaction": {
-        "p50Ms": 386.55,
-        "p95Ms": 392.74,
-        "minMs": 380.75,
-        "maxMs": 392.74,
-        "runs": 3
-      },
-      "cpuMs": {
-        "p50Ms": 20,
-        "p95Ms": 30,
-        "minMs": 10,
-        "maxMs": 30,
-        "runs": 3
-      },
-      "rssBytes": {
-        "p50Ms": 82284544,
-        "p95Ms": 82317312,
-        "minMs": 82280448,
-        "maxMs": 82317312,
-        "runs": 3
-      },
-      "lastState": {
-        "steps": "783 376",
-        "summary": "Steps by day: total 783 376 over 6 measured days.",
-        "heap": 16601592,
-        "expectedSteps7": 783376,
-        "exactConsistency": true
-      }
-    },
-    {
-      "count": 50000,
-      "load": {
-        "p50Ms": 909.7,
-        "p95Ms": 1818.38,
-        "minMs": 748.07,
-        "maxMs": 1818.38,
-        "runs": 3
-      },
-      "interaction": {
-        "p50Ms": 1285.36,
-        "p95Ms": 1669.15,
-        "minMs": 1168.56,
-        "maxMs": 1669.15,
+        "p50Ms": 222.41,
+        "p95Ms": 241,
+        "minMs": 198.79,
+        "maxMs": 241,
         "runs": 3
       },
       "cpuMs": {
@@ -152,16 +76,92 @@
         "runs": 3
       },
       "rssBytes": {
-        "p50Ms": 82235392,
-        "p95Ms": 82247680,
-        "minMs": 82096128,
-        "maxMs": 82247680,
+        "p50Ms": 80801792,
+        "p95Ms": 80896000,
+        "minMs": 80785408,
+        "maxMs": 80896000,
+        "runs": 3
+      },
+      "lastState": {
+        "steps": "449 230",
+        "summary": "Steps by day: total 449 230 over 6 measured days.",
+        "heap": 14034678,
+        "expectedSteps7": 449230,
+        "exactConsistency": true
+      }
+    },
+    {
+      "count": 10000,
+      "load": {
+        "p50Ms": 319.63,
+        "p95Ms": 459.9,
+        "minMs": 207.53,
+        "maxMs": 459.9,
+        "runs": 3
+      },
+      "interaction": {
+        "p50Ms": 420.89,
+        "p95Ms": 433.85,
+        "minMs": 346.62,
+        "maxMs": 433.85,
+        "runs": 3
+      },
+      "cpuMs": {
+        "p50Ms": 20,
+        "p95Ms": 20,
+        "minMs": 20,
+        "maxMs": 20,
+        "runs": 3
+      },
+      "rssBytes": {
+        "p50Ms": 80801792,
+        "p95Ms": 80863232,
+        "minMs": 80781312,
+        "maxMs": 80863232,
+        "runs": 3
+      },
+      "lastState": {
+        "steps": "783 376",
+        "summary": "Steps by day: total 783 376 over 6 measured days.",
+        "heap": 17063718,
+        "expectedSteps7": 783376,
+        "exactConsistency": true
+      }
+    },
+    {
+      "count": 50000,
+      "load": {
+        "p50Ms": 705.94,
+        "p95Ms": 1345.21,
+        "minMs": 698.03,
+        "maxMs": 1345.21,
+        "runs": 3
+      },
+      "interaction": {
+        "p50Ms": 1416.67,
+        "p95Ms": 1563.74,
+        "minMs": 1211.8,
+        "maxMs": 1563.74,
+        "runs": 3
+      },
+      "cpuMs": {
+        "p50Ms": 20,
+        "p95Ms": 20,
+        "minMs": 20,
+        "maxMs": 20,
+        "runs": 3
+      },
+      "rssBytes": {
+        "p50Ms": 80859136,
+        "p95Ms": 80908288,
+        "minMs": 80789504,
+        "maxMs": 80908288,
         "runs": 3
       },
       "lastState": {
         "steps": "769 009",
         "summary": "Steps by day: total 769 009 over 6 measured days.",
-        "heap": 149515377,
+        "heap": 141186931,
         "expectedSteps7": 769009,
         "exactConsistency": true
       }

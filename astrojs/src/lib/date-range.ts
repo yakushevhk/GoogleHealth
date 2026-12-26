@@ -3,6 +3,8 @@
  *
  * Contract:
  * - startDate/start + endDate/end define an explicit inclusive range;
+ * - endDate/end anchor days/weeks/preset when those are present; without a range
+ *   size they remain the legacy single-day end anchor, while date anchors defaults;
  * - preset=today|yesterday|this-week|last-week|this-month|last-month|7d|14d|30d|90d;
  * - weeks=N means a trailing N*7-day inclusive range;
  * - days=N means a trailing N-day inclusive range;
@@ -97,17 +99,25 @@ export function parseFlexibleRange(
   const today = opts.today ?? todayLocal();
   const anchor = params.get('endDate') ?? params.get('end') ?? params.get('date') ?? today;
   const explicitStart = params.get('startDate') ?? params.get('start');
-  const hasExplicitEnd = params.has('endDate') || params.has('end');
-
+  const hasExplicitEndAnchor = params.has('endDate') || params.has('end');
+  const hasRangeSize = params.has('preset') || params.has('weeks') || params.has('days');
   let startDate: string;
   let endDate: string;
   let source: FlexibleDateRange['source'] = 'default';
   let presetName: string | undefined;
 
-  if (explicitStart || hasExplicitEnd) {
+  if (explicitStart) {
     if (!isRealDate(anchor)) return { error: 'endDate must be a valid YYYY-MM-DD date' };
     endDate = anchor;
-    startDate = explicitStart ?? endDate;
+    startDate = explicitStart;
+    source = 'explicit';
+  } else if (hasExplicitEndAnchor && !hasRangeSize) {
+    // Backwards compatibility: before endDate became a trailing-range anchor,
+    // endDate/end without startDate meant exactly that one civil day. The newer
+    // trailing behavior is enabled only by an explicit days/weeks/preset size.
+    if (!isRealDate(anchor)) return { error: 'endDate must be a valid YYYY-MM-DD date' };
+    endDate = anchor;
+    startDate = endDate;
     source = 'explicit';
   } else if (params.has('preset')) {
     const preset = params.get('preset') ?? '';

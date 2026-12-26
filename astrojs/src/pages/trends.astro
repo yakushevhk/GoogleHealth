@@ -90,6 +90,7 @@ const start30Iso = isoLocal(start30);
           <span class="card-title dim">Insights</span>
           <span class="label" id="insights-period"></span>
         </div>
+        <p id="insights-coverage" class="comp-coverage" role="status" hidden></p>
         <div id="insights-list" role="list" aria-label="Health insights">
           <span class="skel" role="listitem" style="height:14px;width:70%"></span>
         </div>
@@ -128,6 +129,7 @@ const start30Iso = isoLocal(start30);
             <span id="comp-cal-delta" class="comp-badge">—</span>
           </div>
         </div>
+        <p id="comp-coverage" class="comp-coverage" role="status" hidden></p>
         <p id="comp-error" class="comp-error" role="status" hidden></p>
       </section>
 
@@ -1150,22 +1152,75 @@ const start30Iso = isoLocal(start30);
         set('comp-b-end', daysAgoStr(0));
       }
 
+      interface SourceCoverage {
+        state?: string;
+        expectedDays?: number;
+        measuredDays?: number;
+        conflictDays?: number;
+        invalidRows?: number;
+        duplicateRows?: number;
+        revisedRows?: number;
+        sources?: string[];
+        partial?: boolean;
+      }
       interface CompareResp {
-        period1?: { avg_daily_steps?: number; avg_daily_active_calories?: number };
-        period2?: { avg_daily_steps?: number; avg_daily_active_calories?: number };
-        deltas?: Record<string, { diff: number; pct: string }>;
+        period1?: { avg_daily_steps?: number | null; avg_daily_active_calories?: number | null };
+        period2?: { avg_daily_steps?: number | null; avg_daily_active_calories?: number | null };
+        deltas?: Record<string, { diff: number | null; pct: string | null; state?: string; partial?: boolean }>;
+        coverage?: {
+          period1?: Record<string, SourceCoverage | undefined>;
+          period2?: Record<string, SourceCoverage | undefined>;
+        };
       }
 
-      function fmtDelta(x: { diff: number; pct: string } | undefined): string {
-        if (!x) return '—';
-        return `${x.diff > 0 ? '+' : ''}${x.diff} (${x.pct})`;
+      function fmtNullableNumber(value: number | null | undefined): string {
+        return value === null || value === undefined ? '—' : value.toLocaleString();
       }
 
-      function setDelta(id: string, x: { diff: number; pct: string } | undefined): void {
+      function coverageFragment(label: string, a?: SourceCoverage, b?: SourceCoverage): string | null {
+        const parts: string[] = [];
+        for (const [period, coverage] of [['A', a], ['B', b]] as const) {
+          if (!coverage || coverage.state === 'measured') continue;
+          const details = [
+            coverage.state ?? 'unknown',
+            `${coverage.measuredDays ?? 0}/${coverage.expectedDays ?? 0} measured`,
+            coverage.conflictDays ? `${coverage.conflictDays} conflict` : '',
+            coverage.invalidRows ? `${coverage.invalidRows} invalid` : '',
+            coverage.duplicateRows ? `${coverage.duplicateRows} duplicate/revised rows` : '',
+            coverage.sources?.length ? `sources ${coverage.sources.join(', ')}` : '',
+          ].filter(Boolean).join(' · ');
+          parts.push(`${label} ${period}: ${details}`);
+        }
+        return parts.length ? parts.join('; ') : null;
+      }
+
+      function paintCompareCoverage(resp: CompareResp): void {
+        const el = document.getElementById('comp-coverage');
+        if (!el) return;
+        const fragments = [
+          coverageFragment('steps', resp.coverage?.period1?.steps, resp.coverage?.period2?.steps),
+          coverageFragment('active calories', resp.coverage?.period1?.activeCalories, resp.coverage?.period2?.activeCalories),
+        ].filter((part): part is string => part !== null);
+        el.hidden = fragments.length === 0;
+        el.textContent = fragments.length ? `Coverage: ${fragments.join('; ')}` : '';
+      }
+
+      function fmtDelta(x: { diff: number | null; pct: string | null; state?: string; partial?: boolean } | undefined): string {
+        if (!x || x.diff === null) return '—';
+        const sign = x.diff > 0 ? '+' : '';
+        const partial = x.partial ? ' · partial coverage' : '';
+        if (x.pct === null) {
+          const reason = x.state === 'baseline-zero' ? 'baseline zero — % unavailable' : '% unavailable';
+          return `${sign}${x.diff} (${reason})${partial}`;
+        }
+        return `${sign}${x.diff} (${x.pct})${partial}`;
+      }
+
+      function setDelta(id: string, x: { diff: number | null; pct: string | null; state?: string; partial?: boolean } | undefined): void {
         const el = document.getElementById(id)!;
         el.textContent = fmtDelta(x);
-        el.classList.toggle('down', !!x && x.diff < 0);
-        el.classList.toggle('up', !!x && x.diff > 0);
+        el.classList.toggle('down', !!x && x.diff !== null && x.diff < 0);
+        el.classList.toggle('up', !!x && x.diff !== null && x.diff > 0);
       }
 
       async function runComparison() {
@@ -1199,11 +1254,12 @@ const start30Iso = isoLocal(start30);
             el.classList.remove('mono');
             el.textContent = v;
           };
-          set('comp-steps-a', (res.period1.avg_daily_steps ?? 0).toLocaleString());
-          set('comp-steps-b', (res.period2.avg_daily_steps ?? 0).toLocaleString());
+          paintCompareCoverage(res);
+          set('comp-steps-a', fmtNullableNumber(res.period1.avg_daily_steps));
+          set('comp-steps-b', fmtNullableNumber(res.period2.avg_daily_steps));
           setDelta('comp-steps-delta', d.avg_daily_steps);
-          set('comp-cal-a', (res.period1.avg_daily_active_calories ?? 0).toLocaleString());
-          set('comp-cal-b', (res.period2.avg_daily_active_calories ?? 0).toLocaleString());
+          set('comp-cal-a', fmtNullableNumber(res.period1.avg_daily_active_calories));
+          set('comp-cal-b', fmtNullableNumber(res.period2.avg_daily_active_calories));
           setDelta('comp-cal-delta', d.avg_daily_active_calories);
         } catch (e) {
           showErr(e instanceof Error ? e.message : 'Network error — comparison unavailable');
@@ -1226,10 +1282,18 @@ const start30Iso = isoLocal(start30);
           sev === 'warn' ? 'ins-warn' : sev === 'good' ? 'ins-good' : 'ins-info';
         const mark = (sev: Insight['severity']) => (sev === 'warn' ? '!' : sev === 'good' ? '✓' : '·');
         try {
-          const resp = await fetchJson<{ days: number; insights: Insight[] }>(
+          const resp = await fetchJson<{ days: number; insights: Insight[]; coverage?: Record<string, SourceCoverage | undefined> }>(
             `/api/insights?days=${days}&endDate=${endDate}`,
           );
           if (period) period.textContent = `${resp.days} days`;
+          const coverageEl = document.getElementById('insights-coverage');
+          if (coverageEl) {
+            const fragments = Object.entries(resp.coverage ?? {})
+              .filter(([, coverage]) => coverage && coverage.state !== 'measured')
+              .map(([name, coverage]) => `${name}: ${coverage?.state ?? 'unknown'} · ${coverage?.measuredDays ?? 0}/${coverage?.expectedDays ?? 0} measured${coverage?.conflictDays ? ` · ${coverage.conflictDays} conflict` : ''}${coverage?.invalidRows ? ` · ${coverage.invalidRows} invalid` : ''}${coverage?.sources?.length ? ` · sources ${coverage.sources.join(', ')}` : ''}`);
+            coverageEl.hidden = fragments.length === 0;
+            coverageEl.textContent = fragments.length ? `Coverage: ${fragments.join('; ')}` : '';
+          }
           box.innerHTML =
             resp.insights.length > 0
               ? resp.insights
@@ -1428,12 +1492,16 @@ const start30Iso = isoLocal(start30);
         padding-top: 16px;
         border-top: 1px solid var(--border);
       }
+      .comp-coverage,
       .comp-error {
         margin: 12px 0 0;
         font-family: var(--font-mono);
         font-size: 11px;
-        color: var(--accent-text);
+        line-height: 1.55;
+        overflow-wrap: anywhere;
       }
+      .comp-coverage { color: var(--text-dim); }
+      .comp-error { color: var(--accent-text); }
       .comp-metric {
         background: var(--panel-2);
         padding: 14px 18px;

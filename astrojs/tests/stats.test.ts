@@ -22,7 +22,7 @@ import {
 describe('computeReadiness', () => {
   it('HIGH: HRV>50 and RHR in (0,65)', () => expect(computeReadiness(55, 58)).toBe('HIGH'));
   it('MODERATE: HRV>30 but RHR is high', () => expect(computeReadiness(45, 70)).toBe('MODERATE'));
-  it('LOW: HRV<=30', () => expect(computeReadiness(25, 60)).toBe('LOW / RECOVERY NEEDED'));
+  it('LOW: HRV<=30', () => expect(computeReadiness(25, 60)).toBe('LOW'));
   it('boundary: HRV=50 is not strictly HIGH', () => expect(computeReadiness(50, 60)).toBe('MODERATE'));
   it('RHR=0 is not HIGH', () => expect(computeReadiness(55, 0)).toBe('MODERATE'));
 });

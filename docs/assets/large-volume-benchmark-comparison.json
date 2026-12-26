@@ -1,0 +1,102 @@
+{
+  "generatedAt": "2026-12-26T14:49:55.896965Z",
+  "synthetic": true,
+  "baseline": "00353d8aa71db806e65a9507a2691a03d53f1038",
+  "currentArtifact": "large-volume-benchmark.json",
+  "browserArtifact": "large-volume-browser-evidence.json",
+  "nodeCanonicalNormalization": [
+    {
+      "rows": 1000,
+      "view": "day",
+      "metric": "steps normalization",
+      "current": {
+        "p50Ms": 8.348998999999992,
+        "p95Ms": 17.29069400000003,
+        "cpuMs": 7.897,
+        "rssDeltaBytes": 0
+      },
+      "sameHostBaseline": {
+        "p50Ms": 9.415392999999995,
+        "p95Ms": 13.04042800000002,
+        "cpuMs": 9.955,
+        "rssDeltaBytes": 6684672
+      },
+      "p50DeltaMs": -1.066,
+      "p95DeltaMs": 4.25
+    },
+    {
+      "rows": 10000,
+      "view": "day",
+      "metric": "steps normalization",
+      "current": {
+        "p50Ms": 64.94211099999995,
+        "p95Ms": 101.90704800000003,
+        "cpuMs": 73.192,
+        "rssDeltaBytes": 4317184
+      },
+      "sameHostBaseline": {
+        "p50Ms": 79.15192300000001,
+        "p95Ms": 122.34556900000007,
+        "cpuMs": 89.803,
+        "rssDeltaBytes": 5697536
+      },
+      "p50DeltaMs": -14.21,
+      "p95DeltaMs": -20.439
+    },
+    {
+      "rows": 50000,
+      "view": "day",
+      "metric": "steps normalization",
+      "current": {
+        "p50Ms": 394.99358200000006,
+        "p95Ms": 437.086084,
+        "cpuMs": 583.049,
+        "rssDeltaBytes": -5668864
+      },
+      "sameHostBaseline": {
+        "p50Ms": 411.4126360000005,
+        "p95Ms": 449.2978320000002,
+        "cpuMs": 509.848,
+        "rssDeltaBytes": 17969152
+      },
+      "p50DeltaMs": -16.419,
+      "p95DeltaMs": -12.212
+    }
+  ],
+  "browser": [
+    {
+      "rows": 1000,
+      "loadP50Ms": 154.47,
+      "loadP95Ms": 189.46,
+      "interactionP50Ms": 222.41,
+      "interactionP95Ms": 241,
+      "cpuP50Ms": 20,
+      "cpuP95Ms": 20,
+      "rssP50Bytes": 80801792,
+      "heapBytes": 14034678
+    },
+    {
+      "rows": 10000,
+      "loadP50Ms": 319.63,
+      "loadP95Ms": 459.9,
+      "interactionP50Ms": 420.89,
+      "interactionP95Ms": 433.85,
+      "cpuP50Ms": 20,
+      "cpuP95Ms": 20,
+      "rssP50Bytes": 80801792,
+      "heapBytes": 17063718
+    },
+    {
+      "rows": 50000,
+      "loadP50Ms": 705.94,
+      "loadP95Ms": 1345.21,
+      "interactionP50Ms": 1416.67,
+      "interactionP95Ms": 1563.74,
+      "cpuP50Ms": 20,
+      "cpuP95Ms": 20,
+      "rssP50Bytes": 80859136,
+      "heapBytes": 141186931
+    }
+  ],
+  "limitations": "Same-host Node timings are noisy under a shared VM; browser figures are coarse Chromium renderer measurements. The reported baseline comparison is the first same-host control pair and repeated runs are disclosed in docs/redesign-validation.md."
+}

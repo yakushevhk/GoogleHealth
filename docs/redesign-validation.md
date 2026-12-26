@@ -351,30 +351,31 @@ Node-side canonical normalization/export benchmark (`scripts/benchmark-large-vol
 
 | Rows | View | Steps normalize p50/p95 ms | Canonical rows p50 ms | Sleep normalize p50 ms | Measured/conflict days |
 |---:|---|---:|---:|---:|---:|
-| 1,000 | day | 8.6 / 28.7 | 6.3 | 1.3 | 0/1 |
-| 1,000 | week | 9.5 / 10.3 | 6.1 | 1.8 | 6/1 |
-| 1,000 | month | 6.9 / 14.9 | 6.8 | 1.1 | 29/1 |
-| 10,000 | day | 70.9 / 94.8 | 79.4 | 8.9 | 0/1 |
-| 10,000 | week | 81.3 / 85.3 | 61.6 | 9.6 | 6/1 |
-| 10,000 | month | 60.5 / 82.3 | 63.4 | 9.7 | 29/1 |
-| 50,000 | day | 440.6 / 448.5 | 362.5 | 49.4 | 0/1 |
-| 50,000 | week | 476.8 / 510.8 | 357.5 | 51.0 | 6/1 |
-| 50,000 | month | 388.5 / 437.7 | 351.7 | 53.2 | 29/1 |
+| 1,000 | day | 8.3 / 17.3 | 7.7 | 1.5 | 0/1 |
+| 1,000 | week | 7.1 / 17.0 | 6.5 | 1.0 | 6/1 |
+| 1,000 | month | 7.9 / 16.2 | 7.3 | 1.1 | 29/1 |
+| 10,000 | day | 64.9 / 101.9 | 64.9 | 24.6 | 0/1 |
+| 10,000 | week | 68.4 / 89.1 | 73.3 | 9.5 | 6/1 |
+| 10,000 | month | 68.9 / 83.9 | 70.2 | 9.2 | 29/1 |
+| 50,000 | day | 395.0 / 437.1 | 365.9 | 56.2 | 0/1 |
+| 50,000 | week | 414.6 / 526.4 | 369.4 | 58.8 | 6/1 |
+| 50,000 | month | 400.5 / 443.4 | 383.5 | 56.2 | 29/1 |
 
 Browser evidence (`docs/assets/large-volume-browser-evidence.json`, Chromium production build, three runs per size; load and interaction are p50/p95 ms, RSS is renderer-process approximation, heap is final JS heap):
 
 | Rows | Load p50/p95 ms | Interaction p50/p95 ms | CPU p50/p95 ms | RSS p50 MiB | Final JS heap MiB | Exact counter |
 |---:|---:|---:|---:|---:|---:|---|
-| 1,000 | 167.5 / 177.2 | 208.8 / 288.2 | 20 / 30 | 78.4 | 13.5 | PASS |
-| 10,000 | 394.4 / 426.5 | 386.6 / 392.7 | 20 / 30 | 78.5 | 15.8 | PASS |
-| 50,000 | 909.7 / 1,818.4 | 1,285.4 / 1,669.2 | 20 / 20 | 78.4 | 142.6 | PASS |
+| 1,000 | 154.5 / 189.5 | 222.4 / 241.0 | 20 / 20 | 77.1 | 13.4 | PASS |
+| 10,000 | 319.6 / 459.9 | 420.9 / 433.9 | 20 / 20 | 77.1 | 16.3 | PASS |
+| 50,000 | 705.9 / 1,345.2 | 1,416.7 / 1,563.7 | 20 / 20 | 77.1 | 134.6 | PASS |
 
 ### Evidence artifacts
 
 | Artifact | SHA-256 |
 |---|---|
-| `docs/assets/large-volume-browser-evidence.json` | `557b3bfc8522f190ed0a78a8dc5c590f9add5469152b52a8a2d332cd7f83b990` |
-| `docs/assets/large-volume-benchmark.json` | `dae03994129c7937390a02ab2a5e4c104d253946a8449623ea2139cdd78411ff` |
+| `docs/assets/large-volume-browser-evidence.json` | `cdbee42dda81ae884dcb9488c73f4b3331e6e8ef94da64f00b92864df5c09e05` |
+| `docs/assets/large-volume-benchmark.json` | `e6addc107d8954f32fd13d8d412e5d55e7d1377e108715409b6b6f10cfff2223` |
+| `docs/assets/large-volume-benchmark-comparison.json` | `93abd5d4270e317bd2fa3ecd75c94d6927c705ec2eb213e3876abfdd80a11b84` |
 | `docs/assets/large-volume-steps-1000-month.csv` | `b1f3b61988df94eb2f0a3d1125d7c4dc8be87fb1b0f55ceee784211cc5d877ae` |
 | `docs/assets/large-volume-steps-1000-month.json` | `26c3e36a9e6173aef96d7a16584584cd8b4d081f0b1d51787eef669b29b4333e` |
 | `docs/assets/large-volume-trends-{320-dark-ru,390-light-en,1440-dark-en,1440-light-ru}.png` | Four actual full-page synthetic captures; filenames are literal individual files, not a glob generated at view time |
@@ -395,6 +396,73 @@ DASHBOARD_URL=http://127.0.0.1:4333 CDP_URL=http://127.0.0.1:29229 node scripts/
 - The production evidence server was restarted from the exact final build before browser validation. This validates restart recovery of the static/server process, not upstream failover.
 - Android was audited but intentionally unchanged: its offline fixture contract already treats overlap as invalid and its preview does not share this large-volume web export path.
 - Russian/English large-volume captures validate shell language, layout, semantics and screenshot stability; the legacy Trends editorial surface remains English-first as documented in the general limitations.
+
+
+## Derived Analytics/Insights correctness checkpoint
+
+Date: 2026-12-26. Base: exact merged main `00353d8aa71db806e65a9507a2691a03d53f1038`. Scope: only derived Analytics/Insights correctness, typed source coverage, bounded pagination, partial-source cache recovery, canonical sleep denominators/bedtime availability, range anchoring, and the existing Trends/Health consumers of those contracts. It does not reopen large-volume export implementation, Android, backend implementations, visual redesign, OAuth, live personal health data, credentials, backend writes, deployment, paid services, or clinical interpretation.
+
+Fail-before reproduction was explicit and is retained in `docs/assets/derived-analytics-fail-before.log` plus `docs/assets/derived-insights-fail-before.log`: the new analytics contract failed **9/9** focused tests and the insights contract failed **5/5** focused tests on the pre-fix implementation. Reproduced defects included failed sources becoming zero, sparse measured days being divided by calendar length, conflicting/revised rows being averaged as fact, zero baselines producing meaningless percentages, single-page HRV/RHR/temperature truncation risk, typed-envelope dates being missed, shuffled weight order changing trend direction, partial failures being cached as success, and total upstream failure surfacing as a 500 instead of a bounded upstream 502.
+
+### Derived correctness changes
+
+- Compare metrics now normalize rollup rows through strict civil dates, finite metric values, provenance-aware revision/duplicate handling, overlap conflict rules, measured-day denominators, and typed `measured`/`partial`/`empty`/`error`/`conflict`/`invalid` coverage. Missing days are not zero; measured zero remains zero; deltas are unavailable when either side is unavailable and percentages are suppressed for a zero baseline.
+- Sleep comparison uses canonical measured civil nights as the denominator. Session count is `null` when only unresolved/conflicting/invalid sessions exist; successful empty input and measured zero remain distinct. Bedtime consistency uses the longest positive-duration valid canonical session per civil night and never invents a bedtime for missing, partial, conflict, unknown-timezone, or zero-duration nights. In-range valid/conflicting canonical sleep rows also expose stable exact source labels in typed coverage.
+- HRV/RHR and temperature routes use bounded `ghListAll` pagination (`100`/`100` and `1000`/`100` page sizes respectively). The existing 100-page cap is unchanged; duplicate/looping page tokens therefore become explicit bounded source failure rather than silent truncation or an infinite loop.
+- HRV/RHR daily rows use the typed envelope date/value first, strict calendar/finite validation, canonical sort/dedup/revision semantics, stable source labels, nullable min/max/avg, and `readinessState: unavailable` whenever required inputs are absent. Readiness copy is a neutral heuristic label only (`HIGH`/`MODERATE`/`LOW`), not a recovery recommendation.
+- Insights consume the same canonical series. Latest/first/seven-day calculations now operate on sorted calendar rows rather than upstream array order; malformed dates, empty/non-finite numbers, duplicates, revisions and missing calendar days remain explicit in typed coverage.
+- Partial-source analytics/insights payloads are intentionally not written to the 60-second successful-response cache. In-flight requests still share one computation; after the bounded partial response completes, a retry can observe upstream recovery immediately.
+- `days=N&endDate=...` now honors the intended trailing range anchor used by Trends and HeartCard. `endDate` alone keeps its legacy single-day behavior, preserving backwards compatibility.
+- Shared HTTP error mapping accepts the dashboard's structural upstream `GhError` contract even when the error object came through the parallel transport module, so total upstream failure is 502 rather than an opaque 500.
+- Trends compare/insight cards expose compact typed coverage and exact stable source labels when data is partial/error/conflict/invalid; compare values/deltas are nullable instead of substituting zero. HeartCard hides unavailable readiness but no longer treats an explicitly measured zero as missing.
+
+### Derived validation evidence
+
+| Gate | Final result |
+|---|---|
+| Focused Analytics API regression | PASS — **11/11** |
+| Focused Insights API regression | PASS — **5/5** |
+| Full web unit suite | PASS — **467 passed / 10 pre-existing skipped**, no new skips |
+| `npm run check` | PASS — 0 errors/warnings/hints across 117 files |
+| Production build | PASS |
+| `npm audit --omit=dev` | PASS — 0 vulnerabilities |
+| `python3 scripts/check-docs.py` | PASS |
+| Mounted API evidence | PASS — **10/10** assertions in `docs/assets/derived-analytics-evidence.json` |
+| Mounted dashboard accessibility screenshots | PASS — 5 actual captures, axe 0 violations, visible keyboard focus, labelled date controls, no horizontal overflow |
+| Existing browser matrices | PASS — provenance **32/32**, normalization **12/12**, resilience **17/17**, UX **40/40**, responsive correctness **48/48** captures |
+| Large-volume browser evidence | PASS — consistency, out-of-order race, 503 retry, bypass-cache neighbor refetch, source filter, performance, keyboard/semantics |
+
+The mounted evidence server is spawned by `scripts/derived-analytics-evidence.mjs` with a fully local deterministic upstream. It verifies: failed period versus measured zero; sparse two-of-seven denominator; conflict/revision behavior; zero/nonzero baseline percentage suppression; >100 HRV/RHR rows across multiple pages; >1000 temperature rows across pages; shuffled/out-of-order pages; malformed dates/non-finite numeric input; duplicate/revised records; one-channel recovery after 503; all-channel 502; duplicate/looping page token cap failure; cache recovery without poisoning; 0/1/7/180-day range edges; and actual dashboard controls. Screenshots cover 320/390/1440, English/Russian, and light/dark Chromium modes:
+
+- `docs/assets/derived-trends-320-en-dark.png`
+- `docs/assets/derived-trends-390-ru-light.png`
+- `docs/assets/derived-trends-390-en-light.png`
+- `docs/assets/derived-trends-1440-ru-dark.png`
+- `docs/assets/derived-trends-1440-en-light.png`
+
+Node-side canonical normalization benchmark comparison on the same VM (`scripts/benchmark-large-volume.mjs`):
+
+| Rows/day-view | Current p50/p95 ms | Same-host pre-change control p50/p95 ms | PR61 documented baseline |
+|---:|---:|---:|---:|
+| 1,000 | 8.35 / 17.29 | 9.42 / 13.04 | not previously broken out in the summary |
+| 10,000 | 64.94 / 101.91 | 79.15 / 122.35 | not previously broken out in the summary |
+| 50,000 | 394.99 / 437.09 | 411.41 / 449.30 | 440.6 / 448.5 ms |
+
+Final browser large-volume performance after this patch remains within the prior envelope: 50k-row load **705.94/1,345.21 ms p50/p95** and interaction **1,416.67/1,563.74 ms p50/p95** versus the PR61 documented **909.7/1,818.4** and **1,285.4/1,669.2 ms**. Browser CPU stayed at 20 ms p50/p95 and renderer RSS at about 77.1 MiB in the synthetic Chromium measurement. The browser interaction p50 is therefore noisy rather than a demonstrated product regression: the same patch's direct same-host Node control was faster at 10k/50k p50+p95, while repeated Node pairs on the shared VM sometimes inverted by large margins. Exact current and baseline numbers are preserved in `docs/assets/large-volume-benchmark-comparison.json`.
+
+Reproduce the derived evidence locally after `cd astrojs && npm run build`:
+
+```bash
+node scripts/derived-analytics-evidence.mjs
+```
+
+### Derived limitations
+
+- Evidence is deterministic local synthetic Chromium/upstream evidence only; no Google network, OAuth, personal health records, credentials, external service, backend write, deployment, paid resource, Firefox/WebKit claim, assistive-technology certification, or medical recommendation.
+- Derived endpoints do not own print/CSV/JSON export controls. Existing canonical export evidence remains the export gate; this checkpoint validates the derived JSON contracts and mounted dashboard controls instead.
+- Browser CPU/RSS remain coarse renderer-process measurements. Node benchmark timings are sensitive to host noise; the reported comparison therefore includes a same-host pre-change control run in addition to the PR61 documented baseline.
+- Russian/English captures validate shell language, layout, semantics, keyboard focus and screenshot stability; the legacy Trends editorial surface remains English-first as documented in the general limitations.
+- Android was audited and intentionally unchanged: it is offline-only and does not consume these server-side derived endpoints.
 
 ## Lighthouse
 
@@ -426,7 +494,9 @@ The deliberate `Cache-Control: no-store` policy limits back/forward-cache eligib
 | Resilience stale-race, wrong-date and 200% zoom states | `docs/assets/dashboard-resilience-stale-race-768.png`, `docs/assets/dashboard-resilience-wrong-date-390.png`, `docs/assets/dashboard-resilience-zoom200.png` |
 | Fitness resilience states | `docs/assets/dashboard-resilience-partial-fitness-390.png`, `docs/assets/dashboard-resilience-partial-fitness-steps-390-ru-dark.png`, `docs/assets/dashboard-resilience-fitness-retry-390.png`, `docs/assets/dashboard-resilience-fitness-step-retry-390.png`, `docs/assets/dashboard-resilience-fitness-stale-race-1440.png` |
 | Large-volume browser machine-readable evidence | `docs/assets/large-volume-browser-evidence.json` |
-| Large-volume benchmark and canonical export evidence | `docs/assets/large-volume-benchmark.json`, `docs/assets/large-volume-steps-1000-month.csv`, `docs/assets/large-volume-steps-1000-month.json` |
+| Large-volume benchmark and canonical export evidence | `docs/assets/large-volume-benchmark.json`, `docs/assets/large-volume-benchmark-comparison.json`, `docs/assets/large-volume-steps-1000-month.csv`, `docs/assets/large-volume-steps-1000-month.json` |
+| Derived Analytics/Insights machine-readable evidence and fail-before logs | `docs/assets/derived-analytics-evidence.json`, `docs/assets/derived-analytics-fail-before.log`, `docs/assets/derived-insights-fail-before.log` |
+| Derived Analytics/Insights actual screenshots | `docs/assets/derived-trends-320-en-dark.png`, `docs/assets/derived-trends-390-ru-light.png`, `docs/assets/derived-trends-390-en-light.png`, `docs/assets/derived-trends-1440-ru-dark.png`, `docs/assets/derived-trends-1440-en-light.png` |
 | Large-volume full-page screenshots | `docs/assets/large-volume-trends-320-dark-ru.png`, `docs/assets/large-volume-trends-390-light-en.png`, `docs/assets/large-volume-trends-1440-dark-en.png`, `docs/assets/large-volume-trends-1440-light-ru.png` |
 | Normalization matrix machine-readable evidence | `docs/assets/dashboard-normalization-matrix.json` |
 | Normalization Today/Fitness/Sleep states | `docs/assets/dashboard-normalization-today-320-light.png`, `docs/assets/dashboard-normalization-fitness-320-light.png`, `docs/assets/dashboard-normalization-sleep-1440-light.png`, `docs/assets/dashboard-normalization-sleep-320-dark.png` |

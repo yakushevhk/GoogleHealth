@@ -64,11 +64,15 @@ export class UpstreamError extends Error {
  * - everything else → 500.
  */
 export function statusOf(e: unknown): number {
-  if (e instanceof GhError) {
+  const structuralGhStatus = typeof e === 'object' && e !== null && (e as { name?: unknown }).name === 'GhError' && typeof (e as { status?: unknown }).status === 'number'
+    ? (e as { status: number }).status
+    : null;
+  if (e instanceof GhError || structuralGhStatus !== null) {
+    const errorStatus = e instanceof GhError ? e.status : structuralGhStatus as number;
     // 401/403 from Google = upstream auth problem, not the dashboard's → 502
-    return e.status >= 500 || e.status === 401 || e.status === 403
+    return errorStatus >= 500 || errorStatus === 401 || errorStatus === 403
       ? HTTP_STATUS.BAD_GATEWAY
-      : e.status;
+      : errorStatus;
   }
   if (e instanceof ConfigError) return HTTP_STATUS.BAD_GATEWAY;
   if (e instanceof ValidationError) return HTTP_STATUS.BAD_REQUEST;

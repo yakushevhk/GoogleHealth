@@ -13,11 +13,30 @@ export interface CanonicalSleepDailyRow {
   sessions: number;
   conflict: boolean;
   partial: boolean;
+  /** Local bedtime of the longest valid canonical timed session for this civil night. */
+  bedHour: number | null;
+}
+
+export interface CanonicalSleepCoverage {
+  expectedDays: number;
+  measuredDays: number;
+  missingDays: number;
+  conflictDays: number;
+  partialDays: number;
+  invalidSessions: number;
+  duplicateSessions: number;
+  revisedSessions: number;
+  unknownTimezoneSessions: number;
+  bedtimeNights: number;
+  /** Stable exact source labels for in-range valid or conflicting canonical records. */
+  sources: string[];
 }
 
 export interface CanonicalSleepSeries {
   rows: CanonicalSleepDailyRow[];
+  /** One bedtime entry per measured civil night with a valid timed canonical session. */
   bedHours: number[];
+  coverage: CanonicalSleepCoverage;
 }
 
 type UnknownRecord = Record<string, unknown>;
@@ -58,14 +77,18 @@ export function canonicalSleepSeries(points: unknown, days: number, endDate: str
   const dedupe = dedupeProvenanceRecords(flattened);
   const unresolved = new Set(dedupe.unresolvedRecordIds);
   const sessionCounts = new Map<string, number>();
-  const bedHours: number[] = [];
+  const bedtimeByDate = new Map<string, { hours: number; duration: number }>();
   const exactCoverage = new Set<string>();
+  const sourceLabels = new Set<string>();
 
   for (const record of dedupe.records) {
     const provenance = provenanceOfRecord(record);
     if (provenance.malformed || (provenance.recordId && unresolved.has(provenance.recordId))) continue;
     const civil = sleepRecordCivilDate(record);
-    if (!civil.date || civil.timezoneUnknown || !allowedDates.has(civil.date) || conflictDates.has(civil.date)) continue;
+    if (!civil.date || civil.timezoneUnknown || !allowedDates.has(civil.date)) continue;
+    const label = provenance.sourceLabel ?? provenance.sourceId;
+    if (label) sourceLabels.add(label);
+    if (conflictDates.has(civil.date)) continue;
     const duration = typeof record.asleepMinutes === 'number' && Number.isFinite(record.asleepMinutes) && record.asleepMinutes >= 0
       ? record.asleepMinutes
       : null;
@@ -82,17 +105,37 @@ export function canonicalSleepSeries(points: unknown, days: number, endDate: str
     }
     sessionCounts.set(civil.date, (sessionCounts.get(civil.date) ?? 0) + 1);
     const bedtime = timed ? civilTimePartsFromInstantAndOffset(start, record.startUtcOffset) : null;
-    if (bedtime) bedHours.push(bedtime.hours);
+    if (bedtime && duration > 0) {
+      const existing = bedtimeByDate.get(civil.date);
+      if (!existing || duration > existing.duration) bedtimeByDate.set(civil.date, { hours: bedtime.hours, duration });
+    }
   }
 
+  const rows = coverage.rows.map((row) => ({
+    date: row.date,
+    asleepMinutes: row.value,
+    sessions: row.conflict === true ? 0 : sessionCounts.get(row.date) ?? 0,
+    conflict: row.conflict === true,
+    partial: row.partial === true,
+    bedHour: row.value === null ? null : bedtimeByDate.get(row.date)?.hours ?? null,
+  }));
+  const bedHours = rows.map((row) => row.bedHour).filter((hours): hours is number => hours !== null && Number.isFinite(hours));
+
   return {
-    rows: coverage.rows.map((row) => ({
-      date: row.date,
-      asleepMinutes: row.value,
-      sessions: row.conflict === true ? 0 : sessionCounts.get(row.date) ?? 0,
-      conflict: row.conflict === true,
-      partial: row.partial === true,
-    })),
+    rows,
     bedHours,
+    coverage: {
+      expectedDays: coverage.totalDays,
+      measuredDays: coverage.measuredDays,
+      missingDays: coverage.missingDays,
+      conflictDays: coverage.conflictDays,
+      partialDays: coverage.partialDays,
+      invalidSessions: coverage.invalidSessions,
+      duplicateSessions: coverage.duplicateSessions,
+      revisedSessions: coverage.revisedSessions,
+      unknownTimezoneSessions: coverage.unknownTimezoneSessions,
+      bedtimeNights: bedHours.length,
+      sources: [...sourceLabels].sort(),
+    },
   };
 }

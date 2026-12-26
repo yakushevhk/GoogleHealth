@@ -1,0 +1,460 @@
+{
+  "generatedAt": "2026-12-26T14:49:28.030Z",
+  "syntheticOnly": true,
+  "dashboardBase": "http://127.0.0.1:4302",
+  "assertions": [
+    {
+      "name": "compare-error-vs-measured-zero",
+      "pass": true,
+      "first": {
+        "period1Steps": null,
+        "period2Steps": 0,
+        "coverage": {
+          "state": "error",
+          "sourceAvailable": false,
+          "expectedDays": 7,
+          "measuredDays": 0,
+          "missingDays": 0,
+          "conflictDays": 0,
+          "invalidRows": 0,
+          "duplicateRows": 0,
+          "revisedRows": 0,
+          "partial": false
+        },
+        "unavailableSources": [
+          "period1:steps"
+        ]
+      }
+    },
+    {
+      "name": "compare-cache-recovery-and-zero-baseline",
+      "pass": true,
+      "delta": {
+        "diff": 700,
+        "pct": null,
+        "state": "baseline-zero",
+        "partial": false
+      },
+      "unavailableSources": []
+    },
+    {
+      "name": "hrv-multipage-strict-coverage",
+      "pass": true,
+      "hrv": {
+        "count": 30,
+        "avg": 42,
+        "min": 40,
+        "max": 44
+      },
+      "coverage": {
+        "state": "partial",
+        "sourceAvailable": true,
+        "expectedDays": 30,
+        "measuredDays": 30,
+        "missingDays": 0,
+        "conflictDays": 0,
+        "invalidRows": 2,
+        "duplicateRows": 87,
+        "revisedRows": 0,
+        "sources": [
+          "watch-a",
+          "watch-b"
+        ],
+        "partial": true
+      },
+      "listPages": 2
+    },
+    {
+      "name": "hrv-partial-recovery-cache",
+      "pass": true,
+      "partial": [
+        "hrv"
+      ],
+      "recovered": []
+    },
+    {
+      "name": "hrv-all-channel-502",
+      "pass": true,
+      "status": 502
+    },
+    {
+      "name": "bounded-pagination-cap-error",
+      "pass": true,
+      "unavailableSources": [
+        "hrv"
+      ],
+      "coverage": {
+        "state": "error",
+        "sourceAvailable": false,
+        "expectedDays": 27,
+        "measuredDays": 0,
+        "missingDays": 0,
+        "conflictDays": 0,
+        "invalidRows": 0,
+        "duplicateRows": 0,
+        "revisedRows": 0,
+        "partial": false
+      }
+    },
+    {
+      "name": "temperature-multipage-1001",
+      "pass": true,
+      "rowCount": 1001,
+      "listPages": 2
+    },
+    {
+      "name": "insights-sparse-revision-cache-recovery",
+      "pass": true,
+      "partialUnavailable": [
+        "weight"
+      ],
+      "coverage": {
+        "steps": {
+          "state": "partial",
+          "sourceAvailable": true,
+          "expectedDays": 30,
+          "measuredDays": 2,
+          "missingDays": 28,
+          "conflictDays": 0,
+          "invalidRows": 0,
+          "duplicateRows": 1,
+          "revisedRows": 1,
+          "sources": [
+            "watch-a"
+          ],
+          "partial": true
+        },
+        "sleep": {
+          "state": "partial",
+          "sourceAvailable": true,
+          "sources": [
+            "watch-a"
+          ],
+          "expectedDays": 30,
+          "measuredDays": 3,
+          "missingDays": 27,
+          "conflictDays": 0,
+          "invalidRows": 0,
+          "duplicateRows": 0,
+          "revisedRows": 0,
+          "outsideRows": 0,
+          "partial": true,
+          "bedtimeNights": 2
+        },
+        "weight": {
+          "state": "partial",
+          "sourceAvailable": true,
+          "expectedDays": 30,
+          "measuredDays": 2,
+          "missingDays": 28,
+          "conflictDays": 0,
+          "invalidRows": 0,
+          "duplicateRows": 1,
+          "revisedRows": 1,
+          "sources": [],
+          "partial": true
+        }
+      },
+      "insightCount": 2
+    },
+    {
+      "name": "range-edges-0-1-7-180",
+      "pass": true,
+      "ranges": {
+        "zero": {
+          "status": 400
+        },
+        "days1": {
+          "status": 200,
+          "expectedDays": 1
+        },
+        "days7": {
+          "status": 200,
+          "expectedDays": 7
+        },
+        "days180": {
+          "status": 200,
+          "expectedDays": 180
+        }
+      }
+    },
+    {
+      "name": "mounted-dashboard-controls-and-accessibility",
+      "pass": true,
+      "screenshots": [
+        "docs/assets/derived-trends-320-en-dark.png",
+        "docs/assets/derived-trends-390-ru-light.png",
+        "docs/assets/derived-trends-390-en-light.png",
+        "docs/assets/derived-trends-1440-ru-dark.png",
+        "docs/assets/derived-trends-1440-en-light.png"
+      ]
+    }
+  ],
+  "endpoints": {},
+  "upstreamCounters": {
+    "listPages": {
+      "sleep": 12,
+      "daily-heart-rate-variability": 120,
+      "daily-resting-heart-rate": 20,
+      "core-body-temperature": 2,
+      "daily-sleep-temperature-derivations": 1,
+      "daily-oxygen-saturation": 2,
+      "exercise": 2,
+      "heart-rate-variability": 2
+    },
+    "rollups": [
+      "steps:2026-03-11:2026-03-18",
+      "active-energy-burned:2026-03-11:2026-03-18",
+      "total-calories:2026-03-11:2026-03-18",
+      "distance:2026-03-11:2026-03-18",
+      "floors:2026-03-11:2026-03-18",
+      "heart-rate:2026-03-11:2026-03-18",
+      "steps:2026-03-18:2026-03-25",
+      "active-energy-burned:2026-03-18:2026-03-25",
+      "total-calories:2026-03-18:2026-03-25",
+      "distance:2026-03-18:2026-03-25",
+      "floors:2026-03-18:2026-03-25",
+      "heart-rate:2026-03-18:2026-03-25",
+      "steps:2026-03-11:2026-03-18",
+      "steps:2026-03-11:2026-03-18",
+      "steps:2026-03-11:2026-03-18",
+      "steps:2026-03-11:2026-03-18",
+      "active-energy-burned:2026-03-11:2026-03-18",
+      "total-calories:2026-03-11:2026-03-18",
+      "distance:2026-03-11:2026-03-18",
+      "floors:2026-03-11:2026-03-18",
+      "heart-rate:2026-03-11:2026-03-18",
+      "steps:2026-03-18:2026-03-25",
+      "active-energy-burned:2026-03-18:2026-03-25",
+      "total-calories:2026-03-18:2026-03-25",
+      "distance:2026-03-18:2026-03-25",
+      "floors:2026-03-18:2026-03-25",
+      "heart-rate:2026-03-18:2026-03-25",
+      "steps:2026-03-02:2026-04-01",
+      "weight:2026-03-02:2026-04-01",
+      "weight:2026-03-02:2026-04-01",
+      "weight:2026-03-02:2026-04-01",
+      "weight:2026-03-02:2026-04-01",
+      "steps:2026-03-02:2026-04-01",
+      "weight:2026-03-02:2026-04-01",
+      "steps:2026-03-31:2026-04-01",
+      "weight:2026-03-31:2026-04-01",
+      "steps:2026-03-25:2026-04-01",
+      "weight:2026-03-25:2026-04-01",
+      "steps:2025-10-03:2026-01-01",
+      "steps:2026-01-01:2026-04-01",
+      "weight:2025-10-03:2026-01-01",
+      "weight:2026-01-01:2026-04-01",
+      "steps:2026-11-27:2026-12-27",
+      "weight:2026-11-27:2026-12-27",
+      "active-energy-burned:2026-11-27:2026-12-27",
+      "steps:2026-09-28:2026-12-27",
+      "steps:2026-11-27:2026-12-27",
+      "weight:2026-11-27:2026-12-27",
+      "steps:2026-03-02:2026-04-01",
+      "weight:2026-03-02:2026-04-01",
+      "active-energy-burned:2026-03-02:2026-04-01",
+      "steps:2026-01-01:2026-04-01"
+    ],
+    "failures": [
+      "rollup:steps:503",
+      "rollup:steps:503",
+      "rollup:steps:503",
+      "rollup:steps:503",
+      "list:daily-heart-rate-variability:503",
+      "list:daily-heart-rate-variability:503",
+      "list:daily-heart-rate-variability:503",
+      "list:daily-heart-rate-variability:503",
+      "list:daily-heart-rate-variability:503",
+      "list:daily-resting-heart-rate:503",
+      "list:daily-heart-rate-variability:503",
+      "list:daily-resting-heart-rate:503",
+      "list:daily-heart-rate-variability:503",
+      "list:daily-resting-heart-rate:503",
+      "list:daily-heart-rate-variability:503",
+      "list:daily-resting-heart-rate:503",
+      "rollup:weight:503",
+      "rollup:weight:503",
+      "rollup:weight:503",
+      "rollup:weight:503"
+    ]
+  },
+  "browser": [
+    {
+      "width": 320,
+      "height": 900,
+      "lang": "en",
+      "scheme": "dark",
+      "name": "derived-trends-320-en-dark.png",
+      "dom": {
+        "stepsA": "0",
+        "stepsB": "700",
+        "stepsDelta": "+700 (baseline zero — % unavailable)",
+        "compareCoverage": "Coverage: active calories A: empty · 0/7 measured; active calories B: partial · 2/7 measured · sources watch-a",
+        "compareCoverageVisible": true,
+        "insightsCoverage": "Coverage: hrv: partial · 30/30 measured · 2 invalid · sources watch-a, watch-b; restingHr: partial · 30/30 measured · 2 invalid · sources watch-a, watch-b; steps: partial · 2/30 measured · sources watch-a; sleep: partial · 3/30 measured · sources watch-a; weight: partial · 2/30 measured",
+        "insightsCoverageVisible": true,
+        "compareButtonLabel": "Compare",
+        "dateInputLabels": [
+          "Period A start",
+          "Period A end",
+          "Period B start",
+          "Period B end"
+        ],
+        "statusRoles": 4,
+        "unlabeledCompareInputs": 0,
+        "overflowX": false
+      },
+      "focus": {
+        "id": "run-compare-btn",
+        "focusVisible": true,
+        "outline": "solid 2px",
+        "tabIndex": 0
+      },
+      "axeViolations": [],
+      "screenshot": "docs/assets/derived-trends-320-en-dark.png"
+    },
+    {
+      "width": 390,
+      "height": 900,
+      "lang": "ru",
+      "scheme": "light",
+      "name": "derived-trends-390-ru-light.png",
+      "dom": {
+        "stepsA": "0",
+        "stepsB": "700",
+        "stepsDelta": "+700 (baseline zero — % unavailable)",
+        "compareCoverage": "Coverage: active calories A: empty · 0/7 measured; active calories B: partial · 2/7 measured · sources watch-a",
+        "compareCoverageVisible": true,
+        "insightsCoverage": "Coverage: hrv: partial · 30/30 measured · 2 invalid · sources watch-a, watch-b; restingHr: partial · 30/30 measured · 2 invalid · sources watch-a, watch-b; steps: partial · 2/30 measured · sources watch-a; sleep: partial · 3/30 measured · sources watch-a; weight: partial · 2/30 measured",
+        "insightsCoverageVisible": true,
+        "compareButtonLabel": "Compare",
+        "dateInputLabels": [
+          "Period A start",
+          "Period A end",
+          "Period B start",
+          "Period B end"
+        ],
+        "statusRoles": 4,
+        "unlabeledCompareInputs": 0,
+        "overflowX": false
+      },
+      "focus": {
+        "id": "run-compare-btn",
+        "focusVisible": true,
+        "outline": "solid 2px",
+        "tabIndex": 0
+      },
+      "axeViolations": [],
+      "screenshot": "docs/assets/derived-trends-390-ru-light.png"
+    },
+    {
+      "width": 390,
+      "height": 900,
+      "lang": "en",
+      "scheme": "light",
+      "name": "derived-trends-390-en-light.png",
+      "dom": {
+        "stepsA": "0",
+        "stepsB": "700",
+        "stepsDelta": "+700 (baseline zero — % unavailable)",
+        "compareCoverage": "Coverage: active calories A: empty · 0/7 measured; active calories B: partial · 2/7 measured · sources watch-a",
+        "compareCoverageVisible": true,
+        "insightsCoverage": "Coverage: hrv: partial · 30/30 measured · 2 invalid · sources watch-a, watch-b; restingHr: partial · 30/30 measured · 2 invalid · sources watch-a, watch-b; steps: partial · 2/30 measured · sources watch-a; sleep: partial · 3/30 measured · sources watch-a; weight: partial · 2/30 measured",
+        "insightsCoverageVisible": true,
+        "compareButtonLabel": "Compare",
+        "dateInputLabels": [
+          "Period A start",
+          "Period A end",
+          "Period B start",
+          "Period B end"
+        ],
+        "statusRoles": 4,
+        "unlabeledCompareInputs": 0,
+        "overflowX": false
+      },
+      "focus": {
+        "id": "run-compare-btn",
+        "focusVisible": true,
+        "outline": "solid 2px",
+        "tabIndex": 0
+      },
+      "axeViolations": [],
+      "screenshot": "docs/assets/derived-trends-390-en-light.png"
+    },
+    {
+      "width": 1440,
+      "height": 1000,
+      "lang": "ru",
+      "scheme": "dark",
+      "name": "derived-trends-1440-ru-dark.png",
+      "dom": {
+        "stepsA": "0",
+        "stepsB": "700",
+        "stepsDelta": "+700 (baseline zero — % unavailable)",
+        "compareCoverage": "Coverage: active calories A: empty · 0/7 measured; active calories B: partial · 2/7 measured · sources watch-a",
+        "compareCoverageVisible": true,
+        "insightsCoverage": "Coverage: hrv: partial · 30/30 measured · 2 invalid · sources watch-a, watch-b; restingHr: partial · 30/30 measured · 2 invalid · sources watch-a, watch-b; steps: partial · 2/30 measured · sources watch-a; sleep: partial · 3/30 measured · sources watch-a; weight: partial · 2/30 measured",
+        "insightsCoverageVisible": true,
+        "compareButtonLabel": "Compare",
+        "dateInputLabels": [
+          "Period A start",
+          "Period A end",
+          "Period B start",
+          "Period B end"
+        ],
+        "statusRoles": 4,
+        "unlabeledCompareInputs": 0,
+        "overflowX": false
+      },
+      "focus": {
+        "id": "run-compare-btn",
+        "focusVisible": true,
+        "outline": "solid 2px",
+        "tabIndex": 0
+      },
+      "axeViolations": [],
+      "screenshot": "docs/assets/derived-trends-1440-ru-dark.png"
+    },
+    {
+      "width": 1440,
+      "height": 1000,
+      "lang": "en",
+      "scheme": "light",
+      "name": "derived-trends-1440-en-light.png",
+      "dom": {
+        "stepsA": "0",
+        "stepsB": "700",
+        "stepsDelta": "+700 (baseline zero — % unavailable)",
+        "compareCoverage": "Coverage: active calories A: empty · 0/7 measured; active calories B: partial · 2/7 measured · sources watch-a",
+        "compareCoverageVisible": true,
+        "insightsCoverage": "Coverage: hrv: partial · 30/30 measured · 2 invalid · sources watch-a, watch-b; restingHr: partial · 30/30 measured · 2 invalid · sources watch-a, watch-b; steps: partial · 2/30 measured · sources watch-a; sleep: partial · 3/30 measured · sources watch-a; weight: partial · 2/30 measured",
+        "insightsCoverageVisible": true,
+        "compareButtonLabel": "Compare",
+        "dateInputLabels": [
+          "Period A start",
+          "Period A end",
+          "Period B start",
+          "Period B end"
+        ],
+        "statusRoles": 4,
+        "unlabeledCompareInputs": 0,
+        "overflowX": false
+      },
+      "focus": {
+        "id": "run-compare-btn",
+        "focusVisible": true,
+        "outline": "solid 2px",
+        "tabIndex": 0
+      },
+      "axeViolations": [],
+      "screenshot": "docs/assets/derived-trends-1440-en-light.png"
+    }
+  ],
+  "limitations": [
+    "Deterministic local synthetic upstream; no Google/OAuth/real health records/external network.",
+    "Browser accessibility evidence is DOM/axe/keyboard smoke, not assistive-technology certification.",
+    "Derived endpoints do not own print/CSV export controls; existing canonical export matrix remains the export evidence."
+  ],
+  "pass": true
+}

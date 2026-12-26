@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T11:36:43.463Z",
+  "generatedAt": "2026-12-26T14:30:24.407Z",
   "synthetic": true,
   "sizes": [
     1000,
@@ -14,41 +14,41 @@
       "records": 1000,
       "sleepRecords": 100,
       "steps": {
-        "p50Ms": 8.581808999999964,
-        "p95Ms": 28.719265000000007,
-        "cpuMs": 8.093,
-        "rssDeltaBytes": 131072,
+        "p50Ms": 8.348998999999992,
+        "p95Ms": 17.29069400000003,
+        "cpuMs": 7.897,
+        "rssDeltaBytes": 0,
         "measuredDays": 0,
         "conflictDays": 1,
         "invalidRows": 6
       },
       "sleep": {
-        "p50Ms": 1.3047280000000114,
-        "p95Ms": 2.8459060000000136,
-        "cpuMs": 1.161,
-        "rssDeltaBytes": 0,
+        "p50Ms": 1.4554679999999962,
+        "p95Ms": 2.696777999999995,
+        "cpuMs": 2.277,
+        "rssDeltaBytes": 131072,
         "measuredDays": 0,
         "conflictDays": 1,
         "invalidSessions": 0
       },
       "canonicalRows": {
-        "p50Ms": 6.318870000000004,
-        "p95Ms": 7.417993000000024,
-        "cpuMs": 6.912,
-        "rssDeltaBytes": 131072,
+        "p50Ms": 7.653986999999972,
+        "p95Ms": 9.00315999999998,
+        "cpuMs": 9.781,
+        "rssDeltaBytes": 3932160,
         "rows": 1
       },
       "csv": {
-        "p50Ms": 0.015442999999947915,
-        "p95Ms": 0.25648999999998523,
-        "cpuMs": 0.015,
+        "p50Ms": 0.015341999999975542,
+        "p95Ms": 0.3048909999999978,
+        "cpuMs": 0.016,
         "rssDeltaBytes": 0,
         "bytes": 93
       },
       "json": {
-        "p50Ms": 0.0016610000000127911,
-        "p95Ms": 0.041309000000012475,
-        "cpuMs": 0.438,
+        "p50Ms": 0.0018010000000003856,
+        "p95Ms": 0.035047000000020034,
+        "cpuMs": 0.009,
         "rssDeltaBytes": 0,
         "bytes": 116
       }
@@ -60,41 +60,41 @@
       "records": 1000,
       "sleepRecords": 100,
       "steps": {
-        "p50Ms": 9.547391000000005,
-        "p95Ms": 10.30999700000001,
-        "cpuMs": 12.096,
-        "rssDeltaBytes": 4325376,
+        "p50Ms": 7.088382000000024,
+        "p95Ms": 17.040095000000008,
+        "cpuMs": 6.013,
+        "rssDeltaBytes": 0,
         "measuredDays": 6,
         "conflictDays": 1,
         "invalidRows": 8
       },
       "sleep": {
-        "p50Ms": 1.7970860000000357,
-        "p95Ms": 2.6873950000000377,
-        "cpuMs": 1.245,
+        "p50Ms": 0.9928969999999708,
+        "p95Ms": 2.010319000000038,
+        "cpuMs": 1.104,
         "rssDeltaBytes": 0,
         "measuredDays": 6,
         "conflictDays": 1,
         "invalidSessions": 0
       },
       "canonicalRows": {
-        "p50Ms": 6.092425999999989,
-        "p95Ms": 6.448011000000008,
-        "cpuMs": 6.91,
+        "p50Ms": 6.530123000000003,
+        "p95Ms": 7.079635000000053,
+        "cpuMs": 7.069,
         "rssDeltaBytes": 131072,
         "rows": 7
       },
       "csv": {
-        "p50Ms": 0.025632999999970707,
-        "p95Ms": 0.05841999999995551,
-        "cpuMs": 0.021,
+        "p50Ms": 0.02407400000004145,
+        "p95Ms": 0.052995000000009895,
+        "cpuMs": 0.017,
         "rssDeltaBytes": 0,
         "bytes": 416
       },
       "json": {
-        "p50Ms": 0.0027499999999918145,
-        "p95Ms": 0.010161999999979798,
-        "cpuMs": 0.011,
+        "p50Ms": 0.0025920000000496657,
+        "p95Ms": 0.009648000000083812,
+        "cpuMs": 0.009,
         "rssDeltaBytes": 0,
         "bytes": 799
       }
@@ -106,41 +106,41 @@
       "records": 1000,
       "sleepRecords": 100,
       "steps": {
-        "p50Ms": 6.919142999999963,
-        "p95Ms": 14.937378999999964,
-        "cpuMs": 6.969,
-        "rssDeltaBytes": 131072,
+        "p50Ms": 7.885632999999984,
+        "p95Ms": 16.19592,
+        "cpuMs": 7.214,
+        "rssDeltaBytes": 0,
         "measuredDays": 29,
         "conflictDays": 1,
         "invalidRows": 8
       },
       "sleep": {
-        "p50Ms": 1.072934000000032,
-        "p95Ms": 1.2923619999999119,
-        "cpuMs": 1.2,
+        "p50Ms": 1.12629000000004,
+        "p95Ms": 1.2611769999999751,
+        "cpuMs": 1.274,
         "rssDeltaBytes": 0,
         "measuredDays": 28,
         "conflictDays": 1,
         "invalidSessions": 0
       },
       "canonicalRows": {
-        "p50Ms": 6.786856000000057,
-        "p95Ms": 10.419609000000037,
-        "cpuMs": 11.631,
-        "rssDeltaBytes": -2793472,
+        "p50Ms": 7.325300999999968,
+        "p95Ms": 10.652010000000018,
+        "cpuMs": 12.35,
+        "rssDeltaBytes": 786432,
         "rows": 30
       },
       "csv": {
-        "p50Ms": 0.06605600000000322,
-        "p95Ms": 0.08832700000004934,
-        "cpuMs": 0.07,
+        "p50Ms": 0.059588999999959924,
+        "p95Ms": 0.09549200000003566,
+        "cpuMs": 0.108,
         "rssDeltaBytes": 0,
         "bytes": 1627
       },
       "json": {
-        "p50Ms": 0.011843999999996413,
-        "p95Ms": 0.021109000000024025,
-        "cpuMs": 0.022,
+        "p50Ms": 0.015123999999900661,
+        "p95Ms": 0.022776999999905456,
+        "cpuMs": 0.246,
         "rssDeltaBytes": 0,
         "bytes": 3390
       }
@@ -152,41 +152,41 @@
       "records": 10000,
       "sleepRecords": 1000,
       "steps": {
-        "p50Ms": 70.89249400000006,
-        "p95Ms": 94.76483600000006,
-        "cpuMs": 75.724,
-        "rssDeltaBytes": 6307840,
+        "p50Ms": 64.94211099999995,
+        "p95Ms": 101.90704800000003,
+        "cpuMs": 73.192,
+        "rssDeltaBytes": 4317184,
         "measuredDays": 0,
         "conflictDays": 1,
         "invalidRows": 84
       },
       "sleep": {
-        "p50Ms": 8.889159000000063,
-        "p95Ms": 10.479581000000053,
-        "cpuMs": 8.895,
+        "p50Ms": 24.55548500000009,
+        "p95Ms": 35.81216100000006,
+        "cpuMs": 9.685,
         "rssDeltaBytes": 0,
         "measuredDays": 0,
         "conflictDays": 1,
         "invalidSessions": 7
       },
       "canonicalRows": {
-        "p50Ms": 79.40087399999993,
-        "p95Ms": 195.49647500000015,
-        "cpuMs": 199.923,
-        "rssDeltaBytes": 4268032,
+        "p50Ms": 64.85024399999998,
+        "p95Ms": 88.33659499999999,
+        "cpuMs": 62.112,
+        "rssDeltaBytes": 1609728,
         "rows": 1
       },
       "csv": {
-        "p50Ms": 0.0038960000001679873,
-        "p95Ms": 0.029009999999971114,
-        "cpuMs": 0.009,
+        "p50Ms": 0.004744000000073356,
+        "p95Ms": 0.03357000000005428,
+        "cpuMs": 0.011,
         "rssDeltaBytes": 0,
         "bytes": 94
       },
       "json": {
-        "p50Ms": 0.0013290000001688895,
-        "p95Ms": 0.012355000000070504,
-        "cpuMs": 0.008,
+        "p50Ms": 0.0016040000000430155,
+        "p95Ms": 0.0128789999998844,
+        "cpuMs": 0.009,
         "rssDeltaBytes": 0,
         "bytes": 117
       }
@@ -198,41 +198,41 @@
       "records": 10000,
       "sleepRecords": 1000,
       "steps": {
-        "p50Ms": 81.306918,
-        "p95Ms": 85.28880000000004,
-        "cpuMs": 67.374,
-        "rssDeltaBytes": 462848,
+        "p50Ms": 68.43922100000009,
+        "p95Ms": 89.09607000000005,
+        "cpuMs": 62.046,
+        "rssDeltaBytes": 602112,
         "measuredDays": 6,
         "conflictDays": 1,
         "invalidRows": 85
       },
       "sleep": {
-        "p50Ms": 9.647502999999915,
-        "p95Ms": 11.133278000000018,
-        "cpuMs": 18.481,
-        "rssDeltaBytes": 131072,
+        "p50Ms": 9.466494999999895,
+        "p95Ms": 10.396420999999918,
+        "cpuMs": 19.348,
+        "rssDeltaBytes": 0,
         "measuredDays": 6,
         "conflictDays": 1,
         "invalidSessions": 7
       },
       "canonicalRows": {
-        "p50Ms": 61.55198300000029,
-        "p95Ms": 78.24755500000015,
-        "cpuMs": 87.7,
-        "rssDeltaBytes": -131072,
+        "p50Ms": 73.32476399999996,
+        "p95Ms": 85.72934900000018,
+        "cpuMs": 87.33,
+        "rssDeltaBytes": -2088960,
         "rows": 7
       },
       "csv": {
-        "p50Ms": 0.023104000000330416,
-        "p95Ms": 0.039570999999796186,
+        "p50Ms": 0.015220000000226719,
+        "p95Ms": 0.038721999999779655,
         "cpuMs": 0.017,
         "rssDeltaBytes": 0,
         "bytes": 429
       },
       "json": {
-        "p50Ms": 0.0030520000000251457,
-        "p95Ms": 0.010429999999814754,
-        "cpuMs": 0.01,
+        "p50Ms": 0.00398799999993571,
+        "p95Ms": 0.011312000000089029,
+        "cpuMs": 0.008,
         "rssDeltaBytes": 0,
         "bytes": 812
       }
@@ -244,40 +244,40 @@
       "records": 10000,
       "sleepRecords": 1000,
       "steps": {
-        "p50Ms": 60.50429800000029,
-        "p95Ms": 82.28064100000029,
-        "cpuMs": 60.145,
-        "rssDeltaBytes": 0,
+        "p50Ms": 68.8979489999997,
+        "p95Ms": 83.93545300000005,
+        "cpuMs": 65.448,
+        "rssDeltaBytes": -1179648,
         "measuredDays": 29,
         "conflictDays": 1,
         "invalidRows": 84
       },
       "sleep": {
-        "p50Ms": 9.71715899999981,
-        "p95Ms": 10.657588999999916,
-        "cpuMs": 10.102,
+        "p50Ms": 9.182066000000304,
+        "p95Ms": 11.504517999999734,
+        "cpuMs": 9.043,
         "rssDeltaBytes": 0,
         "measuredDays": 29,
         "conflictDays": 1,
         "invalidSessions": 7
       },
       "canonicalRows": {
-        "p50Ms": 63.44946699999991,
-        "p95Ms": 64.53775599999972,
-        "cpuMs": 67.837,
-        "rssDeltaBytes": 593920,
+        "p50Ms": 70.22415799999999,
+        "p95Ms": 89.09883099999979,
+        "cpuMs": 72.995,
+        "rssDeltaBytes": 430080,
         "rows": 30
       },
       "csv": {
-        "p50Ms": 0.029473000000052707,
-        "p95Ms": 0.06237200000032317,
-        "cpuMs": 0.036,
+        "p50Ms": 0.03092900000001464,
+        "p95Ms": 0.06240200000002005,
+        "cpuMs": 0.037,
         "rssDeltaBytes": 0,
         "bytes": 1687
       },
       "json": {
-        "p50Ms": 0.006980999999996129,
-        "p95Ms": 0.014721000000008644,
+        "p50Ms": 0.006455000000187283,
+        "p95Ms": 0.01735899999994217,
         "cpuMs": 0.014,
         "rssDeltaBytes": 0,
         "bytes": 3450
@@ -290,41 +290,41 @@
       "records": 50000,
       "sleepRecords": 5000,
       "steps": {
-        "p50Ms": 440.6271889999998,
-        "p95Ms": 448.51755300000013,
-        "cpuMs": 420.092,
-        "rssDeltaBytes": 6733824,
+        "p50Ms": 394.99358200000006,
+        "p95Ms": 437.086084,
+        "cpuMs": 583.049,
+        "rssDeltaBytes": -5668864,
         "measuredDays": 0,
         "conflictDays": 1,
         "invalidRows": 420
       },
       "sleep": {
-        "p50Ms": 49.37854800000059,
-        "p95Ms": 58.083096999999725,
-        "cpuMs": 49.181,
-        "rssDeltaBytes": 0,
+        "p50Ms": 56.17068599999948,
+        "p95Ms": 56.83716800000002,
+        "cpuMs": 57.162,
+        "rssDeltaBytes": 786432,
         "measuredDays": 0,
         "conflictDays": 1,
         "invalidSessions": 39
       },
       "canonicalRows": {
-        "p50Ms": 362.46689499999957,
-        "p95Ms": 370.84361100000024,
-        "cpuMs": 382.315,
-        "rssDeltaBytes": 34988032,
+        "p50Ms": 365.920615,
+        "p95Ms": 378.96426099999917,
+        "cpuMs": 419.068,
+        "rssDeltaBytes": 40529920,
         "rows": 1
       },
       "csv": {
-        "p50Ms": 0.0035570000000006985,
-        "p95Ms": 0.030293999999230437,
+        "p50Ms": 0.003590000000258442,
+        "p95Ms": 0.03534199999921839,
         "cpuMs": 0.01,
         "rssDeltaBytes": 0,
         "bytes": 94
       },
       "json": {
-        "p50Ms": 0.0013739999994868413,
-        "p95Ms": 0.011257000000114203,
-        "cpuMs": 0.008,
+        "p50Ms": 0.0012289999995118706,
+        "p95Ms": 0.012396000000080676,
+        "cpuMs": 0.009,
         "rssDeltaBytes": 0,
         "bytes": 117
       }
@@ -336,41 +336,41 @@
       "records": 50000,
       "sleepRecords": 5000,
       "steps": {
-        "p50Ms": 476.84355099999993,
-        "p95Ms": 510.83740299999954,
-        "cpuMs": 379.833,
-        "rssDeltaBytes": 3674112,
+        "p50Ms": 414.6469070000003,
+        "p95Ms": 526.3995009999999,
+        "cpuMs": 559.634,
+        "rssDeltaBytes": -21491712,
         "measuredDays": 6,
         "conflictDays": 1,
         "invalidRows": 419
       },
       "sleep": {
-        "p50Ms": 51.02439200000026,
-        "p95Ms": 74.4104870000001,
-        "cpuMs": 52.297,
+        "p50Ms": 58.79811900000004,
+        "p95Ms": 76.95818099999997,
+        "cpuMs": 54.059,
         "rssDeltaBytes": 0,
         "measuredDays": 6,
         "conflictDays": 1,
         "invalidSessions": 39
       },
       "canonicalRows": {
-        "p50Ms": 357.5233189999999,
-        "p95Ms": 372.98681299999953,
-        "cpuMs": 402.565,
-        "rssDeltaBytes": 5509120,
+        "p50Ms": 369.35446199999933,
+        "p95Ms": 370.6132510000007,
+        "cpuMs": 404.994,
+        "rssDeltaBytes": 6803456,
         "rows": 7
       },
       "csv": {
-        "p50Ms": 0.009519999999611173,
-        "p95Ms": 0.05943499999921187,
-        "cpuMs": 0.017,
+        "p50Ms": 0.04288599999927101,
+        "p95Ms": 0.04511399999864807,
+        "cpuMs": 0.05,
         "rssDeltaBytes": 0,
         "bytes": 429
       },
       "json": {
-        "p50Ms": 0.002544000000852975,
-        "p95Ms": 0.012537000000520493,
-        "cpuMs": 0.01,
+        "p50Ms": 0.0022969999990891665,
+        "p95Ms": 0.02282300000115356,
+        "cpuMs": 0.009,
         "rssDeltaBytes": 0,
         "bytes": 812
       }
@@ -382,41 +382,41 @@
       "records": 50000,
       "sleepRecords": 5000,
       "steps": {
-        "p50Ms": 388.4601110000003,
-        "p95Ms": 437.70785199999955,
-        "cpuMs": 376.939,
-        "rssDeltaBytes": 3436544,
+        "p50Ms": 400.5489859999998,
+        "p95Ms": 443.39120899999944,
+        "cpuMs": 430.955,
+        "rssDeltaBytes": 6152192,
         "measuredDays": 29,
         "conflictDays": 1,
         "invalidRows": 421
       },
       "sleep": {
-        "p50Ms": 53.199947999999495,
-        "p95Ms": 55.98905099999865,
-        "cpuMs": 53.436,
-        "rssDeltaBytes": 0,
+        "p50Ms": 56.19996899999933,
+        "p95Ms": 58.53552300000047,
+        "cpuMs": 56.937,
+        "rssDeltaBytes": 77824,
         "measuredDays": 29,
         "conflictDays": 1,
         "invalidSessions": 39
       },
       "canonicalRows": {
-        "p50Ms": 351.65271399999983,
-        "p95Ms": 413.2466890000014,
-        "cpuMs": 374.749,
-        "rssDeltaBytes": 3477504,
+        "p50Ms": 383.5031049999998,
+        "p95Ms": 441.4711900000002,
+        "cpuMs": 406.738,
+        "rssDeltaBytes": 3518464,
         "rows": 30
       },
       "csv": {
-        "p50Ms": 0.026787999999214662,
-        "p95Ms": 0.06632700000045588,
-        "cpuMs": 0.033,
+        "p50Ms": 0.034428000000843895,
+        "p95Ms": 0.07168799999999464,
+        "cpuMs": 0.045,
         "rssDeltaBytes": 0,
         "bytes": 1717
       },
       "json": {
-        "p50Ms": 0.006921000000147615,
-        "p95Ms": 0.02783099999942351,
-        "cpuMs": 0.014,
+        "p50Ms": 0.006703999999444932,
+        "p95Ms": 0.021577999999863096,
+        "cpuMs": 0.013,
         "rssDeltaBytes": 0,
         "bytes": 3480
       }

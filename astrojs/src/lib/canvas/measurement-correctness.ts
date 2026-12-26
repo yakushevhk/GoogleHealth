@@ -320,6 +320,7 @@ export interface CivilSeriesCoverage {
   missingDays: number;
   invalidRows: number;
   duplicateRows: number;
+  revisedRows?: number;
   conflictRows: number;
   conflictDays: number;
   outsideRows: number;
@@ -552,7 +553,7 @@ export function normalizeCivilSeries(
     });
   }
 
-  return { rows, measuredDays, missingDays, invalidRows, duplicateRows, conflictRows, conflictDays, outsideRows, totalDays };
+  return { rows, measuredDays, missingDays, invalidRows, duplicateRows, revisedRows: provenanceDedupe.revisedRecords, conflictRows, conflictDays, outsideRows, totalDays };
 }
 
 export interface DurationAggregate {

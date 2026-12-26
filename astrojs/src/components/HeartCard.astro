@@ -139,9 +139,10 @@
   interface SeriesResp { points: SeriesPoint[] }
   interface ListResp { dataPoints?: Record<string, unknown>[] }
   interface ReadinessResp {
-    readiness?: string;
-    hrv?: { avg?: number };
-    restingHr?: { avg?: number };
+    readiness?: string | null;
+    readinessState?: string;
+    hrv?: { avg?: number | null };
+    restingHr?: { avg?: number | null };
   }
 
   type HrMode = '1m' | '1h' | 'avg' | 'both';
@@ -583,13 +584,16 @@
       const r = await fetchJson<ReadinessResp>(
         `/api/analytics?mode=hrv_trend&days=14&endDate=${date}`,
       );
-      const raw = (r.readiness ?? '').toUpperCase();
+      if (!r.readiness || r.readinessState === 'unavailable') {
+        el.hidden = true;
+        return;
+      }
+      const raw = r.readiness.toUpperCase();
       const level = raw.startsWith('HIGH') ? 'HIGH' : raw.startsWith('MOD') ? 'MODERATE' : 'LOW';
-      // Readiness is based on HRV (stats.computeReadiness: HIGH/MOD/LOW by HRV,
-      // RHR only refines HIGH). Without HRV the score is meaningless — server returns LOW at
-      // hrv.avg=0, which would be a false alarm; we hide the block until HRV arrives.
-      const hrvAvg = r.hrv?.avg ?? 0;
-      if (hrvAvg <= 0) {
+      // Readiness is only a heuristic label. Missing HRV stays hidden, while an
+      // explicitly measured zero remains a measured zero rather than unknown.
+      const hrvAvg = r.hrv?.avg ?? null;
+      if (hrvAvg === null) {
         el.hidden = true;
         return;
       }

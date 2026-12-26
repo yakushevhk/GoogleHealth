@@ -1,0 +1,192 @@
+
+ RUN  v4.1.12 /home/ubuntu/repos/GoogleHealth/astrojs
+
+ ❯ tests/analytics-api.test.ts (9 tests | 9 failed) 72ms
+     × distinguishes a failed steps source from a measured zero comparison period 48ms
+     × uses measured-day denominator for sparse coverage instead of treating missing days as zero 4ms
+     × does not average differing duplicate rollup coverage as fact and honors newest revisions 2ms
+     × keeps a real zero baseline as zero but suppresses a meaningless percentage 7ms
+     × uses the bounded all-pages client and does not silently truncate multi-page daily series 2ms
+     × sorts shuffled pages, excludes malformed/non-finite values, and reports exact coverage 1ms
+     × keeps one-channel failure explicit, returns no readiness, then recovers without cache poisoning 1ms
+     × returns 502 when every channel fails 4ms
+     × uses bounded all-pages reads and exposes one failed channel without false empty success 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/analytics-api.test.ts > /api/analytics compare correctness > distinguishes a failed steps source from a measured zero comparison period
+AssertionError: expected +0 to be null
+
+- Expected:
+null
+
++ Received:
+0
+
+ ❯ tests/analytics-api.test.ts:80:42
+     78|
+     79|     expect(status).toBe(200);
+     80|     expect(body.period1.avg_daily_steps).toBeNull();
+       |                                          ^
+     81|     expect(body.period2.avg_daily_steps).toBe(0);
+     82|     expect(body.coverage.period1.steps).toMatchObject({ state: 'error'…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  tests/analytics-api.test.ts > /api/analytics compare correctness > uses measured-day denominator for sparse coverage instead of treating missing days as zero
+AssertionError: expected 2000 to be 7000 // Object.is equality
+
+- Expected
++ Received
+
+- 7000
++ 2000
+
+ ❯ tests/analytics-api.test.ts:99:42
+     97|     const { body } = await callAnalytics('mode=compare&p1Start=2026-03…
+     98|
+     99|     expect(body.period2.avg_daily_steps).toBe(7000);
+       |                                          ^
+    100|     expect(body.coverage.period2.steps).toMatchObject({ state: 'partia…
+    101|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  tests/analytics-api.test.ts > /api/analytics compare correctness > does not average differing duplicate rollup coverage as fact and honors newest revisions
+AssertionError: expected 157 to be 500 // Object.is equality
+
+- Expected
++ Received
+
+- 500
++ 157
+
+ ❯ tests/analytics-api.test.ts:116:42
+    114|     const { body } = await callAnalytics('mode=compare&p1Start=2026-03…
+    115|
+    116|     expect(body.period2.avg_daily_steps).toBe(500);
+       |                                          ^
+    117|     expect(body.coverage.period2.steps).toMatchObject({ measuredDays: …
+    118|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  tests/analytics-api.test.ts > /api/analytics compare correctness > keeps a real zero baseline as zero but suppresses a meaningless percentage
+AssertionError: expected { diff: 700, pct: '0%' } to match object { diff: 700, pct: null, …(1) }
+
+- Expected
++ Received
+
+  {
+    "diff": 700,
+-   "pct": null,
+-   "state": "baseline-zero",
++   "pct": "0%",
+  }
+
+ ❯ tests/analytics-api.test.ts:132:41
+    130|     expect(body.period1.avg_daily_steps).toBe(0);
+    131|     expect(body.period2.avg_daily_steps).toBe(700);
+    132|     expect(body.deltas.avg_daily_steps).toMatchObject({ diff: 700, pct…
+       |                                         ^
+    133|   });
+    134| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  tests/analytics-api.test.ts > /api/analytics hrv_trend correctness > uses the bounded all-pages client and does not silently truncate multi-page daily series
+AssertionError: expected "vi.fn()" to be called with arguments: [ Array(3) ]
+
+Number of calls: 0
+
+ ❯ tests/analytics-api.test.ts:163:27
+    161|
+    162|     expect(status).toBe(200);
+    163|     expect(mocks.listAll).toHaveBeenCalledWith('daily-heart-rate-varia…
+       |                           ^
+    164|     expect(mocks.listAll).toHaveBeenCalledWith('daily-resting-heart-ra…
+    165|     expect(body.hrv.count).toBe(30);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+ FAIL  tests/analytics-api.test.ts > /api/analytics hrv_trend correctness > sorts shuffled pages, excludes malformed/non-finite values, and reports exact coverage
+AssertionError: expected [] to deeply equal [ '2026-03-30', '2026-03-31' ]
+
+- Expected
++ Received
+
+- [
+-   "2026-03-30",
+-   "2026-03-31",
+- ]
++ []
+
+ ❯ tests/analytics-api.test.ts:185:55
+    183|     const { body } = await callAnalytics('mode=hrv_trend&startDate=202…
+    184|
+    185|     expect(body.dailyHrv.map((row: any) => row.date)).toEqual(['2026-0…
+       |                                                       ^
+    186|     expect(body.hrv.avg).toBe(42);
+    187|     expect(body.coverage.hrv).toMatchObject({ measuredDays: 2, invalid…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+
+ FAIL  tests/analytics-api.test.ts > /api/analytics hrv_trend correctness > keeps one-channel failure explicit, returns no readiness, then recovers without cache poisoning
+AssertionError: expected +0 to be null
+
+- Expected:
+null
+
++ Received:
+0
+
+ ❯ tests/analytics-api.test.ts:204:32
+    202|     const first = await callAnalytics('mode=hrv_trend&startDate=2026-0…
+    203|     expect(first.status).toBe(200);
+    204|     expect(first.body.hrv.avg).toBeNull();
+       |                                ^
+    205|     expect(first.body.coverage.hrv.state).toBe('error');
+    206|     expect(first.body.readiness).toBeNull();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
+
+ FAIL  tests/analytics-api.test.ts > /api/analytics hrv_trend correctness > returns 502 when every channel fails
+AssertionError: expected 200 to be 502 // Object.is equality
+
+- Expected
++ Received
+
+- 502
++ 200
+
+ ❯ tests/analytics-api.test.ts:219:20
+    217|     mocks.listAll.mockRejectedValue(new GhError('synthetic total outag…
+    218|     const { status } = await callAnalytics('mode=hrv_trend&startDate=2…
+    219|     expect(status).toBe(502);
+       |                    ^
+    220|   });
+    221| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
+
+ FAIL  tests/analytics-api.test.ts > /api/analytics temperature correctness > uses bounded all-pages reads and exposes one failed channel without false empty success
+AssertionError: expected "vi.fn()" to be called with arguments: [ 'core-body-temperature', …(2) ]
+
+Number of calls: 0
+
+ ❯ tests/analytics-api.test.ts:240:27
+    238|
+    239|     expect(status).toBe(200);
+    240|     expect(mocks.listAll).toHaveBeenCalledWith('core-body-temperature'…
+       |                           ^
+    241|     expect(mocks.listAll).toHaveBeenCalledWith('daily-sleep-temperatur…
+    242|     expect(body.coverage.coreBodyTemperature.state).toBe('error');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  9 failed (9)
+   Start at  13:20:56
+   Duration  663ms (transform 280ms, setup 0ms, import 354ms, tests 72ms, environment 0ms)
+
